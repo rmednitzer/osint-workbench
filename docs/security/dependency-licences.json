@@ -2,7 +2,7 @@
   "schema_version": 1,
   "scope": "runtime-plus-retrieval; CPython3.12 Linux x86_64 installed wheel evidence and reviewed supported archive variants; no legal approval",
   "review_date": "2026-11-21",
-  "lock_sha256": "9163cc0b36c57484749900ced4761c7ed32f3f93a7fcaa5a20f87feeee96fee5",
+  "lock_sha256": "2dac832b938c48e3e94a474ea6bdd659794547302c444280cb0f3333097fa14c",
   "distributions": [
     {
       "name": "annotated-types",
@@ -372,7 +372,7 @@
     },
     {
       "name": "filelock",
-      "version": "4.2.10",
+      "version": "4.3.0",
       "declared_expression": "MIT",
       "reviewed_text_summary": "MIT",
       "outcome": "declared-and-shipped-text",
@@ -382,20 +382,20 @@
       ],
       "evidence": [
         {
-          "path": "filelock-4.2.10.dist-info/METADATA",
-          "bytes": 2264,
-          "sha256": "25f914c3860cb8434342d9c17e8d9d28277ddc166ac9047ce26ab6d38fd901eb",
+          "path": "filelock-4.3.0.dist-info/METADATA",
+          "bytes": 2263,
+          "sha256": "2c065c60af9331d77ce8ba03ec443eea00a2b6d93cf69fc92f17fbf587cdbf9f",
           "kind": "metadata"
         },
         {
-          "path": "filelock-4.2.10.dist-info/licenses/LICENSE",
+          "path": "filelock-4.3.0.dist-info/licenses/LICENSE",
           "bytes": 1088,
           "sha256": "608c89d5060ae9921adccf3236695bc654a9946e12323ef6c021dfa04e294d48",
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "9479aaeb4db20b5a53e3da28493edd24720b66b8a0b84030aa56ccdf243d6857"
+        "f933f39f7e01249a4a49b9abab30edc6d4b874624c3de5dd0b0d137aa8adb979"
       ]
     },
     {
@@ -2193,8 +2193,8 @@
     },
     {
       "name": "filelock",
-      "filename": "filelock-4.2.10-py3-none-any.whl",
-      "sha256": "9479aaeb4db20b5a53e3da28493edd24720b66b8a0b84030aa56ccdf243d6857"
+      "filename": "filelock-4.3.0-py3-none-any.whl",
+      "sha256": "f933f39f7e01249a4a49b9abab30edc6d4b874624c3de5dd0b0d137aa8adb979"
     },
     {
       "name": "flatbuffers",

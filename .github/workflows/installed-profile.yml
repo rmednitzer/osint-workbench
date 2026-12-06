@@ -27,6 +27,9 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.13"
+          # SHA-256 from the Astral release for the hosted Linux x64 runner.
+          checksum: f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9
+          require-checksums: true
           prune-cache: true
       - name: Build immutable test inputs before test code executes
         env:
@@ -83,6 +86,9 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.13"
+          # SHA-256 from the Astral release for the hosted Linux x64 runner.
+          checksum: f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9
+          require-checksums: true
           prune-cache: true
       - run: uv sync --locked --extra retrieval --python "$PROFILE_PYTHON"
       - name: Assert the selected OS and Python runtime
