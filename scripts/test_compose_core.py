@@ -21,7 +21,7 @@ from pathlib import Path
 LABEL = "org.osint-workbench.synthetic-run"
 BASE = "python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"  # noqa: E501
 POSTGRES = (
-    "pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782"
+    "pgvector/pgvector:pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d"
 )
 WHEEL = "osint_workbench-0.1.0.dev1-py3-none-any.whl"
 ROLES = ("writer", "worker", "reader", "lifecycle", "recovery", "migration")
