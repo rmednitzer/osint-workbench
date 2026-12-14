@@ -8,15 +8,11 @@ remaining work, **not legal approval or a redistribution clearance**.
 [The machine-readable policy](dependency-licences.json) records exact versions,
 publisher `License-Expression` separately from text summaries, wheel-relative
 METADATA/licence paths and SHA-256 hashes. Twelve distributions have no
-`License-Expression`; that does not mean they have no licence. Ten of those
-ship relevant texts. Flatbuffers and tokenizers ship no licence text in the
-reviewed wheels and remain explicitly unresolved for distribution notices.
-Exact-release upstream Apache-2.0 texts were independently obtained for those
-last two components and byte-hashed: Flatbuffers commit
-`7e163021e59cca4f8e1e35a7c828b5c6b7915953` and tokenizers commit
-`301277072263fb3830eb66eec7e47adadf76f1dc`. The JSON retains immutable public
-source links and hashes. These are upstream-only dispositions; neither that
-evidence nor classifiers/legacy declarations resolve missing wheel notices.
+`License-Expression`; that does not mean they have no licence. Eleven ship relevant texts.
+On 2026-12-14, review of 22 replacement wheels for 14 packages verified archive
+hashes, RECORD entries, licence files and ELF inventories. Flatbuffers 26.12.11
+now includes the Apache-2.0 text. Its SHA-256 matches the retained upstream copy.
+Tokenizers 0.23.3 still requires the separate upstream notice.
 
 ## Evidence and verification
 
@@ -164,7 +160,7 @@ updated without closing existing notice, native or legal dispositions.
 | certifi 2026.10.18 | The shipped notice identifies Mozilla-derived CA data under MPL-2.0. Preserve its notice and review covered-file/source-availability obligations, especially for modified bundles. This review does not authenticate the certificate data. |
 | tqdm 4.70.1 | Its shipped LICENCE distinguishes MPL-2.0 and MIT contributions. Preserve that distinction and review covered-file/source-availability obligations; do not flatten it to MIT. |
 | psycopg and psycopg-binary 3.3.6 | Both declare LGPL-3.0-only and ship LGPLv3 text. Review incorporated GPLv3 terms, corresponding source, replacement/relinking and reverse-engineering conditions for the actual distribution method. Do not infer that a binary wheel has satisfied these obligations merely because it contains this text. |
-| Flatbuffers 25.12.19 and tokenizers 0.23.3 | Missing shipped licence text remains an explicit notice gap. Exact-release upstream Apache-2.0 evidence is recorded; arrange appropriate notices before redistributing those wheel contents. Upstream evidence alone cannot make a missing wheel file present. |
+| Tokenizers 0.23.3 | Missing shipped licence text remains an explicit notice gap. Exact-release upstream Apache-2.0 evidence is recorded; arrange appropriate notices before redistributing those wheel contents. Upstream evidence alone cannot make a missing wheel file present. |
 
 ## Native bundles remain a separate unresolved boundary
 

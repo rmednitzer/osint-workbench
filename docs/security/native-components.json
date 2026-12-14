@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "review_date": "2026-11-21",
+  "review_date": "2026-12-14",
   "scope": "RECORD-listed ELF file-set identity; standard CPython3.12-3.14 manylinux x86_64 and compatible ABI3; no native dependency closure or legal approval",
-  "lock_sha256": "41aaad30e1df5c724af878dd0217040971d24a9e1956e469309fe9c83bce2248",
+  "lock_sha256": "70a7d00112205788315f499d1c6c178e6619e722f4d22c985edf455d9add7cd8",
   "review_history": [
     {
       "source_commit": "331d597",
@@ -71,6 +71,11 @@
       "source_commit": "ac6aa653e10c80be408394e7cadbea463d183080",
       "receipt": "docs/security/dependency-licences.md",
       "note": "Reviewed the development-only CycloneDX 9.0.0 wheel and its notices. All runtime package selections and reviewed ELF variants match the previous lock."
+    },
+    {
+      "source_commit": "683bc382e51b5a56bfb452c1209d14a36053dd34",
+      "receipt": "docs/security/dependency-licences.md",
+      "note": "Verified 22 replacement archives across 14 runtime packages against the lock and inspected RECORD, licence evidence and ELF files. Flatbuffers now ships Apache-2.0."
     }
   ],
   "distributions": [
@@ -209,17 +214,17 @@
     },
     {
       "name": "cryptography",
-      "version": "50.0.2",
+      "version": "51.0.1",
       "native_dependency_closure": "unresolved",
       "variants": [
         {
-          "wheel_filename": "cryptography-50.0.2-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-          "wheel_sha256": "630ebfea3bf689d075f82316324ff7433dc447fe6bc1bfc76524b74b4a9567d2",
+          "wheel_filename": "cryptography-51.0.1-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+          "wheel_sha256": "aed7bd2c5880af4e8dca50e56433c2f796a024fd6320f6eec904e228fccecae9",
           "files": [
             {
               "path": "cryptography/hazmat/bindings/_rust.abi3.so",
-              "bytes": 14343432,
-              "sha256": "a9d379995757480a31a7eebbfb2228af93becdedd205e3af0f60ba9648650404",
+              "bytes": 14793312,
+              "sha256": "1de0c3cb586aab379f6576df75f3854a703cc714628315470e03a304ad56e6b5",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
@@ -238,13 +243,13 @@
           ]
         },
         {
-          "wheel_filename": "cryptography-50.0.2-cp311-abi3-manylinux_2_28_x86_64.whl",
-          "wheel_sha256": "4061c0079120205fb760c58acab6443e217307dcf05e3702cf970e0689972856",
+          "wheel_filename": "cryptography-51.0.1-cp311-abi3-manylinux_2_28_x86_64.whl",
+          "wheel_sha256": "da039a0be9bf0d9f45d9993dc73335791f254049fb0acedf83b8af86d6dd99d4",
           "files": [
             {
               "path": "cryptography/hazmat/bindings/_rust.abi3.so",
-              "bytes": 14436232,
-              "sha256": "f28d787117880abb13cc08822d1a0704d27e0fb33155d353f10a0a67efa6c4c1",
+              "bytes": 14885416,
+              "sha256": "1d04660d43e287bafb1505f558e6d79e807a451a654c1c8a1c383a31ae4b6ba0",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
@@ -262,13 +267,13 @@
           ]
         },
         {
-          "wheel_filename": "cryptography-50.0.2-cp311-abi3-manylinux_2_34_x86_64.whl",
-          "wheel_sha256": "9dab55f57c74c3cad24c323bacbbd04be4705ba6eb0d92e920b1fc4837ed5079",
+          "wheel_filename": "cryptography-51.0.1-cp311-abi3-manylinux_2_34_x86_64.whl",
+          "wheel_sha256": "17805e0fa1d90997b0841d4091e7f96b333af9ad5807f6dfee3ea2e630f5ed54",
           "files": [
             {
               "path": "cryptography/hazmat/bindings/_rust.abi3.so",
-              "bytes": 14434376,
-              "sha256": "1e5d23fa66915204b9b67202a46993844d81cda56f6ad52cead2def37617ee29",
+              "bytes": 14884664,
+              "sha256": "a4293d463889c7d16c69908e36d32a3ee2c983cfe76eb24ff207bdf9a1a3d424",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
@@ -284,13 +289,13 @@
           ]
         },
         {
-          "wheel_filename": "cryptography-50.0.2-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-          "wheel_sha256": "ee247f5c245c9a2fe7c8e2214e295918838e44e00a45a6718451e4004219e767",
+          "wheel_filename": "cryptography-51.0.1-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+          "wheel_sha256": "b5490f60ed5d4f30ac82248c09ed32fbf9c6db71d1bf71037063e4bbd7fce94f",
           "files": [
             {
               "path": "cryptography/hazmat/bindings/_rust.abi3.so",
-              "bytes": 14396752,
-              "sha256": "4c455027f099e99a7b8fcbcd201dad56ad91b855a362ef4d7e9b74db9b84c42a",
+              "bytes": 14849376,
+              "sha256": "a330441380924896d3dd1b30f485bf5022d15512e06d1d0a46f06eef3ca6491b",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
@@ -309,13 +314,13 @@
           ]
         },
         {
-          "wheel_filename": "cryptography-50.0.2-cp39-abi3-manylinux_2_28_x86_64.whl",
-          "wheel_sha256": "f21e8a22c8605750c7af886bab299a363721264061b4ac0a30efb73cfd58efc5",
+          "wheel_filename": "cryptography-51.0.1-cp39-abi3-manylinux_2_28_x86_64.whl",
+          "wheel_sha256": "a9ce87e3b7c2c61e1372b350b2456e8944704f816fb1d9c16e884e783bf013e3",
           "files": [
             {
               "path": "cryptography/hazmat/bindings/_rust.abi3.so",
-              "bytes": 14493720,
-              "sha256": "64660ca41f2651636175b17f1509b6b0eba45d993470a0f9e3712795a2ca31f3",
+              "bytes": 14941472,
+              "sha256": "c9f1ea43604b71c80b8d4ce4e1e9262fa69ed10a60280f567d0746ad78b3e7d3",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
@@ -333,13 +338,13 @@
           ]
         },
         {
-          "wheel_filename": "cryptography-50.0.2-cp39-abi3-manylinux_2_34_x86_64.whl",
-          "wheel_sha256": "1981f1db4630889b9ef7803fadef12b056f428cb6b85c27ba57b774793b6093c",
+          "wheel_filename": "cryptography-51.0.1-cp39-abi3-manylinux_2_34_x86_64.whl",
+          "wheel_sha256": "0555f595f0c11827b2560d7f426cb8e7f149647fea4c51c459145864aca46d4c",
           "files": [
             {
               "path": "cryptography/hazmat/bindings/_rust.abi3.so",
-              "bytes": 14491856,
-              "sha256": "fc8dcffb3b29dc7ae716bbc8da609ae6f1d075e39101171724f1764be203cd99",
+              "bytes": 14940752,
+              "sha256": "908ac0a44c516babb66aaca5294781484779d89fbf457765a4ddef44e2cbf44a",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
@@ -382,24 +387,24 @@
     },
     {
       "name": "filelock",
-      "version": "4.3.2",
+      "version": "4.5.3",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "filelock-4.3.2-py3-none-any.whl",
-          "wheel_sha256": "02a8801bc6b2a80921bf3d7895c63084d53bae2a3c86783adce5ae2b89a1825b",
+          "wheel_filename": "filelock-4.5.3-py3-none-any.whl",
+          "wheel_sha256": "06886998a31a109eba424856c325ba935bc3a3d4c78e902b64a0179780f33ea9",
           "files": []
         }
       ]
     },
     {
       "name": "flatbuffers",
-      "version": "25.12.19",
+      "version": "26.12.11",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "flatbuffers-25.12.19-py2.py3-none-any.whl",
-          "wheel_sha256": "7634f50c427838bb021c2d66a3d1168e9d199b0607e6329399f04846d42e20b4",
+          "wheel_filename": "flatbuffers-26.12.11-py3-none-any.whl",
+          "wheel_sha256": "d66fbef33012bcb895eed8254f91ced8c3d5ef4ed6019ae3fe96195edd53e6b3",
           "files": []
         }
       ]
@@ -430,17 +435,17 @@
     },
     {
       "name": "hf-xet",
-      "version": "1.8.0",
+      "version": "1.8.2",
       "native_dependency_closure": "unresolved",
       "variants": [
         {
-          "wheel_filename": "hf_xet-1.8.0-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-          "wheel_sha256": "29dab7c904cd1914a0439c6e1306c12c7497c8bd32290fbe563ebf51ca4b6d6d",
+          "wheel_filename": "hf_xet-1.8.2-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+          "wheel_sha256": "37ca99065226ae1795d51108603d3b7822e2f95b6e643aa10a10ab59d0704802",
           "files": [
             {
               "path": "hf_xet/hf_xet.abi3.so",
-              "bytes": 11425664,
-              "sha256": "b370edad9e013363856697167609e0b6d43f509d79117b6ee4b4a0e192e6c56e",
+              "bytes": 11732920,
+              "sha256": "1eacc91947bcbfaaa1cda2183986171c056ed8b67bc9a5bc39156b23b1b9b989",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
@@ -475,12 +480,12 @@
     },
     {
       "name": "httpcore2",
-      "version": "2.17.0",
+      "version": "2.18.1",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "httpcore2-2.17.0-py3-none-any.whl",
-          "wheel_sha256": "72e3674317e5d6bdfc4ca5ea52e4b05302b0b185f95eecfb7dd9399230c51a6f",
+          "wheel_filename": "httpcore2-2.18.1-py3-none-any.whl",
+          "wheel_sha256": "7efa2a2bb6ee1c499859276252e65083b7ac434f9781a96c9a6d7178b9eec252",
           "files": []
         }
       ],
@@ -504,12 +509,12 @@
     },
     {
       "name": "httpx2",
-      "version": "2.17.0",
+      "version": "2.18.1",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "httpx2-2.17.0-py3-none-any.whl",
-          "wheel_sha256": "4345a932391496a082b65929f72260dbc9ce5cd2d21bcb28d00f0569935a6eb1",
+          "wheel_filename": "httpx2-2.18.1-py3-none-any.whl",
+          "wheel_sha256": "72412b3d2491b60287ed0d261b197e3b1b884212a2054925cc486a8f3d878372",
           "files": []
         }
       ],
@@ -533,24 +538,24 @@
     },
     {
       "name": "huggingface-hub",
-      "version": "2.5.0",
+      "version": "2.7.0",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "huggingface_hub-2.5.0-py3-none-any.whl",
-          "wheel_sha256": "f8565260f2031f5a62301d01d8d80bf6f889390f3c3f1b1cfe6d7e10b5a02db8",
+          "wheel_filename": "huggingface_hub-2.7.0-py3-none-any.whl",
+          "wheel_sha256": "25ba03433b07d6283d9e2e44dec70dc81995018c2800d72653dcb2ec2a2f8ad6",
           "files": []
         }
       ]
     },
     {
       "name": "idna",
-      "version": "3.20",
+      "version": "3.22",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "idna-3.20-py3-none-any.whl",
-          "wheel_sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c",
+          "wheel_filename": "idna-3.22-py3-none-any.whl",
+          "wheel_sha256": "31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4",
           "files": []
         }
       ]
@@ -1717,12 +1722,12 @@
     },
     {
       "name": "opentelemetry-api",
-      "version": "1.45.2",
+      "version": "1.46.1",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "opentelemetry_api-1.45.2-py3-none-any.whl",
-          "wheel_sha256": "2cbd737377e710ee740d261c94e93fa0f08e6d037c18f17513cc0a2d94479a34",
+          "wheel_filename": "opentelemetry_api-1.46.1-py3-none-any.whl",
+          "wheel_sha256": "d1250d198381c8e55dc42239e073a9c413cd4149281419971ab766f9e8e2e4b5",
           "files": []
         }
       ]
@@ -1753,17 +1758,17 @@
     },
     {
       "name": "protobuf",
-      "version": "7.36.2",
+      "version": "7.37.0",
       "native_dependency_closure": "unresolved",
       "variants": [
         {
-          "wheel_filename": "protobuf-7.36.2-cp310-abi3-manylinux2014_x86_64.whl",
-          "wheel_sha256": "89f23aa53c24553a2416fd4fd1ec06f74fa42b14b546d8883128813f775bbfd2",
+          "wheel_filename": "protobuf-7.37.0-cp310-abi3-manylinux2014_x86_64.whl",
+          "wheel_sha256": "b711b8fea9ed92527a2239b1fc22b6f70a05ef1d58ff602d4698e35f10b271c7",
           "files": [
             {
               "path": "google/_upb/_message.abi3.so",
-              "bytes": 421992,
-              "sha256": "4ac1622d643ff188f4f355cc89a439f6881c397d766911e1246f9f4a215d051d",
+              "bytes": 458096,
+              "sha256": "21f73830295040d725095013f0035e4f75704db9fd3b4abffc886c7b2ed2250d",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
@@ -1779,32 +1784,32 @@
           ]
         },
         {
-          "wheel_filename": "protobuf-7.36.2-py3-none-any.whl",
-          "wheel_sha256": "bdb3a345d48db958e6ce1f18e508beb0cc981d64f24088427549c866cd039f1e",
+          "wheel_filename": "protobuf-7.37.0-py3-none-any.whl",
+          "wheel_sha256": "34913c332e903b77d163aa93648243d050ad93687dae8fdd4ea88a0a88911e6f",
           "files": []
         }
       ]
     },
     {
       "name": "psycopg",
-      "version": "3.3.9",
+      "version": "3.3.10",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "psycopg-3.3.9-py3-none-any.whl",
-          "wheel_sha256": "d2d7d04a1ce6dab4f5b27316bea3b52585cafa2f2d631e5b09dd69823f5c26f6",
+          "wheel_filename": "psycopg-3.3.10-py3-none-any.whl",
+          "wheel_sha256": "a0c6910e905c0bf28ece8a5c6374ecacdb21c32938dc376090add4b59b433440",
           "files": []
         }
       ]
     },
     {
       "name": "psycopg-binary",
-      "version": "3.3.9",
+      "version": "3.3.10",
       "native_dependency_closure": "unresolved",
       "variants": [
         {
-          "wheel_filename": "psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-          "wheel_sha256": "a99f0b9a19ed7a56bf5d6776456b8f15f5364db8853b0f5d184db394a45c391d",
+          "wheel_filename": "psycopg_binary-3.3.10-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+          "wheel_sha256": "65e34b4ed6435022128c8a070ef8ae3476590ba7be4b6a4c418189791a90a8f8",
           "files": [
             {
               "path": "psycopg_binary.libs/libcom_err-2abe824b.so.2.1",
@@ -1854,9 +1859,9 @@
               }
             },
             {
-              "path": "psycopg_binary.libs/libcrypto-3a0647ea.so.3",
-              "bytes": 5863273,
-              "sha256": "e1a48391f48cb5f8392140b43ef9f2fa52f58321f8eadd8a83dc20f7fe398b9e",
+              "path": "psycopg_binary.libs/libcrypto-68d0580c.so.3",
+              "bytes": 5867369,
+              "sha256": "d51b9316bcdaed684fc8e7f852ffa1efc18aad73ffe20d58c7b42690c58b2f82",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
@@ -1867,7 +1872,7 @@
                   "libpthread.so.0",
                   "libz.so.1"
                 ],
-                "soname": "libcrypto-3a0647ea.so.3"
+                "soname": "libcrypto-68d0580c.so.3"
               }
             },
             {
@@ -1977,41 +1982,41 @@
             {
               "path": "psycopg_binary.libs/libldap-fb847fea.so.2.0.200",
               "bytes": 402281,
-              "sha256": "841d1b8a667ab165835b08203fb10cf18904e161d5c3a8b1e4b2c623b04ad505",
+              "sha256": "555d2a4db01a81672a64b186e4850af4ce9fde08ebd1e18e55f2b12fe69ea777",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
                 "bits": 64,
                 "needed": [
                   "libc.so.6",
-                  "libcrypto-3a0647ea.so.3",
+                  "libcrypto-68d0580c.so.3",
                   "liblber-7b3e3cc5.so.2.0.200",
                   "libpthread.so.0",
                   "libresolv.so.2",
                   "libsasl2-84219a89.so.3.0.0",
-                  "libssl-6a9b88ec.so.3"
+                  "libssl-aac218c3.so.3"
                 ],
                 "soname": "libldap-fb847fea.so.2.0.200"
               }
             },
             {
-              "path": "psycopg_binary.libs/libpq-e9b5c9ac.so.5.18",
+              "path": "psycopg_binary.libs/libpq-2d6290c1.so.5.18",
               "bytes": 420153,
-              "sha256": "ee8ad7e6497816c693acc1a9691528e3600db2dc0f5f97634653ec5c025ac565",
+              "sha256": "4850256b2fbc553e29412691183f26a895a9066aa08cc89efd9a82a9bd667ad6",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
                 "bits": 64,
                 "needed": [
                   "libc.so.6",
-                  "libcrypto-3a0647ea.so.3",
+                  "libcrypto-68d0580c.so.3",
                   "libgssapi_krb5-923083ce.so.2.2",
                   "libldap-fb847fea.so.2.0.200",
                   "libm.so.6",
                   "libpthread.so.0",
-                  "libssl-6a9b88ec.so.3"
+                  "libssl-aac218c3.so.3"
                 ],
-                "soname": "libpq-e9b5c9ac.so.5.18"
+                "soname": "libpq-2d6290c1.so.5.18"
               }
             },
             {
@@ -2037,34 +2042,34 @@
               }
             },
             {
-              "path": "psycopg_binary.libs/libssl-6a9b88ec.so.3",
+              "path": "psycopg_binary.libs/libssl-aac218c3.so.3",
               "bytes": 1048985,
-              "sha256": "5b9d9f1923a0ffd4fd2666819846d61c5bad31f1bf3a16c65bf1fccf5aa37d17",
+              "sha256": "76db0a81056fb461eac2de9da90c3e0da5334c605b5bef4d46fcfcb7703bac92",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
                 "bits": 64,
                 "needed": [
                   "libc.so.6",
-                  "libcrypto-3a0647ea.so.3",
+                  "libcrypto-68d0580c.so.3",
                   "libdl.so.2",
                   "libpthread.so.0",
                   "libz.so.1"
                 ],
-                "soname": "libssl-6a9b88ec.so.3"
+                "soname": "libssl-aac218c3.so.3"
               }
             },
             {
               "path": "psycopg_binary/_psycopg.cpython-312-x86_64-linux-gnu.so",
-              "bytes": 812657,
-              "sha256": "9cefe0af5a5275941698d4807d3b238def06a1acb876929f0a8879415e7481c6",
+              "bytes": 825033,
+              "sha256": "b2fd24d0f996c82fde6d48be77871b9762b3a7fb81e73860235914b9879822a8",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
                 "bits": 64,
                 "needed": [
                   "libc.so.6",
-                  "libpq-e9b5c9ac.so.5.18",
+                  "libpq-2d6290c1.so.5.18",
                   "libpthread.so.0"
                 ],
                 "soname": null
@@ -2073,14 +2078,14 @@
             {
               "path": "psycopg_binary/pq.cpython-312-x86_64-linux-gnu.so",
               "bytes": 353985,
-              "sha256": "16468c67fd85b13951d1b95ea0207ba693ec485bd840f67c200051fd8bd13882",
+              "sha256": "29c3a5402b38488aa263200adfe5168c246292645bd27fbbaf0f47d9b8a39312",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
                 "bits": 64,
                 "needed": [
                   "libc.so.6",
-                  "libpq-e9b5c9ac.so.5.18",
+                  "libpq-2d6290c1.so.5.18",
                   "libpthread.so.0"
                 ],
                 "soname": null
@@ -2089,8 +2094,8 @@
           ]
         },
         {
-          "wheel_filename": "psycopg_binary-3.3.9-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-          "wheel_sha256": "180e4a99904d7a77f826fbb6dd16834bb3313675d8a6f055e39742fda00c33dc",
+          "wheel_filename": "psycopg_binary-3.3.10-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+          "wheel_sha256": "af0800674809826be11e4889307d910e8a668debbcf0fbbb5e27d815e2ad1595",
           "files": [
             {
               "path": "psycopg_binary.libs/libcom_err-2abe824b.so.2.1",
@@ -2140,9 +2145,9 @@
               }
             },
             {
-              "path": "psycopg_binary.libs/libcrypto-3a0647ea.so.3",
-              "bytes": 5863273,
-              "sha256": "e1a48391f48cb5f8392140b43ef9f2fa52f58321f8eadd8a83dc20f7fe398b9e",
+              "path": "psycopg_binary.libs/libcrypto-68d0580c.so.3",
+              "bytes": 5867369,
+              "sha256": "d51b9316bcdaed684fc8e7f852ffa1efc18aad73ffe20d58c7b42690c58b2f82",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
@@ -2153,7 +2158,7 @@
                   "libpthread.so.0",
                   "libz.so.1"
                 ],
-                "soname": "libcrypto-3a0647ea.so.3"
+                "soname": "libcrypto-68d0580c.so.3"
               }
             },
             {
@@ -2263,41 +2268,41 @@
             {
               "path": "psycopg_binary.libs/libldap-fb847fea.so.2.0.200",
               "bytes": 402281,
-              "sha256": "841d1b8a667ab165835b08203fb10cf18904e161d5c3a8b1e4b2c623b04ad505",
+              "sha256": "555d2a4db01a81672a64b186e4850af4ce9fde08ebd1e18e55f2b12fe69ea777",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
                 "bits": 64,
                 "needed": [
                   "libc.so.6",
-                  "libcrypto-3a0647ea.so.3",
+                  "libcrypto-68d0580c.so.3",
                   "liblber-7b3e3cc5.so.2.0.200",
                   "libpthread.so.0",
                   "libresolv.so.2",
                   "libsasl2-84219a89.so.3.0.0",
-                  "libssl-6a9b88ec.so.3"
+                  "libssl-aac218c3.so.3"
                 ],
                 "soname": "libldap-fb847fea.so.2.0.200"
               }
             },
             {
-              "path": "psycopg_binary.libs/libpq-e9b5c9ac.so.5.18",
+              "path": "psycopg_binary.libs/libpq-2d6290c1.so.5.18",
               "bytes": 420153,
-              "sha256": "ee8ad7e6497816c693acc1a9691528e3600db2dc0f5f97634653ec5c025ac565",
+              "sha256": "4850256b2fbc553e29412691183f26a895a9066aa08cc89efd9a82a9bd667ad6",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
                 "bits": 64,
                 "needed": [
                   "libc.so.6",
-                  "libcrypto-3a0647ea.so.3",
+                  "libcrypto-68d0580c.so.3",
                   "libgssapi_krb5-923083ce.so.2.2",
                   "libldap-fb847fea.so.2.0.200",
                   "libm.so.6",
                   "libpthread.so.0",
-                  "libssl-6a9b88ec.so.3"
+                  "libssl-aac218c3.so.3"
                 ],
-                "soname": "libpq-e9b5c9ac.so.5.18"
+                "soname": "libpq-2d6290c1.so.5.18"
               }
             },
             {
@@ -2323,34 +2328,34 @@
               }
             },
             {
-              "path": "psycopg_binary.libs/libssl-6a9b88ec.so.3",
+              "path": "psycopg_binary.libs/libssl-aac218c3.so.3",
               "bytes": 1048985,
-              "sha256": "5b9d9f1923a0ffd4fd2666819846d61c5bad31f1bf3a16c65bf1fccf5aa37d17",
+              "sha256": "76db0a81056fb461eac2de9da90c3e0da5334c605b5bef4d46fcfcb7703bac92",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
                 "bits": 64,
                 "needed": [
                   "libc.so.6",
-                  "libcrypto-3a0647ea.so.3",
+                  "libcrypto-68d0580c.so.3",
                   "libdl.so.2",
                   "libpthread.so.0",
                   "libz.so.1"
                 ],
-                "soname": "libssl-6a9b88ec.so.3"
+                "soname": "libssl-aac218c3.so.3"
               }
             },
             {
               "path": "psycopg_binary/_psycopg.cpython-313-x86_64-linux-gnu.so",
-              "bytes": 820905,
-              "sha256": "1425f9cdc10398738c42ae424d67635a69584135ef2d2648a54fed91b35997de",
+              "bytes": 833273,
+              "sha256": "6ef7ad5abf76ee73999cbbd423a42ed50271efb2ebc095c85ae44e4f44735370",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
                 "bits": 64,
                 "needed": [
                   "libc.so.6",
-                  "libpq-e9b5c9ac.so.5.18",
+                  "libpq-2d6290c1.so.5.18",
                   "libpthread.so.0"
                 ],
                 "soname": null
@@ -2359,14 +2364,14 @@
             {
               "path": "psycopg_binary/pq.cpython-313-x86_64-linux-gnu.so",
               "bytes": 353969,
-              "sha256": "571093052c62400b8706bb836f7c9552a91a50ace2d21c3d589bc836bcfec369",
+              "sha256": "b5a70bc65365fe9d25669b4465330336c886f0c0c3ecc3bf5b31dd6ba184026e",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
                 "bits": 64,
                 "needed": [
                   "libc.so.6",
-                  "libpq-e9b5c9ac.so.5.18",
+                  "libpq-2d6290c1.so.5.18",
                   "libpthread.so.0"
                 ],
                 "soname": null
@@ -2375,8 +2380,8 @@
           ]
         },
         {
-          "wheel_filename": "psycopg_binary-3.3.9-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-          "wheel_sha256": "4992acd5a7479013d52615b8c23fdce9bc22f3cacbfb1007fa474e6b5ebe94c7",
+          "wheel_filename": "psycopg_binary-3.3.10-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+          "wheel_sha256": "0ab32f513244d792440112e7b3b43e75de9acfb04cd2c2b6e590aaafe6530e92",
           "files": [
             {
               "path": "psycopg_binary.libs/libcom_err-2abe824b.so.2.1",
@@ -2426,9 +2431,9 @@
               }
             },
             {
-              "path": "psycopg_binary.libs/libcrypto-3a0647ea.so.3",
-              "bytes": 5863273,
-              "sha256": "e1a48391f48cb5f8392140b43ef9f2fa52f58321f8eadd8a83dc20f7fe398b9e",
+              "path": "psycopg_binary.libs/libcrypto-68d0580c.so.3",
+              "bytes": 5867369,
+              "sha256": "d51b9316bcdaed684fc8e7f852ffa1efc18aad73ffe20d58c7b42690c58b2f82",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
@@ -2439,7 +2444,7 @@
                   "libpthread.so.0",
                   "libz.so.1"
                 ],
-                "soname": "libcrypto-3a0647ea.so.3"
+                "soname": "libcrypto-68d0580c.so.3"
               }
             },
             {
@@ -2549,41 +2554,41 @@
             {
               "path": "psycopg_binary.libs/libldap-fb847fea.so.2.0.200",
               "bytes": 402281,
-              "sha256": "841d1b8a667ab165835b08203fb10cf18904e161d5c3a8b1e4b2c623b04ad505",
+              "sha256": "555d2a4db01a81672a64b186e4850af4ce9fde08ebd1e18e55f2b12fe69ea777",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
                 "bits": 64,
                 "needed": [
                   "libc.so.6",
-                  "libcrypto-3a0647ea.so.3",
+                  "libcrypto-68d0580c.so.3",
                   "liblber-7b3e3cc5.so.2.0.200",
                   "libpthread.so.0",
                   "libresolv.so.2",
                   "libsasl2-84219a89.so.3.0.0",
-                  "libssl-6a9b88ec.so.3"
+                  "libssl-aac218c3.so.3"
                 ],
                 "soname": "libldap-fb847fea.so.2.0.200"
               }
             },
             {
-              "path": "psycopg_binary.libs/libpq-e9b5c9ac.so.5.18",
+              "path": "psycopg_binary.libs/libpq-2d6290c1.so.5.18",
               "bytes": 420153,
-              "sha256": "ee8ad7e6497816c693acc1a9691528e3600db2dc0f5f97634653ec5c025ac565",
+              "sha256": "4850256b2fbc553e29412691183f26a895a9066aa08cc89efd9a82a9bd667ad6",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
                 "bits": 64,
                 "needed": [
                   "libc.so.6",
-                  "libcrypto-3a0647ea.so.3",
+                  "libcrypto-68d0580c.so.3",
                   "libgssapi_krb5-923083ce.so.2.2",
                   "libldap-fb847fea.so.2.0.200",
                   "libm.so.6",
                   "libpthread.so.0",
-                  "libssl-6a9b88ec.so.3"
+                  "libssl-aac218c3.so.3"
                 ],
-                "soname": "libpq-e9b5c9ac.so.5.18"
+                "soname": "libpq-2d6290c1.so.5.18"
               }
             },
             {
@@ -2609,34 +2614,34 @@
               }
             },
             {
-              "path": "psycopg_binary.libs/libssl-6a9b88ec.so.3",
+              "path": "psycopg_binary.libs/libssl-aac218c3.so.3",
               "bytes": 1048985,
-              "sha256": "5b9d9f1923a0ffd4fd2666819846d61c5bad31f1bf3a16c65bf1fccf5aa37d17",
+              "sha256": "76db0a81056fb461eac2de9da90c3e0da5334c605b5bef4d46fcfcb7703bac92",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
                 "bits": 64,
                 "needed": [
                   "libc.so.6",
-                  "libcrypto-3a0647ea.so.3",
+                  "libcrypto-68d0580c.so.3",
                   "libdl.so.2",
                   "libpthread.so.0",
                   "libz.so.1"
                 ],
-                "soname": "libssl-6a9b88ec.so.3"
+                "soname": "libssl-aac218c3.so.3"
               }
             },
             {
               "path": "psycopg_binary/_psycopg.cpython-314-x86_64-linux-gnu.so",
-              "bytes": 825057,
-              "sha256": "46d47fe3e1a509caca98f8ff4e1d3f45f92b3872f5b4c9352fd6d0c06614cd00",
+              "bytes": 841521,
+              "sha256": "7ea56d2cb174aebf38846537623a0ea2f40cee873bdaa05a0b703137b1b28c61",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
                 "bits": 64,
                 "needed": [
                   "libc.so.6",
-                  "libpq-e9b5c9ac.so.5.18",
+                  "libpq-2d6290c1.so.5.18",
                   "libpthread.so.0"
                 ],
                 "soname": null
@@ -2645,14 +2650,14 @@
             {
               "path": "psycopg_binary/pq.cpython-314-x86_64-linux-gnu.so",
               "bytes": 354009,
-              "sha256": "0ff188f70e7050e21e6eb4e4f1932473994c6314efb96f8a21645f9d0d80ed40",
+              "sha256": "d2b570d79974ce03f6ab949c4bb7d34cbe6c7a9dc29fe0964ffa69eb4b78932a",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
                 "bits": 64,
                 "needed": [
                   "libc.so.6",
-                  "libpq-e9b5c9ac.so.5.18",
+                  "libpq-2d6290c1.so.5.18",
                   "libpthread.so.0"
                 ],
                 "soname": null
@@ -2952,12 +2957,12 @@
     },
     {
       "name": "sse-starlette",
-      "version": "3.7.1",
+      "version": "3.8.0",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "sse_starlette-3.7.1-py3-none-any.whl",
-          "wheel_sha256": "c1bb3af0508c6c24cd4ab6257047654bbec01456a424bed36b36e8020cd7a37f",
+          "wheel_filename": "sse_starlette-3.8.0-py3-none-any.whl",
+          "wheel_sha256": "c368af8b8ce94ec2d61fd4ac0fb9203c4278ca963db27f1d084906dea9b771f0",
           "files": []
         }
       ]
@@ -3058,12 +3063,12 @@
     },
     {
       "name": "uvicorn",
-      "version": "0.55.0",
+      "version": "0.56.0",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "uvicorn-0.55.0-py3-none-any.whl",
-          "wheel_sha256": "bee604c5af6e15fb0584913c632b222c09db1048c26fc05053203207c4b9e37d",
+          "wheel_filename": "uvicorn-0.56.0-py3-none-any.whl",
+          "wheel_sha256": "978b4f27e7959078085df9213cc290aa1e3eb03de47dbee9dc3522dbd861827d",
           "files": []
         }
       ]

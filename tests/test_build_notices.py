@@ -97,18 +97,18 @@ def test_policy_drift_cannot_relabel_vendored_text(checkout, change):
         builder.bundle(encoded(policy), root)
 
 
-@pytest.mark.parametrize("change", ["missing", "duplicate", "third-missing"])
-def test_exact_two_component_selection_cannot_silently_expand_or_shrink(checkout, change):
+@pytest.mark.parametrize("change", ["missing", "duplicate", "extra-missing"])
+def test_exact_component_selection_cannot_silently_expand_or_shrink(checkout, change):
     root, policy = checkout
     builder = module()
-    selected = next(row for row in policy["distributions"] if row["name"] == "flatbuffers")
+    selected = next(row for row in policy["distributions"] if row["name"] == "tokenizers")
     if change == "missing":
         policy["distributions"].remove(selected)
     elif change == "duplicate":
         policy["distributions"].append(copy.deepcopy(selected))
     else:
         row = copy.deepcopy(selected)
-        row["name"] = "synthetic-third-component"
+        row["name"] = "synthetic-extra-component"
         policy["distributions"].append(row)
     with pytest.raises(builder.NoticeError, match="^NOTICE_(POLICY_REFUSED|SELECTION_MISMATCH)$"):
         builder.bundle(encoded(policy), root)
@@ -204,7 +204,7 @@ def test_actual_cli_refuses_fifo_source_before_creating_output(checkout, tmp_pat
     scripts.mkdir()
     script = scripts / "build_notices.py"
     shutil.copyfile(ROOT / "scripts/build_notices.py", script)
-    source = root / "docs/security/notices/flatbuffers-25.12.19.LICENSE"
+    source = root / "docs/security/notices/tokenizers-0.23.3.LICENSE"
     source.unlink()
     os.mkfifo(source, 0o600)
     policy_path = root / "policy.json"
