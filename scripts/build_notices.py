@@ -13,15 +13,6 @@ ROOT = Path(__file__).resolve().parents[1]
 MAX_POLICY_BYTES = 4 * 1024 * 1024
 MAX_BUNDLE_BYTES = 64 * 1024
 SELECTION = {
-    "flatbuffers": {
-        "version": "25.12.19",
-        "repo": "google/flatbuffers",
-        "tag": "v25.12.19",
-        "commit": "7e163021e59cca4f8e1e35a7c828b5c6b7915953",
-        "path": "LICENSE",
-        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-        "bytes": 11358,
-    },
     "tokenizers": {
         "version": "0.23.3",
         "repo": "huggingface/tokenizers",
@@ -164,8 +155,8 @@ def bundle(policy_raw, root=ROOT):
     selected = _selection(policy)
     chunks = [
         b"OSINT Workbench supplementary upstream licence texts (format 1)\n"
-        b"Scope: flatbuffers 25.12.19 and tokenizers 0.23.3 only.\n"
-        b"Reviewed wheels omit these texts; the supplement does not modify those wheels.\n"
+        b"Scope: tokenizers 0.23.3 only.\n"
+        b"The reviewed tokenizers wheel omits this text. The supplement leaves the wheel intact.\n"
         b"No full NOTICE, copyright, native/source closure or redistribution clearance.\n",
         f"Policy SHA-256: {hashlib.sha256(policy_raw).hexdigest()}\n".encode(),
     ]

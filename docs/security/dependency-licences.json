@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "scope": "runtime-plus-retrieval; CPython3.12 Linux x86_64 installed wheel evidence and reviewed supported archive variants; no legal approval",
-  "review_date": "2026-11-21",
-  "lock_sha256": "41aaad30e1df5c724af878dd0217040971d24a9e1956e469309fe9c83bce2248",
+  "review_date": "2026-12-14",
+  "lock_sha256": "70a7d00112205788315f499d1c6c178e6619e722f4d22c985edf455d9add7cd8",
   "distributions": [
     {
       "name": "annotated-types",
@@ -224,7 +224,7 @@
     },
     {
       "name": "cryptography",
-      "version": "50.0.2",
+      "version": "51.0.1",
       "declared_expression": "Apache-2.0 OR BSD-3-Clause",
       "reviewed_text_summary": "Apache-2.0 OR BSD-3-Clause",
       "outcome": "declared-and-shipped-text",
@@ -235,83 +235,92 @@
       ],
       "evidence": [
         {
-          "path": "cryptography-50.0.2.dist-info/METADATA",
-          "sha256": "047cfc71226409de4318b360aef15c63a2adf609731e3dcf7fe932f14ea042ee",
-          "bytes": 4394,
+          "path": "cryptography-51.0.1.dist-info/METADATA",
+          "bytes": 4498,
+          "sha256": "ded529ae70bd0d96088af3745376f28a814adf41f465b5ec89d482dc112eed00",
           "kind": "metadata"
         },
         {
-          "path": "cryptography-50.0.2.dist-info/licenses/LICENSE",
-          "sha256": "3e0c7c091a948b82533ba98fd7cbb40432d6f1a9acbf85f5922d2f99a93ae6bb",
+          "path": "cryptography-51.0.1.dist-info/licenses/LICENSE",
           "bytes": 197,
+          "sha256": "3e0c7c091a948b82533ba98fd7cbb40432d6f1a9acbf85f5922d2f99a93ae6bb",
           "kind": "licence-text"
         },
         {
-          "path": "cryptography-50.0.2.dist-info/licenses/LICENSE.APACHE",
-          "sha256": "aac73b3148f6d1d7111dbca32099f68d26c644c6813ae1e4f05f6579aa2663fe",
+          "path": "cryptography-51.0.1.dist-info/licenses/LICENSE.APACHE",
           "bytes": 11360,
+          "sha256": "aac73b3148f6d1d7111dbca32099f68d26c644c6813ae1e4f05f6579aa2663fe",
           "kind": "licence-text"
         },
         {
-          "path": "cryptography-50.0.2.dist-info/licenses/LICENSE.BSD",
-          "sha256": "602c4c7482de6479dd2e9793cda275e5e63d773dacd1eca689232ab7008fb4fb",
+          "path": "cryptography-51.0.1.dist-info/licenses/LICENSE.BSD",
           "bytes": 1532,
+          "sha256": "602c4c7482de6479dd2e9793cda275e5e63d773dacd1eca689232ab7008fb4fb",
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "0ddc924c04591c2811ca024d62ecad4f7f6f08af8939c211438f48a16bd23602",
-        "0ec5f09541743261e66e291b4a0cbf0fb2997aeaab6d9e9c740b9dba1b58d1c2",
-        "0ecbc5652bdb6fc9eaf89a7d196e20941adfe812f43bc4ca05d9150496821047",
-        "1981f1db4630889b9ef7803fadef12b056f428cb6b85c27ba57b774793b6093c",
-        "241449bf940a5d27309bd317e6f9a2af6932113818bb2b8f5c59ddc7ef16da18",
-        "25784ce8b9621c90c643efb9e1e2162ab3b0224cae446ad5e70e7fcb1ce18b51",
-        "4061c0079120205fb760c58acab6443e217307dcf05e3702cf970e0689972856",
-        "4a20ce1e5cb4284a86692fdcba7cb8754185c6b2e5c56fcef3751cf451d3cdc2",
-        "4e81d95e5bafc2d6e34e4bed780e53e4d5b9a2f928573428aa4d35fbec1eb0de",
-        "58a0c478eeca76fe5e07993c5a0703def34a6dc6a0cda4f5564639b33112ffe7",
-        "58ddb5a8e3179d12f19e4ea34d2d32e9d63a4baa142c875c1eb59f41b7243acd",
-        "630ebfea3bf689d075f82316324ff7433dc447fe6bc1bfc76524b74b4a9567d2",
-        "6f8700550aa1474a91e5dc07049c46f98b423b5b1ddd0483e0b51362eeeaf5be",
-        "78198641e5be9521beea5aa782bb551a58068d10e6eb04c9c680c1b69f2e7d45",
-        "79def8d059362e7831389ed3be0ecdf58a89386e1271e35dd9f5af84e81bffd0",
-        "7a8701d6b584d76e909e3d305b7d126b41439876a5aaf76cddc67fc230eafa2e",
-        "7afa5a6602a9f29af1f3a2965f831bae7c9d5d597b7cbb716d41ab3b7d89879c",
-        "828d49b0ff5a0e3975865571c5d91dbbdd0d38d8289b249a163e9425413a5e05",
-        "84f964e537f916e2cc85199e5a88742e964939b575ac8598b3f9d6cc416cdaf1",
-        "85d0d9a31b9098e98534226d5686b47264b95e62ce459dc2e62fdfc809f9fe93",
-        "87e9ce85beb6b328ba370cc6e6aea483c92617b4c95b1d33a49297eb662bfb04",
-        "8c71ba2cd31fc93748c38e1b613200ff1c2665cbfd5341fe3a61cfde35a1430e",
-        "94e5e9f108ee10471288214d3d233fbfbb492840a8457eb85178d643ddeb32c7",
-        "9c8402a82ea0dc4ceeab793db05f0fafa8ca139ca34fcde5df0f596103c74107",
-        "9dab55f57c74c3cad24c323bacbbd04be4705ba6eb0d92e920b1fc4837ed5079",
-        "a582ab2ae1d34f67112cadc86702774c9ea4374df6bca6afe672817203c99134",
-        "a6557e5f38e065ca9fbdaf7cfc7435ecb1d113aa81a022d1b51921ee7432e227",
-        "a9f7355e6fab51f6c369b86fb7571cffa05edee2c2121e0380a37fb9ac1cd5c1",
-        "ab50ee449bf968271e820086f10a33d101dd060370abc10bcd22279be2656539",
-        "ac9ed99d81760c62fe89d5f0815cdfa1ba9a35141cf30f1c2d044f04b4803d2e",
-        "b13478603dcd0a2479ff8e87e2c19a7d525734686fe3c49542472293a204212d",
-        "c423ab384a46c4dff7217b2ea5ba2e11cffdeab6441acd04cf65a369caf0366c",
-        "c5e67125c7dca78d199ec4e116aa93dbb83494808ecbb8211a2cb09b1bf41dbd",
-        "c71be1cbfa5cd9a41ee452acf1eccd82b2c05950358b106ec8ceb83411d1a020",
-        "cbc8738fd8526d80f35cb3a40d41f41a2e7030bb3b18b09a6778ef63d291c2fd",
-        "ce47f66801c20ec6c6632453bb5960fe38939e9306970b48b3a5a26de7745d94",
-        "d370b8d1dfcdf7130178137f6fbee6140774a1acc6cacefc4b42643ec11d0a3a",
-        "d38cdff612d06fa6a32840d5e1b1f7a27cee4a349aa9085d94a67789d6bfd408",
-        "d8947001be83df1394050758ce0e745dd74fb134eef0a4b5124208dfc3a68c37",
-        "deb9fde5c60e437ee4821bc9bc39ff31b42135c27e1dc61ef0a629389c1de62e",
-        "dfe9763530994147d9af1def057a5b9658b00e8f8fe8743d144d1e0911c2e454",
-        "e105ab60406787da31fccc883fc0f733af1efd78f0136a4599692c4083a73d0c",
-        "e275096ea1e60cc595cda2836fd4a6c725d1125108b868be17f53684d164e2cc",
-        "edc3342adf8f697fc5f59c887a304356f147b397809440ed64e2fa6af2f50f37",
-        "ee247f5c245c9a2fe7c8e2214e295918838e44e00a45a6718451e4004219e767",
-        "f21e8a22c8605750c7af886bab299a363721264061b4ac0a30efb73cfd58efc5",
-        "f265528741e048bce55c3463ed721fb0aa45a5888d8add8cfeccb3035451bbdc",
-        "f2f9bd7f90c64fe89253f0a2c05e3c4856072660429ce8831b4235bf29403a67",
-        "f785f6161f202ab04d8ca194158968798e480ca058943907972da5f12e2881e8",
-        "f9f6143a8c75945eb960d9eb98905a441394abfa24afaae239d514ffb2586480",
-        "fa8f5efb344d6908a1ce62f4a24e2e5780f825d6f53f5f50ec5ffacac72936cb",
-        "fdd28f912fccfec1846a94e2e1e8f9b0012f557f0c46fe4f3eb0d7a87afcf90b"
+        "0555f595f0c11827b2560d7f426cb8e7f149647fea4c51c459145864aca46d4c",
+        "0cef2293d42372bff229bf460f4f54901f57bc5cfdd3ad22db5eae905e28fd1b",
+        "113c0b44fd338759c34f3abeb13e702f1eafba3208ab17657a837871ce6be955",
+        "17805e0fa1d90997b0841d4091e7f96b333af9ad5807f6dfee3ea2e630f5ed54",
+        "1910e35b139d9521455c7883e17b07d11a47ecbf45c75abf31324e27b0987eae",
+        "1f4ade0139eedcecb3777744c75b200b1886ca5d039f817030f5b6f49fdc40b8",
+        "2dee44de9454b6530a36f2eb8cc4945c4240b9c5684f6196b19500c5ab647fff",
+        "3014ecec309c8d55716d36d0541d18f0bfaf6194e3651b3d4b0a9fe56163e2f7",
+        "3123f6118e8a944984a6ad1aace9ef2431641702af27538830f2487a3b19bf0d",
+        "3129a043c0e81426c840e6f0c2d7d90a7e316fe7eef4491338f3d78850d94fdc",
+        "3616218ba56489bb9c78efea46a3b0e89c0ab9df261a2a8311bd08014eeb2d60",
+        "3743b3b910d843ff9fd6727b90e19db8c8109d692b017e3389a1632f06eabfb5",
+        "4378e87a8501905bbc787de83e54bc6e443e414733a761d121f565d6627d75ac",
+        "4cff43c6fde29acf0466adca952a9be5832e08fc4486d2e2bc500578b15c4854",
+        "4e802f7997fb7f77fe425df9d5e2da5e32ee2f01225a63ca785b8022cc811d41",
+        "4f5bfcf5736c4ab02a0fe25ae0fd1f9fc4153632e52bbe4a6f61a2cdd89d8ebe",
+        "51cc4746ce08b4c6eb6d923e2951e020f4caf4f42a9859a9e24a6fa9ca448536",
+        "52cbae405ab72281a338266a7a265885389d6fec26c9b74b217a317265b9616f",
+        "572def0ba14f110ea594f35291e812b934c411f7f02b62142256bfe74787fb73",
+        "5aab91224c3816f77309554a2ffa0d00df12c335fee028e17d448678a2bd71c3",
+        "5d2e7fddfe039993a8603acb4f57638a0126705f1f04273325ae8f49cc8941a0",
+        "5ed059e81573cec7d19f9e98d64579e80350a4ba02d492d4c3de5a9cfd2a961d",
+        "6751dd8c1aedc60b4fe0bb2cac64cd09aace74025b0d3214c6a958e7ecf724d2",
+        "68713d40dab5766a3549bd8b1d07e9aa0ba268c149cf72e2e6f074f095dc6104",
+        "69553d93ce383972bd24714f54eed406a793c6d9e8fe2c0054f9d7d57aa0f43e",
+        "6fe917cfba469a4a74cb2fd809d8ea31948f6435c3ce188cec79442667ab3490",
+        "752469503cefd78c5bf8a3fce5891c33e7a8599ea24975baf3a1625c965b72cc",
+        "7c0ecac00bd3c9701f1c2c81e9c7e7a277522435fac7ae9bbefb89e9fa033679",
+        "8388960eb7b44bab321f8141dceeca9e10e329d48caf94352ff210ef66e09610",
+        "890b7fa3558f189b2e23386f4465f43ba1271b94e15b5740b742b29317d4643b",
+        "8a16167d118419d8d0e1a1b9121259f29eed950cb850f09842f917f8e1922e04",
+        "8d0835ab911560fe3f05a7788962702100bdc7a0673448f9079fe1daf5218a80",
+        "98df6c6e677430eb70bdde8311be813fb08cafecd0bd6e702c6c4ab780b9ec3c",
+        "9eb8ff98ecf6e3e9e6e8b71bf0c5947d9d78fce1ef1ee4f170448d3b3576d733",
+        "9f4e27da5422095442ac7d68acaa0f132e07ba9504ea9fe6f0950ecc311aab10",
+        "a9ce87e3b7c2c61e1372b350b2456e8944704f816fb1d9c16e884e783bf013e3",
+        "ac0637b46738379d47752aba8beeb081fb5872e185616037a9879d5c3bf9d1cd",
+        "aed7bd2c5880af4e8dca50e56433c2f796a024fd6320f6eec904e228fccecae9",
+        "b1748ebfe8a32c2540eccc4e6924f7029f8f689d5edf4a76121b00ce66c40198",
+        "b5490f60ed5d4f30ac82248c09ed32fbf9c6db71d1bf71037063e4bbd7fce94f",
+        "bd30acaa76c9f3a0037cb2a9250558bf207b98b9fc97dc1322654986f8a789c2",
+        "c3b5831a0f464c3f1606b7e1bc788cddf4860d24f07c0564ba346bfca9724f92",
+        "c7c16cd854c7f1108c32deec31d5339cfc776a913b3d6f76fc8a259db11d90d2",
+        "cb527240fde4208f58f70060afe969f8918d44c040b806fea33f61656364fc3e",
+        "cbb33b9310d5e7e6a7d3858f5f28d623086f30cecfa96f6907fa140c777384d7",
+        "cd58d026106a02004e3ddb0e4c117ae6dcd84efb2db406d5732e6410580d5dc9",
+        "d22a62b50dd47cdc029f83a577a3323c93b68a7f739cc2dce48802e39b86f55c",
+        "d5de04ef28dd58d97305f2f654da669357e47c60c8f2e4fdb2c5f7dd810e8f91",
+        "da039a0be9bf0d9f45d9993dc73335791f254049fb0acedf83b8af86d6dd99d4",
+        "ddebf1cabba0b0b02a1d27f2ecbfe3f50f4fc2adcf05f013af2cbea7107d0692",
+        "e0b1179e7035bd77020762cf396a32c05f2a6f1baaa81763bd1817b8f9577d2e",
+        "e144bf3a24ddf7aeec2310e9ffb56d55fc690e8a2e6f6c1b4bb6a565acc152ce",
+        "e64d87b262b6c63d85fadb2a90d464d0f966c2d57162b4ef5a96de8f3cce6fdb",
+        "ea75cbfc150a4341ba46e24242031aba4600321941a17b356ee740d9078e1f67",
+        "ebbced27e4707c8871ba65533b3375a2686592f14a5e928d8006ecce8d548c95",
+        "f2c7f771c1259e2641bc58beb94fbabb062dffe303f8b2b3c6723c1ba2bee454",
+        "f2fba05f966c2b3e7f04b7978ffaf79c6c857d1535b8345968bd81958ff3f89b",
+        "f5e4a92b9082051e025a19452879fb8007059a6b284830e02761ef01afd6981e",
+        "f6fd4281d300fcdae8e26c8de037ad750eebba51a167199542d3b231992945eb",
+        "f9c18c710877eb0207015c39cc5bb13d923072e3410fa21c0f8dbccd78ca4ef7",
+        "fe98363c62de07fa9ac1644432df4981eeefede15d14284b75dd365493b0a4dd"
       ]
     },
     {
@@ -372,7 +381,7 @@
     },
     {
       "name": "filelock",
-      "version": "4.3.2",
+      "version": "4.5.3",
       "declared_expression": "MIT",
       "reviewed_text_summary": "MIT",
       "outcome": "declared-and-shipped-text",
@@ -382,52 +391,49 @@
       ],
       "evidence": [
         {
-          "path": "filelock-4.3.2.dist-info/METADATA",
+          "path": "filelock-4.5.3.dist-info/METADATA",
           "bytes": 2263,
-          "sha256": "64c1959acbca5fe7e975e4c64b2ff0d91a10b752fed23b30fb1a219e3a6a5e4e",
+          "sha256": "98b67acf8ca126cf3d7e6f37fc693b9fed4f6a8043cab6f49965f6bf60f38818",
           "kind": "metadata"
         },
         {
-          "path": "filelock-4.3.2.dist-info/licenses/LICENSE",
+          "path": "filelock-4.5.3.dist-info/licenses/LICENSE",
           "bytes": 1088,
           "sha256": "608c89d5060ae9921adccf3236695bc654a9946e12323ef6c021dfa04e294d48",
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "02a8801bc6b2a80921bf3d7895c63084d53bae2a3c86783adce5ae2b89a1825b"
+        "06886998a31a109eba424856c325ba935bc3a3d4c78e902b64a0179780f33ea9"
       ]
     },
     {
       "name": "flatbuffers",
-      "version": "25.12.19",
+      "version": "26.12.11",
       "declared_expression": null,
-      "reviewed_text_summary": "Apache-2.0 (exact upstream release only; absent from wheel)",
-      "outcome": "upstream-only-missing-shipped-text",
+      "reviewed_text_summary": "Apache-2.0",
+      "outcome": "reviewed-shipped-text",
       "native_bundle_review": "not-assessed-as-native-bundle",
       "required_actions": [
-        "retain applicable licence, copyright and disclaimer notices; review redistribution/modification conditions",
-        "obtain exact release licence text and restore missing distribution notices before redistribution"
+        "retain applicable licence, copyright and disclaimer notices; review redistribution/modification conditions"
       ],
       "evidence": [
         {
-          "path": "flatbuffers-25.12.19.dist-info/METADATA",
-          "sha256": "9f38239f96faa21522a6aadab6912e1e560708bbe9c9f696a0679c9403fa089e",
-          "bytes": 1004,
+          "path": "flatbuffers-26.12.11.dist-info/METADATA",
+          "bytes": 937,
+          "sha256": "584cce2444f861d05d9222b6b3fb1ab1cb9ffb729b4150fcbcbd6217b823bbaf",
           "kind": "metadata"
+        },
+        {
+          "path": "flatbuffers-26.12.11.dist-info/licenses/LICENSE",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "7634f50c427838bb021c2d66a3d1168e9d199b0607e6329399f04846d42e20b4"
-      ],
-      "upstream_evidence": {
-        "repo": "google/flatbuffers",
-        "tag": "v25.12.19",
-        "commit": "7e163021e59cca4f8e1e35a7c828b5c6b7915953",
-        "path": "LICENSE",
-        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-        "url": "https://github.com/google/flatbuffers/blob/7e163021e59cca4f8e1e35a7c828b5c6b7915953/LICENSE"
-      }
+        "d66fbef33012bcb895eed8254f91ced8c3d5ef4ed6019ae3fe96195edd53e6b3"
+      ]
     },
     {
       "name": "fsspec",
@@ -487,7 +493,7 @@
     },
     {
       "name": "hf-xet",
-      "version": "1.8.0",
+      "version": "1.8.2",
       "declared_expression": "Apache-2.0",
       "reviewed_text_summary": "Apache-2.0",
       "outcome": "declared-and-shipped-text",
@@ -498,35 +504,35 @@
       ],
       "evidence": [
         {
-          "path": "hf_xet-1.8.0.dist-info/METADATA",
+          "path": "hf_xet-1.8.2.dist-info/METADATA",
           "bytes": 4882,
-          "sha256": "04d03dbf3d08734ec5a7cc8cfd7d93c05dda453a9ed0b20d83683ecdd64942e7",
+          "sha256": "54a13218e4eb5d9961e2e2a7162fe32b3d308e5714bcc657044604b393f9d797",
           "kind": "metadata"
         },
         {
-          "path": "hf_xet-1.8.0.dist-info/licenses/LICENSE",
+          "path": "hf_xet-1.8.2.dist-info/licenses/LICENSE",
           "bytes": 11357,
           "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "07a06d7481702616726c2d8578cfb00052a5b3f21beed6a674592bc837a10330",
-        "1ebaf248c9bef8bb0c9d1d8d71db1fdf0cac14f922cc7a936a81adbf12eb5f01",
-        "23c262e9f5e137b18dadbce60becfeea84156b0d43119c320bffe260d32cd2fa",
-        "29dab7c904cd1914a0439c6e1306c12c7497c8bd32290fbe563ebf51ca4b6d6d",
-        "3e8934784425781f0f779b91044df441f3a7af4dab47375d7e3aeaecbb8eecb4",
-        "3ecfe2934448cca55a4c42732b60f985266aecb241905945219b3d388aceb7ba",
-        "42b66fdc688eaa4ff3eb77dc9275e5a0f1258ecc9fdd083ddaf43bb49bec925b",
-        "56735c2d4f416d7473fc986586b26a8756e067832ca4b7fdaad32a0d6f2ce740",
-        "62b056aedb89ac809f78940baf465fe553b70c8b25ee56890fbab3039fffec1b",
-        "7edeb21c5d381903ee5f4857fc746fa7b52a4b374035e8811ecfb67ee27add0c",
-        "8800e3444770f2c630b361bc6d5c6ebb770b7830646cf632fbb79d0e5bbc9e7f",
-        "92188598dedc1e1f5609bd718d4db8687a6c89915553912571e2f587892eecec",
-        "a584a7b3268da62f23c3187cc7201ca01f7b610985a36b1b6119c66bccb0383c",
-        "c74e3751cbcdae9222c5170e8d788e83201a03dc5e5f4308a20f17a5b6023b56",
-        "e00d8f60170cd3dd55d98306e41dbaf28b27ff1bcfefbfa84279d197221be83e",
-        "f42940869572dc2b05dfe06f4cc398c6291503e086ddc4eddfb7a6ab9409ad01"
+        "30366e18f5d4e44ebaf229371014cb49e40dc96797671ee409ec8f2d9ce58dc3",
+        "314b8ad7f03acfa754cbe42f4e3776da9b5f5e53ee833a5de529ed098cceaaa2",
+        "37ca99065226ae1795d51108603d3b7822e2f95b6e643aa10a10ab59d0704802",
+        "64917f32e5e92494afec745d5cdaddf0cd9a3dbb7939eeb1b223c5a5e108457e",
+        "69fac4179a9ca9ce5c9a8d5d3aa1c73ec339779bce13d5b9145f0a18f61c54c2",
+        "6c21cb1d65d8c00460641139ed2ede11f2730ff4f58a79d597d04284eb71e239",
+        "76fc28c461ccefc2cdb6903d708699fd04ab77476820acf4100f7f9665a73501",
+        "a4dd2959e8a33dc5a32222ce6977aa85b57a7b667ca1e627d2f35ffd37c1b892",
+        "abd38afc10dc1f1c2ca2a6d4fe025e28d4fad56c852f1ff7bb85f5fc1a800b68",
+        "b35d5d2d9669508f5c5a665ac4ccfdc1fa8125bdbd6bd5f6145633866f73eafc",
+        "c2a505590e91c81bc190b6ce51c40b5eb31ac59c76fedce99fac8aba12590ec5",
+        "c2fa65c06d2f9c39083c2eb13b128d9c40f8ae4a40eb526eb7ae36dc18f8400e",
+        "d347f9da90621f0f70f7d71a83e88398cd0bca6485007fe29e528b1066820985",
+        "d3c81183190c2c09e25aae0571f4af456aa6a57f1938f9649c473d71d4d9dab4",
+        "de1e99bcb0bc925132bb535c6277e64b9e806cc81d66b209d03ecbdc883b0eab",
+        "f0fda47ce4f11d968dfa6a89656fd46ca49309177578964136b32df517673219"
       ]
     },
     {
@@ -559,7 +565,7 @@
     },
     {
       "name": "httpcore2",
-      "version": "2.17.0",
+      "version": "2.18.1",
       "declared_expression": "BSD-3-Clause",
       "reviewed_text_summary": "BSD-3-Clause",
       "outcome": "declared-and-shipped-text",
@@ -569,25 +575,25 @@
       ],
       "evidence": [
         {
-          "path": "httpcore2-2.17.0.dist-info/METADATA",
-          "bytes": 29532,
-          "sha256": "6058e31daeba5b893bc1d0a697e870719850e85acf70481bb5f89c5b1b5b239b",
+          "path": "httpcore2-2.18.1.dist-info/METADATA",
+          "bytes": 31228,
+          "sha256": "a7c50e830e5af756d2667d840e6ed4af0b39a3db636d0b25f5bc5950f9be16c4",
           "kind": "metadata"
         },
         {
-          "path": "httpcore2-2.17.0.dist-info/licenses/LICENSE.md",
+          "path": "httpcore2-2.18.1.dist-info/licenses/LICENSE.md",
           "bytes": 1599,
           "sha256": "c4df125c807b0613501e943a5c92496dd11d2c16604ce396097a8dde396304d9",
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "72e3674317e5d6bdfc4ca5ea52e4b05302b0b185f95eecfb7dd9399230c51a6f"
+        "7efa2a2bb6ee1c499859276252e65083b7ac434f9781a96c9a6d7178b9eec252"
       ]
     },
     {
       "name": "httpx2",
-      "version": "2.17.0",
+      "version": "2.18.1",
       "declared_expression": "BSD-3-Clause",
       "reviewed_text_summary": "BSD-3-Clause",
       "outcome": "declared-and-shipped-text",
@@ -597,25 +603,25 @@
       ],
       "evidence": [
         {
-          "path": "httpx2-2.17.0.dist-info/METADATA",
-          "bytes": 12977,
-          "sha256": "bbb982919f3f2d3d91a09751f2492c20fa9accbcb2e9a231d7ca2928615804ab",
+          "path": "httpx2-2.18.1.dist-info/METADATA",
+          "bytes": 9725,
+          "sha256": "216df11f352e603521da35ddf5d1c46964d808cccb0230c187172656d1ad03c9",
           "kind": "metadata"
         },
         {
-          "path": "httpx2-2.17.0.dist-info/licenses/LICENSE.md",
+          "path": "httpx2-2.18.1.dist-info/licenses/LICENSE.md",
           "bytes": 1589,
           "sha256": "7e7d6dbaf7fe160d39fd6e84fd02c33cab96bcbea34d36998d545bceb4a19c30",
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "4345a932391496a082b65929f72260dbc9ce5cd2d21bcb28d00f0569935a6eb1"
+        "72412b3d2491b60287ed0d261b197e3b1b884212a2054925cc486a8f3d878372"
       ]
     },
     {
       "name": "huggingface-hub",
-      "version": "2.5.0",
+      "version": "2.7.0",
       "declared_expression": null,
       "reviewed_text_summary": "Apache-2.0",
       "outcome": "reviewed-shipped-text",
@@ -625,25 +631,25 @@
       ],
       "evidence": [
         {
-          "path": "huggingface_hub-2.5.0.dist-info/METADATA",
+          "path": "huggingface_hub-2.7.0.dist-info/METADATA",
           "bytes": 16044,
-          "sha256": "e0266a91f9e432aa9169ab1c2f0b5078f8c14330456ca53ebf557d075185ca91",
+          "sha256": "81d9b46d31e66e5cb1d77dbf69bc61f826c28064e30766dc572481ed04e82696",
           "kind": "metadata"
         },
         {
-          "path": "huggingface_hub-2.5.0.dist-info/licenses/LICENSE",
+          "path": "huggingface_hub-2.7.0.dist-info/licenses/LICENSE",
           "bytes": 11357,
           "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "f8565260f2031f5a62301d01d8d80bf6f889390f3c3f1b1cfe6d7e10b5a02db8"
+        "25ba03433b07d6283d9e2e44dec70dc81995018c2800d72653dcb2ec2a2f8ad6"
       ]
     },
     {
       "name": "idna",
-      "version": "3.20",
+      "version": "3.22",
       "declared_expression": "BSD-3-Clause",
       "reviewed_text_summary": "BSD-3-Clause",
       "outcome": "declared-and-shipped-text",
@@ -653,20 +659,20 @@
       ],
       "evidence": [
         {
-          "path": "idna-3.20.dist-info/METADATA",
-          "sha256": "dbd8c14c1e4ca1e0c9824a6dbc7cbbf78884f38eb52d91148cd3025f671e4b85",
-          "bytes": 7207,
+          "path": "idna-3.22.dist-info/METADATA",
+          "bytes": 7159,
+          "sha256": "cd6f4b1f0b35d68da5da0e00fafbc5880c3624709bc4cf77759b34e3608e0416",
           "kind": "metadata"
         },
         {
-          "path": "idna-3.20.dist-info/licenses/LICENSE.md",
-          "sha256": "1a9a4f0e3d479a27240ddd59a9137a66ab4a0f9dfdc8ca6188cc0bfd85187f04",
+          "path": "idna-3.22.dist-info/licenses/LICENSE.md",
           "bytes": 1541,
+          "sha256": "1a9a4f0e3d479a27240ddd59a9137a66ab4a0f9dfdc8ca6188cc0bfd85187f04",
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c"
+        "31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4"
       ]
     },
     {
@@ -1026,17 +1032,17 @@
         "retain applicable licence, copyright and disclaimer notices; review redistribution/modification conditions"
       ],
       "reviewed_text_summary": "Apache-2.0",
-      "version": "1.45.2",
+      "version": "1.46.1",
       "declared_expression": "Apache-2.0",
       "evidence": [
         {
-          "path": "opentelemetry_api-1.45.2.dist-info/METADATA",
-          "bytes": 1411,
-          "sha256": "aa93f63be0d6d1f662966e67b22a77c0d9966752e3a32ad87c1347f595cea7cb",
+          "path": "opentelemetry_api-1.46.1.dist-info/METADATA",
+          "bytes": 1462,
+          "sha256": "265253ff457e475c90a949d147bf56ae10d17f96352562c7cfac9bb6a2784bf9",
           "kind": "metadata"
         },
         {
-          "path": "opentelemetry_api-1.45.2.dist-info/licenses/LICENSE",
+          "path": "opentelemetry_api-1.46.1.dist-info/licenses/LICENSE",
           "bytes": 11357,
           "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
           "kind": "licence-text"
@@ -1044,7 +1050,7 @@
       ],
       "outcome": "declared-and-shipped-text",
       "locked_wheel_sha256": [
-        "2cbd737377e710ee740d261c94e93fa0f08e6d037c18f17513cc0a2d94479a34"
+        "d1250d198381c8e55dc42239e073a9c413cd4149281419971ab766f9e8e2e4b5"
       ]
     },
     {
@@ -1114,7 +1120,7 @@
     },
     {
       "name": "protobuf",
-      "version": "7.36.2",
+      "version": "7.37.0",
       "declared_expression": null,
       "reviewed_text_summary": "BSD-3-Clause; additional included terms require preservation",
       "outcome": "reviewed-shipped-text",
@@ -1125,31 +1131,31 @@
       ],
       "evidence": [
         {
-          "path": "protobuf-7.36.2.dist-info/LICENSE",
-          "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
-          "bytes": 1732,
-          "kind": "licence-text"
+          "path": "protobuf-7.37.0.dist-info/METADATA",
+          "bytes": 587,
+          "sha256": "8737ea2ea3c167b1dd45db9115add4a1c9955481f160bd6797dbed136b479162",
+          "kind": "metadata"
         },
         {
-          "path": "protobuf-7.36.2.dist-info/METADATA",
-          "sha256": "445916389cc3a87d5f815d763192372a17a221339d474cb661523157bf07d61c",
-          "bytes": 595,
-          "kind": "metadata"
+          "path": "protobuf-7.37.0.dist-info/LICENSE",
+          "bytes": 1732,
+          "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
+          "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "89f23aa53c24553a2416fd4fd1ec06f74fa42b14b546d8883128813f775bbfd2",
-        "912c1221170e16c08d1f086762f563dd61ff83c18b5fa6652952dfaded66f728",
-        "a300819d441e078a5608c0d3c709796bb548136058fda017ae51d425b44fd353",
-        "bdb3a345d48db958e6ce1f18e508beb0cc981d64f24088427549c866cd039f1e",
-        "cbc70b17ee27e28894c7fee8bb04be1abead49e936bc70eb60052531eee2079e",
-        "e11e1f0180583a2af89db6a2ecd9e8dc40aa6d2988ca175bfd0e6d12ea72d74e",
-        "f4fee11ec330d238b34a05c9b675f693c20415d1c5bd7d5320cc2f8a798eb9cf"
+        "34913c332e903b77d163aa93648243d050ad93687dae8fdd4ea88a0a88911e6f",
+        "368db08a4a6eacc7e49aef867bda17fb7c41cf1e96acab55dd199647717a5a9c",
+        "707d3e47a92fa0756dba406fef964afd19b43983dbeb95fda408c9915b78cd18",
+        "863bc93c80781ae600eddd3b64f8a92a483585920c46283011fc88c647f9bc63",
+        "b6d0f41c620fb91af78294a053783a49ae4c7a4a85d6aa64924cefe8af875441",
+        "b711b8fea9ed92527a2239b1fc22b6f70a05ef1d58ff602d4698e35f10b271c7",
+        "ede61b5c93df06bbb412067ea5b07cd150e1eddafe368a4434186947a4ae4522"
       ]
     },
     {
       "name": "psycopg",
-      "version": "3.3.9",
+      "version": "3.3.10",
       "declared_expression": "LGPL-3.0-only",
       "reviewed_text_summary": "LGPL-3.0-only",
       "outcome": "declared-and-shipped-text",
@@ -1160,25 +1166,25 @@
       ],
       "evidence": [
         {
-          "path": "psycopg-3.3.9.dist-info/METADATA",
-          "bytes": 4369,
-          "sha256": "0040aa49bcf8c2531bbc024d4aa8ad1bbd6ef5b7baff1ee9cbb82540f2086612",
+          "path": "psycopg-3.3.10.dist-info/METADATA",
+          "bytes": 4307,
+          "sha256": "01996ab9dbf3e5daedb411eaac167de3337ae4b503322205d81821a683b12596",
           "kind": "metadata"
         },
         {
-          "path": "psycopg-3.3.9.dist-info/licenses/LICENSE.txt",
+          "path": "psycopg-3.3.10.dist-info/licenses/LICENSE.txt",
           "bytes": 7652,
           "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118",
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "d2d7d04a1ce6dab4f5b27316bea3b52585cafa2f2d631e5b09dd69823f5c26f6"
+        "a0c6910e905c0bf28ece8a5c6374ecacdb21c32938dc376090add4b59b433440"
       ]
     },
     {
       "name": "psycopg-binary",
-      "version": "3.3.9",
+      "version": "3.3.10",
       "declared_expression": "LGPL-3.0-only",
       "reviewed_text_summary": "LGPL-3.0-only",
       "outcome": "declared-and-shipped-text",
@@ -1189,52 +1195,52 @@
       ],
       "evidence": [
         {
-          "path": "psycopg_binary-3.3.9.dist-info/METADATA",
-          "bytes": 2709,
-          "sha256": "5629904f63468f67eb828f3119d0436948015e96d924d18a5a800ed33b902a83",
+          "path": "psycopg_binary-3.3.10.dist-info/METADATA",
+          "bytes": 2710,
+          "sha256": "b1283b3fa049c5e737e77d62dc4e0db59f8d41d74d6433ddb1b6a423e3be50d0",
           "kind": "metadata"
         },
         {
-          "path": "psycopg_binary-3.3.9.dist-info/licenses/LICENSE.txt",
+          "path": "psycopg_binary-3.3.10.dist-info/licenses/LICENSE.txt",
           "bytes": 7652,
           "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118",
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "08689018e9169ca8e6769f5b3f2ce748442bda95b5f1ec260995a8ff63e6d6a4",
-        "109c5df5b0e5117e01a42d3b56a2f4ccd5431bd54d25efdfc89df095ac9f9605",
-        "13bfe814718c8a1b9b656c0d754962e0027cc3e43630661825fe197babc99320",
-        "14666a85aa330058929e4abedd940f754f0e5589efae6366d95c513288856fb5",
-        "180e4a99904d7a77f826fbb6dd16834bb3313675d8a6f055e39742fda00c33dc",
-        "1ce1a6f04211626ca1a3deadee560235e8686e3888fb18f78d2be3e83bceabc4",
-        "300bd86d4b81d297e204a8ba223f54ec09a4b54fd069c32a74bf75b42860703f",
-        "30a95cb2b00b94b4ec4fd5d41de047598c60e0db26fd43bd9154152cc380b282",
-        "366e2021a785afed9154f83f64793f662348a9ef244fef9779175c0906e8aacc",
-        "3efe96cd98081b755ee3b0a50f2d35d9af55cb1ba462440a41048b9e7c6b9caa",
-        "417c3fe0ac2079a82a8c72ba214a65c66c22036a5d2d8c24c77c5708a58938b9",
-        "4992acd5a7479013d52615b8c23fdce9bc22f3cacbfb1007fa474e6b5ebe94c7",
-        "4b44a09bb7c92666aec8a00d5d390ff6f4e573d345ccde0f71b45597511449fb",
-        "4ba688a9402e3cc9d425e6ad20f97b96698f59f867279c265c1d0ca6df9dad57",
-        "5117a4745b3b850872140d3a66a8d83c55801916ae6e3cf502af0a794f64f9b7",
-        "66b20619acbd434e4e46d734a915768a1192db09754c2ad041d391d72f30e5eb",
-        "6bc7e10d05f236f53b184d9592e8f3d22587bc2e7b964fea9f5d0de2b1142fe5",
-        "80ce081d2512ced75f1ca08ff80257a1288a3555079c5fa622164a0f9ed6533a",
-        "85b3892dbc4f5fb21880f82e3aed7329be6bee39fb58a0f059cbb1d0a382e98b",
-        "a0ed63b05046bc40d76109d95c757d3eac38488b17c68ae9e8160040d0ed0f89",
-        "a99f0b9a19ed7a56bf5d6776456b8f15f5364db8853b0f5d184db394a45c391d",
-        "b081348d8992af26e9b252f04876c286428418a6b7845d8d4caae2044b259668",
-        "b7c4b2039d82f635311e41e7d392ff1bddd94a2447f9668c6531489cc86a8ce2",
-        "b98ecad106cd48998517e03aaee56f9d88f8857e043b8e3dbc2aa7facd475db6",
-        "c25fa1ee28f8fd73aecc5e8612ab9e5700682e8e23f9422437a1617016029934",
-        "e01a4f4fd0e4beee23af30517123bdde838d53c3ac0ae594da019e36b3adabda",
-        "e7e2e3543ac17cf5bb3eaf738606fc52bcedf993500b9fc8c55a4475a3731ef9",
-        "e835af41e74176041d2290b167af92b74793b916ca3413598c39b535dd3674a5",
-        "e853041acf10de2dcb595167138dc9fc27de293d67caa1d80ed282ec27a28e87",
-        "eb74f5299501f83f3ad7b8e99405ca451b77c74d65767bac7f46d22c4e9411ae",
-        "eed1ac135d652e4454777afb4e4bb52cf88520bbfa2f30ae83066cd4df656697",
-        "f85821eba1f8c27e080eba955eb9dddaa638f61e363b4f3b2266bd9ec4ff73bd",
-        "fcdb76adaab57fdd5b789b13b20699bffaf17000a4bbc0527327581cfdd55e3d"
+        "01925fafcb837c7cd85863918c691f7dd38cabeda33ca68dc555c129591e2887",
+        "06519a1c0f5a4247212aca50c87572a8152e00dd2886d010ddd45d97d0528701",
+        "08a36b6f1669bbbf97e00b84cfea04b765d688119420874bb1c4dfbc8dce9fb4",
+        "0ab32f513244d792440112e7b3b43e75de9acfb04cd2c2b6e590aaafe6530e92",
+        "1a21d2e3ef8a46003d3965ca4eb3351533285f0f5bb4ba4d1ada7b872c37a974",
+        "23ee851a9f325c58ea96732446eace1b4e86f26009d69894ce5304b1986d39b4",
+        "2d1daf8fd4807dc117d843d38b6f1943082f6f99ed284900617073365f4d93cc",
+        "3435ece6e73b86caac9fe5bd815fff30a17ed9817012b44953d728efdf52f72b",
+        "436f731ff5615b7f6612238c35d6bc19fa1ebb5b7f58f8e89f159ec7ff251ad0",
+        "4bcaac37ecc6bdf08d092e65b8f13e67079d85d8f7a001e87856f5dff7f89847",
+        "4c70afd59e64f4aaf05dd774eb05f517f0a033d67cd253e19d2041b690f65ca4",
+        "53ae3173984643f09f424112f9bda8e43c983cb0aadb87ba810ddcd42956f298",
+        "60853c1d43baa46d292cfd2ca739c172e2e95f06d58b2f5bf5d7a393b6df77b8",
+        "633b0bbae2b56f5d5c93119ceeb7d41537bd3af0d1356b2ed6098b3641e67355",
+        "65e34b4ed6435022128c8a070ef8ae3476590ba7be4b6a4c418189791a90a8f8",
+        "6f72ca5add00ae89fb78436449b4fc6081b7f7d40bfa4299f44da5ecf98f0a2f",
+        "8f54014cf8ceab5235109abd90d88e142b3d1b2e4db2ac60de2308332aa4570f",
+        "9440af15b23eda26c93a1f0021c8a4c0cb3f79e0163080ec2453bb4b9622958f",
+        "96aee779e2a9b0579cbe9d32ecdabfccc7bcd3c169619fab49d182636ade5dca",
+        "9ecd91797ec702aaa67004f96255493ff13e0cc8f1bdcc86f57f19143eb43402",
+        "a40d562ca7f2795e0f81af0a7d193f33c2cfddcc1dc2edd8da3a121db612079f",
+        "a554c581ff67302fc40186dcadca8a4894afb0711fb128f5075d850c3583bc44",
+        "a597add689bd30f6175709d1b6d5e84b0b654743bd3404d73561d20d0cf5a19e",
+        "af0800674809826be11e4889307d910e8a668debbcf0fbbb5e27d815e2ad1595",
+        "b281246cbda7e583abb5a9e4422baa7087663638ff9a720c5053cd3631a396bd",
+        "b48a51d5b332f1d24ccf376564e1b961d40a17d6a7fb672f3ae878bb56ed36e8",
+        "b9087b968c8a3ac152291e0a905d626a38dfd170e5acf9a5d54159cade05ec44",
+        "cc863ab8335240e344c69ddac1065702559fde23929d5114598ae1bc60ef1f42",
+        "e038b08f84cc97cce021d45f7c2e9b4169fae160dd9b2744ce8b24d90ab28150",
+        "e12824c00b5ac691277ba49529ae7d5985e8a6a98a1b6cb383863fb83500d579",
+        "e5760c06f67e009734b6c60dfe715ca5bc00779d9b9720cb272011de1837bed3",
+        "f1e06ce9a01e07008ba559678bab323f7a5092885ce0c486ece5283bfbc7b884",
+        "f5ec90e83bcf380b4149facd137e036ae131e0c0a8f471384b3508a74137c28f"
       ]
     },
     {
@@ -1640,7 +1646,7 @@
     },
     {
       "name": "sse-starlette",
-      "version": "3.7.1",
+      "version": "3.8.0",
       "declared_expression": "BSD-3-Clause",
       "reviewed_text_summary": "BSD-3-Clause",
       "outcome": "declared-and-shipped-text",
@@ -1650,26 +1656,26 @@
       ],
       "evidence": [
         {
-          "path": "sse_starlette-3.7.1.dist-info/METADATA",
-          "bytes": 15789,
-          "sha256": "18f50cd90cbcf4380d2d62d7c8fdb5a769d7a947ec039df0eb8d465c39c8bfdb",
+          "path": "sse_starlette-3.8.0.dist-info/METADATA",
+          "bytes": 17017,
+          "sha256": "f0ecb2b31af78f80a946ed6b91cc756ee02a153e4e9b7da74b371d06adda3e11",
           "kind": "metadata"
         },
         {
-          "path": "sse_starlette-3.7.1.dist-info/licenses/LICENSE",
-          "bytes": 1511,
-          "sha256": "80af6bfccbebd2c14d4aab96695cab9950e177190cc80f5ef819e99996883e8e",
+          "path": "sse_starlette-3.8.0.dist-info/licenses/AUTHORS",
+          "bytes": 395,
+          "sha256": "c2ff63d2ecf128bbda8ab1b2016830a5da124202fbb97168685bb9946aed3f1a",
           "kind": "licence-text"
         },
         {
-          "path": "sse_starlette-3.7.1.dist-info/licenses/AUTHORS",
-          "bytes": 395,
-          "sha256": "c2ff63d2ecf128bbda8ab1b2016830a5da124202fbb97168685bb9946aed3f1a",
+          "path": "sse_starlette-3.8.0.dist-info/licenses/LICENSE",
+          "bytes": 1511,
+          "sha256": "80af6bfccbebd2c14d4aab96695cab9950e177190cc80f5ef819e99996883e8e",
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "c1bb3af0508c6c24cd4ab6257047654bbec01456a424bed36b36e8020cd7a37f"
+        "c368af8b8ce94ec2d61fd4ac0fb9203c4278ca963db27f1d084906dea9b771f0"
       ]
     },
     {
@@ -1868,7 +1874,7 @@
     },
     {
       "name": "uvicorn",
-      "version": "0.55.0",
+      "version": "0.56.0",
       "declared_expression": "BSD-3-Clause",
       "reviewed_text_summary": "BSD-3-Clause",
       "outcome": "declared-and-shipped-text",
@@ -1878,20 +1884,20 @@
       ],
       "evidence": [
         {
-          "path": "uvicorn-0.55.0.dist-info/METADATA",
-          "sha256": "279504d2833e541c6b986545e254fd32e20b4251a08c470c020b80259143ba14",
+          "path": "uvicorn-0.56.0.dist-info/METADATA",
           "bytes": 6767,
+          "sha256": "ae3c80a0eb7578b5687ccc8557230bb30c8977ec4c23499e2af952a06cb106dd",
           "kind": "metadata"
         },
         {
-          "path": "uvicorn-0.55.0.dist-info/licenses/LICENSE.md",
-          "sha256": "efe1acf3e62fb99c288b0ec73e5a773b7268ef4320fe757ea994214e4b63c371",
+          "path": "uvicorn-0.56.0.dist-info/licenses/LICENSE.md",
           "bytes": 1526,
+          "sha256": "efe1acf3e62fb99c288b0ec73e5a773b7268ef4320fe757ea994214e4b63c371",
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "bee604c5af6e15fb0584913c632b222c09db1048c26fc05053203207c4b9e37d"
+        "978b4f27e7959078085df9213cc290aa1e3eb03de47dbee9dc3522dbd861827d"
       ]
     }
   ],
@@ -1913,38 +1919,38 @@
     },
     {
       "name": "cryptography",
-      "filename": "cryptography-50.0.2-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-      "sha256": "630ebfea3bf689d075f82316324ff7433dc447fe6bc1bfc76524b74b4a9567d2"
+      "filename": "cryptography-51.0.1-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "sha256": "aed7bd2c5880af4e8dca50e56433c2f796a024fd6320f6eec904e228fccecae9"
     },
     {
       "name": "cryptography",
-      "filename": "cryptography-50.0.2-cp311-abi3-manylinux_2_28_x86_64.whl",
-      "sha256": "4061c0079120205fb760c58acab6443e217307dcf05e3702cf970e0689972856"
+      "filename": "cryptography-51.0.1-cp311-abi3-manylinux_2_28_x86_64.whl",
+      "sha256": "da039a0be9bf0d9f45d9993dc73335791f254049fb0acedf83b8af86d6dd99d4"
     },
     {
       "name": "cryptography",
-      "filename": "cryptography-50.0.2-cp311-abi3-manylinux_2_34_x86_64.whl",
-      "sha256": "9dab55f57c74c3cad24c323bacbbd04be4705ba6eb0d92e920b1fc4837ed5079"
+      "filename": "cryptography-51.0.1-cp311-abi3-manylinux_2_34_x86_64.whl",
+      "sha256": "17805e0fa1d90997b0841d4091e7f96b333af9ad5807f6dfee3ea2e630f5ed54"
     },
     {
       "name": "cryptography",
-      "filename": "cryptography-50.0.2-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-      "sha256": "ee247f5c245c9a2fe7c8e2214e295918838e44e00a45a6718451e4004219e767"
+      "filename": "cryptography-51.0.1-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "sha256": "b5490f60ed5d4f30ac82248c09ed32fbf9c6db71d1bf71037063e4bbd7fce94f"
     },
     {
       "name": "cryptography",
-      "filename": "cryptography-50.0.2-cp39-abi3-manylinux_2_28_x86_64.whl",
-      "sha256": "f21e8a22c8605750c7af886bab299a363721264061b4ac0a30efb73cfd58efc5"
+      "filename": "cryptography-51.0.1-cp39-abi3-manylinux_2_28_x86_64.whl",
+      "sha256": "a9ce87e3b7c2c61e1372b350b2456e8944704f816fb1d9c16e884e783bf013e3"
     },
     {
       "name": "cryptography",
-      "filename": "cryptography-50.0.2-cp39-abi3-manylinux_2_34_x86_64.whl",
-      "sha256": "1981f1db4630889b9ef7803fadef12b056f428cb6b85c27ba57b774793b6093c"
+      "filename": "cryptography-51.0.1-cp39-abi3-manylinux_2_34_x86_64.whl",
+      "sha256": "0555f595f0c11827b2560d7f426cb8e7f149647fea4c51c459145864aca46d4c"
     },
     {
       "name": "hf-xet",
-      "filename": "hf_xet-1.8.0-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-      "sha256": "29dab7c904cd1914a0439c6e1306c12c7497c8bd32290fbe563ebf51ca4b6d6d"
+      "filename": "hf_xet-1.8.2-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "sha256": "37ca99065226ae1795d51108603d3b7822e2f95b6e643aa10a10ab59d0704802"
     },
     {
       "name": "numpy",
@@ -1978,23 +1984,23 @@
     },
     {
       "name": "protobuf",
-      "filename": "protobuf-7.36.2-cp310-abi3-manylinux2014_x86_64.whl",
-      "sha256": "89f23aa53c24553a2416fd4fd1ec06f74fa42b14b546d8883128813f775bbfd2"
+      "filename": "protobuf-7.37.0-cp310-abi3-manylinux2014_x86_64.whl",
+      "sha256": "b711b8fea9ed92527a2239b1fc22b6f70a05ef1d58ff602d4698e35f10b271c7"
     },
     {
       "name": "psycopg-binary",
-      "filename": "psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-      "sha256": "a99f0b9a19ed7a56bf5d6776456b8f15f5364db8853b0f5d184db394a45c391d"
+      "filename": "psycopg_binary-3.3.10-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "sha256": "65e34b4ed6435022128c8a070ef8ae3476590ba7be4b6a4c418189791a90a8f8"
     },
     {
       "name": "psycopg-binary",
-      "filename": "psycopg_binary-3.3.9-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-      "sha256": "180e4a99904d7a77f826fbb6dd16834bb3313675d8a6f055e39742fda00c33dc"
+      "filename": "psycopg_binary-3.3.10-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "sha256": "af0800674809826be11e4889307d910e8a668debbcf0fbbb5e27d815e2ad1595"
     },
     {
       "name": "psycopg-binary",
-      "filename": "psycopg_binary-3.3.9-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-      "sha256": "4992acd5a7479013d52615b8c23fdce9bc22f3cacbfb1007fa474e6b5ebe94c7"
+      "filename": "psycopg_binary-3.3.10-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "sha256": "0ab32f513244d792440112e7b3b43e75de9acfb04cd2c2b6e590aaafe6530e92"
     },
     {
       "name": "pydantic-core",
@@ -2114,6 +2120,11 @@
       "source_commit": "ac6aa653e10c80be408394e7cadbea463d183080",
       "receipt": "docs/security/dependency-licences.md",
       "note": "Reviewed the development-only CycloneDX 9.0.0 wheel and its notices. All runtime package selections and reviewed ELF variants match the previous lock."
+    },
+    {
+      "source_commit": "683bc382e51b5a56bfb452c1209d14a36053dd34",
+      "receipt": "docs/security/dependency-licences.md",
+      "note": "Verified 22 replacement archives across 14 runtime packages against the lock and inspected RECORD, licence evidence and ELF files. Flatbuffers now ships Apache-2.0."
     }
   ],
   "reviewed_archives": [
@@ -2159,33 +2170,33 @@
     },
     {
       "name": "cryptography",
-      "filename": "cryptography-50.0.2-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-      "sha256": "630ebfea3bf689d075f82316324ff7433dc447fe6bc1bfc76524b74b4a9567d2"
+      "filename": "cryptography-51.0.1-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "sha256": "aed7bd2c5880af4e8dca50e56433c2f796a024fd6320f6eec904e228fccecae9"
     },
     {
       "name": "cryptography",
-      "filename": "cryptography-50.0.2-cp311-abi3-manylinux_2_28_x86_64.whl",
-      "sha256": "4061c0079120205fb760c58acab6443e217307dcf05e3702cf970e0689972856"
+      "filename": "cryptography-51.0.1-cp311-abi3-manylinux_2_28_x86_64.whl",
+      "sha256": "da039a0be9bf0d9f45d9993dc73335791f254049fb0acedf83b8af86d6dd99d4"
     },
     {
       "name": "cryptography",
-      "filename": "cryptography-50.0.2-cp311-abi3-manylinux_2_34_x86_64.whl",
-      "sha256": "9dab55f57c74c3cad24c323bacbbd04be4705ba6eb0d92e920b1fc4837ed5079"
+      "filename": "cryptography-51.0.1-cp311-abi3-manylinux_2_34_x86_64.whl",
+      "sha256": "17805e0fa1d90997b0841d4091e7f96b333af9ad5807f6dfee3ea2e630f5ed54"
     },
     {
       "name": "cryptography",
-      "filename": "cryptography-50.0.2-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-      "sha256": "ee247f5c245c9a2fe7c8e2214e295918838e44e00a45a6718451e4004219e767"
+      "filename": "cryptography-51.0.1-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "sha256": "b5490f60ed5d4f30ac82248c09ed32fbf9c6db71d1bf71037063e4bbd7fce94f"
     },
     {
       "name": "cryptography",
-      "filename": "cryptography-50.0.2-cp39-abi3-manylinux_2_28_x86_64.whl",
-      "sha256": "f21e8a22c8605750c7af886bab299a363721264061b4ac0a30efb73cfd58efc5"
+      "filename": "cryptography-51.0.1-cp39-abi3-manylinux_2_28_x86_64.whl",
+      "sha256": "a9ce87e3b7c2c61e1372b350b2456e8944704f816fb1d9c16e884e783bf013e3"
     },
     {
       "name": "cryptography",
-      "filename": "cryptography-50.0.2-cp39-abi3-manylinux_2_34_x86_64.whl",
-      "sha256": "1981f1db4630889b9ef7803fadef12b056f428cb6b85c27ba57b774793b6093c"
+      "filename": "cryptography-51.0.1-cp39-abi3-manylinux_2_34_x86_64.whl",
+      "sha256": "0555f595f0c11827b2560d7f426cb8e7f149647fea4c51c459145864aca46d4c"
     },
     {
       "name": "feedparser",
@@ -2199,13 +2210,13 @@
     },
     {
       "name": "filelock",
-      "filename": "filelock-4.3.2-py3-none-any.whl",
-      "sha256": "02a8801bc6b2a80921bf3d7895c63084d53bae2a3c86783adce5ae2b89a1825b"
+      "filename": "filelock-4.5.3-py3-none-any.whl",
+      "sha256": "06886998a31a109eba424856c325ba935bc3a3d4c78e902b64a0179780f33ea9"
     },
     {
       "name": "flatbuffers",
-      "filename": "flatbuffers-25.12.19-py2.py3-none-any.whl",
-      "sha256": "7634f50c427838bb021c2d66a3d1168e9d199b0607e6329399f04846d42e20b4"
+      "filename": "flatbuffers-26.12.11-py3-none-any.whl",
+      "sha256": "d66fbef33012bcb895eed8254f91ced8c3d5ef4ed6019ae3fe96195edd53e6b3"
     },
     {
       "name": "fsspec",
@@ -2219,8 +2230,8 @@
     },
     {
       "name": "hf-xet",
-      "filename": "hf_xet-1.8.0-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-      "sha256": "29dab7c904cd1914a0439c6e1306c12c7497c8bd32290fbe563ebf51ca4b6d6d"
+      "filename": "hf_xet-1.8.2-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "sha256": "37ca99065226ae1795d51108603d3b7822e2f95b6e643aa10a10ab59d0704802"
     },
     {
       "name": "httpcore",
@@ -2229,23 +2240,23 @@
     },
     {
       "name": "httpcore2",
-      "filename": "httpcore2-2.17.0-py3-none-any.whl",
-      "sha256": "72e3674317e5d6bdfc4ca5ea52e4b05302b0b185f95eecfb7dd9399230c51a6f"
+      "filename": "httpcore2-2.18.1-py3-none-any.whl",
+      "sha256": "7efa2a2bb6ee1c499859276252e65083b7ac434f9781a96c9a6d7178b9eec252"
     },
     {
       "name": "httpx2",
-      "filename": "httpx2-2.17.0-py3-none-any.whl",
-      "sha256": "4345a932391496a082b65929f72260dbc9ce5cd2d21bcb28d00f0569935a6eb1"
+      "filename": "httpx2-2.18.1-py3-none-any.whl",
+      "sha256": "72412b3d2491b60287ed0d261b197e3b1b884212a2054925cc486a8f3d878372"
     },
     {
       "name": "huggingface-hub",
-      "filename": "huggingface_hub-2.5.0-py3-none-any.whl",
-      "sha256": "f8565260f2031f5a62301d01d8d80bf6f889390f3c3f1b1cfe6d7e10b5a02db8"
+      "filename": "huggingface_hub-2.7.0-py3-none-any.whl",
+      "sha256": "25ba03433b07d6283d9e2e44dec70dc81995018c2800d72653dcb2ec2a2f8ad6"
     },
     {
       "name": "idna",
-      "filename": "idna-3.20-py3-none-any.whl",
-      "sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c"
+      "filename": "idna-3.22-py3-none-any.whl",
+      "sha256": "31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4"
     },
     {
       "name": "jsonschema",
@@ -2299,8 +2310,8 @@
     },
     {
       "name": "opentelemetry-api",
-      "filename": "opentelemetry_api-1.45.2-py3-none-any.whl",
-      "sha256": "2cbd737377e710ee740d261c94e93fa0f08e6d037c18f17513cc0a2d94479a34"
+      "filename": "opentelemetry_api-1.46.1-py3-none-any.whl",
+      "sha256": "d1250d198381c8e55dc42239e073a9c413cd4149281419971ab766f9e8e2e4b5"
     },
     {
       "name": "osint-workbench",
@@ -2314,33 +2325,33 @@
     },
     {
       "name": "protobuf",
-      "filename": "protobuf-7.36.2-cp310-abi3-manylinux2014_x86_64.whl",
-      "sha256": "89f23aa53c24553a2416fd4fd1ec06f74fa42b14b546d8883128813f775bbfd2"
+      "filename": "protobuf-7.37.0-cp310-abi3-manylinux2014_x86_64.whl",
+      "sha256": "b711b8fea9ed92527a2239b1fc22b6f70a05ef1d58ff602d4698e35f10b271c7"
     },
     {
       "name": "protobuf",
-      "filename": "protobuf-7.36.2-py3-none-any.whl",
-      "sha256": "bdb3a345d48db958e6ce1f18e508beb0cc981d64f24088427549c866cd039f1e"
+      "filename": "protobuf-7.37.0-py3-none-any.whl",
+      "sha256": "34913c332e903b77d163aa93648243d050ad93687dae8fdd4ea88a0a88911e6f"
     },
     {
       "name": "psycopg",
-      "filename": "psycopg-3.3.9-py3-none-any.whl",
-      "sha256": "d2d7d04a1ce6dab4f5b27316bea3b52585cafa2f2d631e5b09dd69823f5c26f6"
+      "filename": "psycopg-3.3.10-py3-none-any.whl",
+      "sha256": "a0c6910e905c0bf28ece8a5c6374ecacdb21c32938dc376090add4b59b433440"
     },
     {
       "name": "psycopg-binary",
-      "filename": "psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-      "sha256": "a99f0b9a19ed7a56bf5d6776456b8f15f5364db8853b0f5d184db394a45c391d"
+      "filename": "psycopg_binary-3.3.10-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "sha256": "65e34b4ed6435022128c8a070ef8ae3476590ba7be4b6a4c418189791a90a8f8"
     },
     {
       "name": "psycopg-binary",
-      "filename": "psycopg_binary-3.3.9-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-      "sha256": "180e4a99904d7a77f826fbb6dd16834bb3313675d8a6f055e39742fda00c33dc"
+      "filename": "psycopg_binary-3.3.10-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "sha256": "af0800674809826be11e4889307d910e8a668debbcf0fbbb5e27d815e2ad1595"
     },
     {
       "name": "psycopg-binary",
-      "filename": "psycopg_binary-3.3.9-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-      "sha256": "4992acd5a7479013d52615b8c23fdce9bc22f3cacbfb1007fa474e6b5ebe94c7"
+      "filename": "psycopg_binary-3.3.10-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "sha256": "0ab32f513244d792440112e7b3b43e75de9acfb04cd2c2b6e590aaafe6530e92"
     },
     {
       "name": "pycparser",
@@ -2414,8 +2425,8 @@
     },
     {
       "name": "sse-starlette",
-      "filename": "sse_starlette-3.7.1-py3-none-any.whl",
-      "sha256": "c1bb3af0508c6c24cd4ab6257047654bbec01456a424bed36b36e8020cd7a37f"
+      "filename": "sse_starlette-3.8.0-py3-none-any.whl",
+      "sha256": "c368af8b8ce94ec2d61fd4ac0fb9203c4278ca963db27f1d084906dea9b771f0"
     },
     {
       "name": "starlette",
@@ -2449,8 +2460,8 @@
     },
     {
       "name": "uvicorn",
-      "filename": "uvicorn-0.55.0-py3-none-any.whl",
-      "sha256": "bee604c5af6e15fb0584913c632b222c09db1048c26fc05053203207c4b9e37d"
+      "filename": "uvicorn-0.56.0-py3-none-any.whl",
+      "sha256": "978b4f27e7959078085df9213cc290aa1e3eb03de47dbee9dc3522dbd861827d"
     }
   ]
 }
