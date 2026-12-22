@@ -39,7 +39,7 @@ text are unchanged. The application-only metadata evidence and reviewed local
 wheel identity are refreshed after that byte comparison. Registry dependencies,
 licence dispositions and unresolved native/notice obligations are unchanged.
 
-The current MCP 2.3.0 refresh uses a newly built application wheel and frozen,
+The MCP 2.3.0 refresh uses a newly built application wheel and frozen,
 no-development runtime plus retrieval installation on CPython 3.12/Linux x86_64.
 It reviews 67 archives: 30 standard-ABI/compatible-ABI3 manylinux x86_64 native
 registry wheels, 36 universal registry wheels and the application wheel. Every
