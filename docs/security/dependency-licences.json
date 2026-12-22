@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "scope": "runtime-plus-retrieval; CPython3.12 Linux x86_64 installed wheel evidence and reviewed supported archive variants; no legal approval",
-  "review_date": "2026-12-14",
-  "lock_sha256": "70a7d00112205788315f499d1c6c178e6619e722f4d22c985edf455d9add7cd8",
+  "review_date": "2026-12-22",
+  "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
   "distributions": [
     {
       "name": "annotated-types",
@@ -381,7 +381,7 @@
     },
     {
       "name": "filelock",
-      "version": "4.5.3",
+      "version": "4.7.0",
       "declared_expression": "MIT",
       "reviewed_text_summary": "MIT",
       "outcome": "declared-and-shipped-text",
@@ -391,20 +391,20 @@
       ],
       "evidence": [
         {
-          "path": "filelock-4.5.3.dist-info/METADATA",
+          "path": "filelock-4.7.0.dist-info/METADATA",
           "bytes": 2263,
-          "sha256": "98b67acf8ca126cf3d7e6f37fc693b9fed4f6a8043cab6f49965f6bf60f38818",
+          "sha256": "a8416d1474eaa52640d6972ffddee54f4963c03ab5f1593894b426b4f3165985",
           "kind": "metadata"
         },
         {
-          "path": "filelock-4.5.3.dist-info/licenses/LICENSE",
+          "path": "filelock-4.7.0.dist-info/licenses/LICENSE",
           "bytes": 1088,
           "sha256": "608c89d5060ae9921adccf3236695bc654a9946e12323ef6c021dfa04e294d48",
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "06886998a31a109eba424856c325ba935bc3a3d4c78e902b64a0179780f33ea9"
+        "4683ff145006a0a568ae9ebcacedab5b7c36974ff1852beb8d24eb543b68769b"
       ]
     },
     {
@@ -621,7 +621,7 @@
     },
     {
       "name": "huggingface-hub",
-      "version": "2.7.0",
+      "version": "2.8.0",
       "declared_expression": null,
       "reviewed_text_summary": "Apache-2.0",
       "outcome": "reviewed-shipped-text",
@@ -631,20 +631,20 @@
       ],
       "evidence": [
         {
-          "path": "huggingface_hub-2.7.0.dist-info/METADATA",
+          "path": "huggingface_hub-2.8.0.dist-info/METADATA",
           "bytes": 16044,
-          "sha256": "81d9b46d31e66e5cb1d77dbf69bc61f826c28064e30766dc572481ed04e82696",
+          "sha256": "f18a2d727d1849e834613e5216a5feca3a70d4d665ae750b27a298a573d05979",
           "kind": "metadata"
         },
         {
-          "path": "huggingface_hub-2.7.0.dist-info/licenses/LICENSE",
+          "path": "huggingface_hub-2.8.0.dist-info/licenses/LICENSE",
           "bytes": 11357,
           "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "25ba03433b07d6283d9e2e44dec70dc81995018c2800d72653dcb2ec2a2f8ad6"
+        "e70940e7dda7b2c49d5bfe521d380501322ba9b96c33745318ffd902793c5ad6"
       ]
     },
     {
@@ -733,7 +733,7 @@
     },
     {
       "name": "mcp",
-      "version": "2.3.0",
+      "version": "2.4.0",
       "declared_expression": null,
       "reviewed_text_summary": "MIT",
       "outcome": "reviewed-shipped-text",
@@ -743,20 +743,20 @@
       ],
       "evidence": [
         {
-          "path": "mcp-2.3.0.dist-info/METADATA",
-          "sha256": "a94577513a4fa0cb639c279c1ad6f4d49650872d45f2f4ab9bb2d9c2a505d457",
-          "bytes": 6632,
+          "path": "mcp-2.4.0.dist-info/METADATA",
+          "sha256": "ec17ac5a1a929c3d9b7d419a4a41ba1da6428160efc8991ea84b42445c7918ae",
+          "bytes": 6896,
           "kind": "metadata"
         },
         {
-          "path": "mcp-2.3.0.dist-info/licenses/LICENSE",
+          "path": "mcp-2.4.0.dist-info/licenses/LICENSE",
           "sha256": "5e13dbbc1d120fc2a03cecde7c91424ae2d7de11b63d58ded2f4431e261ee50d",
           "bytes": 1071,
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "dd0c44c089d16453e8ae31a3877a0054d7a2314caaa81f5e0541b9b1734b2377"
+        "17eaeb940d1f8e379b9fd18af621f33cfcafc6928a17b28bfe51285c58565875"
       ]
     },
     {
@@ -766,17 +766,17 @@
         "retain applicable licence, copyright and disclaimer notices; review redistribution/modification conditions"
       ],
       "reviewed_text_summary": "MIT",
-      "version": "2.3.0",
+      "version": "2.4.0",
       "declared_expression": null,
       "evidence": [
         {
-          "path": "mcp_types-2.3.0.dist-info/METADATA",
-          "sha256": "eb973e8b7f53d52ab1df9d1f18854ffa84f074f6052e310089e2655961c48ca9",
-          "bytes": 1914,
+          "path": "mcp_types-2.4.0.dist-info/METADATA",
+          "sha256": "8d690502750d815d09871a112d891c2591830b3057dfb46f5e29107491ce1d71",
+          "bytes": 1997,
           "kind": "metadata"
         },
         {
-          "path": "mcp_types-2.3.0.dist-info/licenses/LICENSE",
+          "path": "mcp_types-2.4.0.dist-info/licenses/LICENSE",
           "sha256": "5e13dbbc1d120fc2a03cecde7c91424ae2d7de11b63d58ded2f4431e261ee50d",
           "bytes": 1071,
           "kind": "licence-text"
@@ -784,7 +784,7 @@
       ],
       "outcome": "reviewed-shipped-text",
       "locked_wheel_sha256": [
-        "968efdbdaedfab06adae40d378a34395f1090c5921d4be3c9cde283aaf76d91d"
+        "d1506a9032d6f94fb3b7adaf00cd63315e7c73e7c19a43bbb1f22634daf48c7d"
       ]
     },
     {
@@ -1032,17 +1032,17 @@
         "retain applicable licence, copyright and disclaimer notices; review redistribution/modification conditions"
       ],
       "reviewed_text_summary": "Apache-2.0",
-      "version": "1.46.1",
+      "version": "1.46.2",
       "declared_expression": "Apache-2.0",
       "evidence": [
         {
-          "path": "opentelemetry_api-1.46.1.dist-info/METADATA",
+          "path": "opentelemetry_api-1.46.2.dist-info/METADATA",
           "bytes": 1462,
-          "sha256": "265253ff457e475c90a949d147bf56ae10d17f96352562c7cfac9bb6a2784bf9",
+          "sha256": "3f0b13edb5653151761efab706b1d49bb0886d7c9e227283265b8c71a76702a2",
           "kind": "metadata"
         },
         {
-          "path": "opentelemetry_api-1.46.1.dist-info/licenses/LICENSE",
+          "path": "opentelemetry_api-1.46.2.dist-info/licenses/LICENSE",
           "bytes": 11357,
           "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
           "kind": "licence-text"
@@ -1050,7 +1050,7 @@
       ],
       "outcome": "declared-and-shipped-text",
       "locked_wheel_sha256": [
-        "d1250d198381c8e55dc42239e073a9c413cd4149281419971ab766f9e8e2e4b5"
+        "fabde235081afc2c5a5203d5df75e15297720295c423a6258ac729b60d6ac15e"
       ]
     },
     {
@@ -1120,7 +1120,7 @@
     },
     {
       "name": "protobuf",
-      "version": "7.37.0",
+      "version": "7.37.1",
       "declared_expression": null,
       "reviewed_text_summary": "BSD-3-Clause; additional included terms require preservation",
       "outcome": "reviewed-shipped-text",
@@ -1131,26 +1131,26 @@
       ],
       "evidence": [
         {
-          "path": "protobuf-7.37.0.dist-info/METADATA",
+          "path": "protobuf-7.37.1.dist-info/METADATA",
           "bytes": 587,
-          "sha256": "8737ea2ea3c167b1dd45db9115add4a1c9955481f160bd6797dbed136b479162",
+          "sha256": "1c137f3cb701f475e94277f3d6d6155545c3bc6d8719965e0dc38a7050a6ec79",
           "kind": "metadata"
         },
         {
-          "path": "protobuf-7.37.0.dist-info/LICENSE",
+          "path": "protobuf-7.37.1.dist-info/LICENSE",
           "bytes": 1732,
           "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "34913c332e903b77d163aa93648243d050ad93687dae8fdd4ea88a0a88911e6f",
-        "368db08a4a6eacc7e49aef867bda17fb7c41cf1e96acab55dd199647717a5a9c",
-        "707d3e47a92fa0756dba406fef964afd19b43983dbeb95fda408c9915b78cd18",
-        "863bc93c80781ae600eddd3b64f8a92a483585920c46283011fc88c647f9bc63",
-        "b6d0f41c620fb91af78294a053783a49ae4c7a4a85d6aa64924cefe8af875441",
-        "b711b8fea9ed92527a2239b1fc22b6f70a05ef1d58ff602d4698e35f10b271c7",
-        "ede61b5c93df06bbb412067ea5b07cd150e1eddafe368a4434186947a4ae4522"
+        "4bd055200f6efc2ce1a7bdfc73c9849092b2c12b3a3f6be4d39cc1d1c4a7331d",
+        "95e9203bdda228df098d4edee78602d00d31939189cddebd488e2c3990834cc8",
+        "bd78ca54d30a0569dafd4230d20891906145c06a98343e83bf71b186fca81417",
+        "c494ba8431716cae99d878cf5c7bacb778e4037b0da3c9b060e93e799705801b",
+        "df4e4918134e239a426cc4299403cb00c1ea09675929037f54b7505728307b9e",
+        "e68478a816f168492354ee05fea56fd114ecf3d19014a9e8bd2afb15ecb82713",
+        "f2451de396a6af66a83f30ee5fdbbe45bd3d1e85f5c3b56b30715140560e5a5e"
       ]
     },
     {
@@ -1425,7 +1425,7 @@
     },
     {
       "name": "python-multipart",
-      "version": "0.0.34",
+      "version": "0.0.37",
       "declared_expression": "Apache-2.0",
       "reviewed_text_summary": "Apache-2.0",
       "outcome": "declared-and-shipped-text",
@@ -1435,25 +1435,25 @@
       ],
       "evidence": [
         {
-          "path": "python_multipart-0.0.34.dist-info/METADATA",
-          "bytes": 6300,
-          "sha256": "7ae5098b90f36f21872617324c84a25d7d8b44426810d0e3edcd16bea35bff31",
+          "path": "python_multipart-0.0.37.dist-info/METADATA",
+          "bytes": 6498,
+          "sha256": "2f0953169a69aa8a93f51d4dc7abcdb5aa3955b88b5740409e19c6cced42dd6a",
           "kind": "metadata"
         },
         {
-          "path": "python_multipart-0.0.34.dist-info/licenses/LICENSE.txt",
+          "path": "python_multipart-0.0.37.dist-info/licenses/LICENSE.txt",
           "bytes": 11358,
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "ebacd224bd686eee2f9aa1066a657affe07435a185834e05e5235e2e59173e91"
+        "d5b93904aa435d764f9fe8136daf870671aeaba51655be8c1112131bfe8369cd"
       ]
     },
     {
       "name": "pyyaml",
-      "version": "6.0.4",
+      "version": "6.0.5",
       "declared_expression": null,
       "reviewed_text_summary": "MIT",
       "outcome": "reviewed-shipped-text",
@@ -1464,57 +1464,57 @@
       ],
       "evidence": [
         {
-          "path": "pyyaml-6.0.4.dist-info/METADATA",
-          "sha256": "ad52ca347a4edcd0d4e10b51cd2e6e7107842313fa10c9206a70ce44ed65a760",
+          "path": "pyyaml-6.0.5.dist-info/METADATA",
+          "sha256": "a1784fe204710a47f24ede2e0416a0a809f65d254aa8ed3b21cd125cbab5164a",
           "bytes": 2303,
           "kind": "metadata"
         },
         {
-          "path": "pyyaml-6.0.4.dist-info/licenses/LICENSE",
+          "path": "pyyaml-6.0.5.dist-info/licenses/LICENSE",
           "sha256": "8d3928f9dc4490fd635707cb88eb26bd764102a7282954307d3e5167a577e8a4",
           "bytes": 1101,
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "0a3a351f04dc124f9357512bdb80ac37cd1750cf1371da33e7cbb96d80ac865f",
-        "1088ad740f50c13178dad16fbc2fa1f634c791d42c7009fdb390e38e5b90b788",
-        "131d11bd9b60d705a6388366d77ed67850995a4d2be85fe149785a257c17e531",
-        "132c3c7c37a8e6f334921b05cfea5d26e241d792dcbb4db0462129d25ca53b43",
-        "15c52bb238a15bb4fd7e6342a5ac71d594507667c7fe0e5a5abbc0f6875d1e91",
-        "1631d566655f3af7d6c4a4485267830f6b680d3dc9704b659b3c3f4541b5a3fe",
-        "1d2f08c122727c86f8303bb1dd45159ca1de1f2d68798e671ec46974e321008e",
-        "1db4d51d3c2c9545dd44c614febc4594240754f74b30d8e501415b118347f0d1",
-        "2018fda285d1289527a389e1b4ace1e2d3af410930f949136b55ecb0747744d1",
-        "33506a2620f0e7c49858f09cb44e99f144878d03af3d9c10aa136e9a1d103bcd",
-        "3c7129bcee5c88c1450802cc6a95b690ee7c51bfcc7a9b60bbd9549a7a4fcbe6",
-        "41b4669c3a8fd5750e594dff59d3e62d40e321fec467b50449603710ed0a68f3",
-        "45e37dd647db9d67b757444c74060c064ace5fdaa08f42bf4fda3812275d423e",
-        "4a329472db6c8858ebd94f2214a54c8bff8f035a6cc7af1ab39cc1b33a5f0e56",
-        "4d1e8d6e345b4b4424a05a11e699e999e65a88f422f73636f8a0b354bf219ffa",
-        "4d30c2f186612bd2f9f07c08a4c96721af59cfc8da3ec7cb27dfa2834e8bb019",
-        "50588147ab2c6a59b5f990a4905db80899a6c2bd197e046a6201f1e67587e794",
-        "609e8efaffa5662da16b7d53eef76fc4eedbbe56fce5829b67ba808a6e35d399",
-        "60e9da2772e259307650e03c24f50e3bc2d9fa5ed1ba44c47582e13b0e7708d1",
-        "61eef2f08e977b725f37a8d1663f5a222c6f09207ac0794030d5fca062e7c96e",
-        "62c5b5669b05dabf991a705f3a3601f57b65e95121a1d3e3a4ae4446c8632865",
-        "69380d4bae12aab2a2c9532deff6a2841bc9fda47c333691bd2368b696301768",
-        "7335809813ec838d9cd334b1744cda33deb141c9ef23a9c0df371c37980d3851",
-        "84e97378010f3da8daf673b82d39ed638098d236a1b760d61c0c1348a642bd70",
-        "93bfb2459195406a518e2f487a9bbf01df240175f31e06f5a252ac6734c7bbf0",
-        "93da48af92c84c4236578e330a514ca324362c0bb62894d8d2343363ed57ff03",
-        "9d4211f080920629a90c9e31c51e326fb70cfae38f18d4128b9913c23642bace",
-        "9e7ec9dc75cadd392fd687cc9b8ccf7dd59ada0a991e0d14ae0fad9ecdba00c3",
-        "a266cf55ee5cf63c1803432a61c6386e750e0012ca49d12d26ccb0ffd80b343a",
-        "a56491babf0d976625807953bd192dd9de973fccb3270e77b1a795b152a26175",
-        "ab874ebcc5c12c31c859a9e9fe159d688df1f7a099818ef8a35906264a8f5d6b",
-        "b525488d5addf5d59ff4610cd8b1deab9dc97fe0fb3fb74533d7f65e9792bd92",
-        "c604dc2613c417130479cdd6e55c2faa691b6365aa82b3dafddfcecc2eaf1ac7",
-        "ed9b957abb12f6ffcd92d5db32fa3ffd4e4a8423d80ddd51b4efa63b42f6a76b",
-        "efe68ed09903cca9ab4117c2b9ea6ee8d369818808945bb5a7fa8009b5630b45",
-        "f1a4a85b419f5cb6470dd4be5f766bc59532f11b9c22c076b58a0348f05dca5f",
-        "f5c410f9e2ffc9286279a46f2e8c107edaf3b1123510af59c828a9c15b23c9db",
-        "f617e4e5c619fef5284335b24e3af3a77ce08dc5c389ff4b25033bb2749032b7"
+        "00c1e74dbc5ce2b78be70ec547d311b31b7598f8eb5b0375a5925431f7e6e71b",
+        "01bc28a0460b74fb5125d953cb8fcbccb5ecf56e8d8774d9f0f9e9e366181fb5",
+        "0fffddba0026fe4ef2b98b7a6f0066e70b83dff1cf0fb51749d779c139cf6872",
+        "141dbb7ddd9207ca020721adc8e4ab8ace1e05303a9c92d0d22f1a40201d30e1",
+        "14f372f8aebda41c9b59772dd2bd1dc130c2200b0e8c00772ea9e9ebcff6cf88",
+        "16aa9de7f6e3f71936a4bd131b00fe968a35c5964ae7a2af6395c69686860426",
+        "1b893bedc082063067ef924d65a3a334d3c25621a006d6073640fcc5136eb293",
+        "3070a496f8da53a60a49c809704bb9114f12ddada9eac7c5adabf7b41dd62230",
+        "33484b3c959ab405a3b120f664b0d8eb6aeae302b4e3fe3eab0e558d9eac7b5c",
+        "33a42822785818bfb7622680a044ac602ff6552c4fd42b126d6ffeee0829e041",
+        "3979ce0c178aac8e75a6b4f03df9a6fe9d1f0a69b641b820c096ac0c19d96a36",
+        "3d5946ea0489776e7c869b0e3a4c844fcc8526700e57a5282d65303ac1cfada0",
+        "3db641018e7a2de2f5c43c4130a9f6858ab7f1091c31bc9dab9fe8e5620ae39b",
+        "4febb3bef66a34343284932b0ba3dbc18be693592b419c13b0b2b667efa1f129",
+        "503402dd85b6f52374204ca7c7b11af5afccf244e3b6ed986338cf96a96c9a37",
+        "544e1ee9cafed6c542e73f221e9802014b979aa26a359900e3c828b8d083c27f",
+        "56b07bdc81243a3e010d92823d95058b5a87f8cb145b226b7c0485bce44fae35",
+        "6852f7dbe5c9f189e3674bbe939bc78bc0f83b0f5eb7db69ff36f0133ea2b822",
+        "6d8c1a4960ce9ce489d7495ee344dda3234bab80c187a1d916d9516a7eb88846",
+        "78d791e838cca4b5a8880141356c64ab00d533453dec738342808de42713b347",
+        "7ff4001d34d9ff63ad938638843db68848258d6c7f5d3590b2fd95ace847002e",
+        "83a144c90b4cfaa44c0805987cbd133ea52fbf3e58b4d40eaf0e63c441dda52e",
+        "8f1588aac963d527bc5bf95a48066abf2271b256c13a2e11305f32baf13dfb5f",
+        "a4b16f83777eef76db37cc56ff6a00db7a9fd140e3b3eac8e3c10ba8bde7fe9b",
+        "a4fab30d431d21b4e84685c570c4b39a1d6a625dcc65219b739426eb0f9a2767",
+        "a8f976664832f3ed08c675098dbc9cba566b1d3b3b87693fa9c35f5d9ae9c315",
+        "aabd838ca752102019b47c6306198daae637831f1baa181ffbeb6d4f14ac612d",
+        "b3d0974632f0810bc6e2e31d7d09ffa7a58c4e9dd26aa1a0cf2ddbe0a0509ac2",
+        "bc89cfde795ecb6a2dc2486697f0efe0a96a8aef48af2787edf1aec31ad399cf",
+        "bcc5c900edf28be86ef0062dd9f5e84502f2de0172d61cf8f8465cb1b4bad4be",
+        "c9fdb09796dcf62f6f23a501abdb1a2b97d8ae5a4896b08b08b14a0452c900a0",
+        "cc7d000b00dad317f2a7498e5a1dad502aab02e1e174e6bd209e9c7b4eaece4b",
+        "d5265bc061c7156650077716201d6105c70512a80209ef1cb6b5ac937b980f2e",
+        "d5a766d9e9f6ca9f1e5e43006a9c8dcd0eea7e1913d85f37d1c9e2920e723ec9",
+        "e89399a0b45571b040cc90c71e88749f99681a15f04e42b74a59181bfbbcd9aa",
+        "f570b8a68c24563f835c398a63114daabc93edac6d96500018bf944ebe6b3e17",
+        "f647603562ec4d26b4a0af1d4126809e9e5ab876664d187d1fc0021fa75a9ff9",
+        "ffdb7956c5bca882b520fa9c5a1e48393211028b32bd2220b10f26d001d7ae03"
       ]
     },
     {
@@ -1646,7 +1646,7 @@
     },
     {
       "name": "sse-starlette",
-      "version": "3.8.0",
+      "version": "4.0.1",
       "declared_expression": "BSD-3-Clause",
       "reviewed_text_summary": "BSD-3-Clause",
       "outcome": "declared-and-shipped-text",
@@ -1656,31 +1656,31 @@
       ],
       "evidence": [
         {
-          "path": "sse_starlette-3.8.0.dist-info/METADATA",
-          "bytes": 17017,
-          "sha256": "f0ecb2b31af78f80a946ed6b91cc756ee02a153e4e9b7da74b371d06adda3e11",
+          "path": "sse_starlette-4.0.1.dist-info/METADATA",
+          "bytes": 20245,
+          "sha256": "cce35962913a71434696de24514340f1fa238070a4281361fd4fadb97d1e0a8c",
           "kind": "metadata"
         },
         {
-          "path": "sse_starlette-3.8.0.dist-info/licenses/AUTHORS",
+          "path": "sse_starlette-4.0.1.dist-info/licenses/AUTHORS",
           "bytes": 395,
           "sha256": "c2ff63d2ecf128bbda8ab1b2016830a5da124202fbb97168685bb9946aed3f1a",
           "kind": "licence-text"
         },
         {
-          "path": "sse_starlette-3.8.0.dist-info/licenses/LICENSE",
+          "path": "sse_starlette-4.0.1.dist-info/licenses/LICENSE",
           "bytes": 1511,
           "sha256": "80af6bfccbebd2c14d4aab96695cab9950e177190cc80f5ef819e99996883e8e",
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "c368af8b8ce94ec2d61fd4ac0fb9203c4278ca963db27f1d084906dea9b771f0"
+        "6541e721b83e15231fff916d9880249e60a857076ef4366e0006b379584074c5"
       ]
     },
     {
       "name": "starlette",
-      "version": "1.10.0",
+      "version": "1.11.1",
       "declared_expression": "BSD-3-Clause",
       "reviewed_text_summary": "BSD-3-Clause",
       "outcome": "declared-and-shipped-text",
@@ -1690,20 +1690,20 @@
       ],
       "evidence": [
         {
-          "path": "starlette-1.10.0.dist-info/METADATA",
-          "bytes": 6560,
-          "sha256": "82f72dde2c5c3c55d45d9461adce5e30973481f7f3e10b59e497bbc5b8abf598",
+          "path": "starlette-1.11.1.dist-info/METADATA",
+          "bytes": 6789,
+          "sha256": "145eae8a82c728b0b95f753cbfdf5f7d3661ae221849c9ef7175d0a399537da1",
           "kind": "metadata"
         },
         {
-          "path": "starlette-1.10.0.dist-info/licenses/LICENSE.md",
+          "path": "starlette-1.11.1.dist-info/licenses/LICENSE.md",
           "bytes": 1518,
           "sha256": "dcb95677a02240243187e964f941847d19b17821cf99e5afae684fab328c19bf",
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4"
+        "46888dc77b765c260339ff1e0a60e99af9b3b7b2c99406f82659aa38d2fa289a"
       ]
     },
     {
@@ -1762,7 +1762,7 @@
     },
     {
       "name": "tqdm",
-      "version": "4.70.1",
+      "version": "4.70.2",
       "declared_expression": null,
       "reviewed_text_summary": "MPL-2.0 AND MIT",
       "outcome": "reviewed-shipped-text",
@@ -1772,20 +1772,20 @@
       ],
       "evidence": [
         {
-          "path": "tqdm-4.70.1.dist-info/METADATA",
-          "sha256": "a5da70b966afea3a759716041bad7187f2ece02c22348cf9e7c0a512bbf15f57",
-          "bytes": 57366,
+          "path": "tqdm-4.70.2.dist-info/METADATA",
+          "sha256": "b58a0f7908a7d7f3237756aca5f737864fc0ec4751ccc7dc81093853a01e6994",
+          "bytes": 57207,
           "kind": "metadata"
         },
         {
-          "path": "tqdm-4.70.1.dist-info/licenses/LICENCE",
+          "path": "tqdm-4.70.2.dist-info/licenses/LICENCE",
           "sha256": "fcff87c3a47ce8028a8512aa182d4fcf0ad1c90544ee75cf9b343684cac194de",
           "bytes": 1985,
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73"
+        "5420da0446299e28e4ffacbf567e78f76c304202c830ce2d8333284137ec592e"
       ]
     },
     {
@@ -1874,7 +1874,7 @@
     },
     {
       "name": "uvicorn",
-      "version": "0.56.0",
+      "version": "0.58.0",
       "declared_expression": "BSD-3-Clause",
       "reviewed_text_summary": "BSD-3-Clause",
       "outcome": "declared-and-shipped-text",
@@ -1884,20 +1884,20 @@
       ],
       "evidence": [
         {
-          "path": "uvicorn-0.56.0.dist-info/METADATA",
+          "path": "uvicorn-0.58.0.dist-info/METADATA",
           "bytes": 6767,
-          "sha256": "ae3c80a0eb7578b5687ccc8557230bb30c8977ec4c23499e2af952a06cb106dd",
+          "sha256": "df447d346914b0797271b2a379470e3840de6b2dc0d2a0336e4c92872162a63a",
           "kind": "metadata"
         },
         {
-          "path": "uvicorn-0.56.0.dist-info/licenses/LICENSE.md",
+          "path": "uvicorn-0.58.0.dist-info/licenses/LICENSE.md",
           "bytes": 1526,
           "sha256": "efe1acf3e62fb99c288b0ec73e5a773b7268ef4320fe757ea994214e4b63c371",
           "kind": "licence-text"
         }
       ],
       "locked_wheel_sha256": [
-        "978b4f27e7959078085df9213cc290aa1e3eb03de47dbee9dc3522dbd861827d"
+        "438461e63406d4d7688c70cfe5b83ac9bbb3dae0554e653fe4d154c64665603e"
       ]
     }
   ],
@@ -1984,8 +1984,8 @@
     },
     {
       "name": "protobuf",
-      "filename": "protobuf-7.37.0-cp310-abi3-manylinux2014_x86_64.whl",
-      "sha256": "b711b8fea9ed92527a2239b1fc22b6f70a05ef1d58ff602d4698e35f10b271c7"
+      "filename": "protobuf-7.37.1-cp310-abi3-manylinux2014_x86_64.whl",
+      "sha256": "bd78ca54d30a0569dafd4230d20891906145c06a98343e83bf71b186fca81417"
     },
     {
       "name": "psycopg-binary",
@@ -2019,18 +2019,18 @@
     },
     {
       "name": "pyyaml",
-      "filename": "pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
-      "sha256": "93bfb2459195406a518e2f487a9bbf01df240175f31e06f5a252ac6734c7bbf0"
+      "filename": "pyyaml-6.0.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "16aa9de7f6e3f71936a4bd131b00fe968a35c5964ae7a2af6395c69686860426"
     },
     {
       "name": "pyyaml",
-      "filename": "pyyaml-6.0.4-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
-      "sha256": "50588147ab2c6a59b5f990a4905db80899a6c2bd197e046a6201f1e67587e794"
+      "filename": "pyyaml-6.0.5-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "7ff4001d34d9ff63ad938638843db68848258d6c7f5d3590b2fd95ace847002e"
     },
     {
       "name": "pyyaml",
-      "filename": "pyyaml-6.0.4-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
-      "sha256": "c604dc2613c417130479cdd6e55c2faa691b6365aa82b3dafddfcecc2eaf1ac7"
+      "filename": "pyyaml-6.0.5-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "33a42822785818bfb7622680a044ac602ff6552c4fd42b126d6ffeee0829e041"
     },
     {
       "name": "rpds-py",
@@ -2125,6 +2125,11 @@
       "source_commit": "683bc382e51b5a56bfb452c1209d14a36053dd34",
       "receipt": "docs/security/dependency-licences.md",
       "note": "Verified 22 replacement archives across 14 runtime packages against the lock and inspected RECORD, licence evidence and ELF files. Flatbuffers now ships Apache-2.0."
+    },
+    {
+      "source_commit": "0b936de7186eb282c8e242b4312cc55cdfa6bae2",
+      "receipt": "docs/security/dependency-licences.md",
+      "note": "Verified 15 replacement archives across 12 runtime packages against the lock and compared RECORD, complete licence files and parsed ELF metadata with the prior wheels. Licence texts and ELF dependency names are unchanged."
     }
   ],
   "reviewed_archives": [
@@ -2210,8 +2215,8 @@
     },
     {
       "name": "filelock",
-      "filename": "filelock-4.5.3-py3-none-any.whl",
-      "sha256": "06886998a31a109eba424856c325ba935bc3a3d4c78e902b64a0179780f33ea9"
+      "filename": "filelock-4.7.0-py3-none-any.whl",
+      "sha256": "4683ff145006a0a568ae9ebcacedab5b7c36974ff1852beb8d24eb543b68769b"
     },
     {
       "name": "flatbuffers",
@@ -2250,8 +2255,8 @@
     },
     {
       "name": "huggingface-hub",
-      "filename": "huggingface_hub-2.7.0-py3-none-any.whl",
-      "sha256": "25ba03433b07d6283d9e2e44dec70dc81995018c2800d72653dcb2ec2a2f8ad6"
+      "filename": "huggingface_hub-2.8.0-py3-none-any.whl",
+      "sha256": "e70940e7dda7b2c49d5bfe521d380501322ba9b96c33745318ffd902793c5ad6"
     },
     {
       "name": "idna",
@@ -2270,13 +2275,13 @@
     },
     {
       "name": "mcp",
-      "filename": "mcp-2.3.0-py3-none-any.whl",
-      "sha256": "dd0c44c089d16453e8ae31a3877a0054d7a2314caaa81f5e0541b9b1734b2377"
+      "filename": "mcp-2.4.0-py3-none-any.whl",
+      "sha256": "17eaeb940d1f8e379b9fd18af621f33cfcafc6928a17b28bfe51285c58565875"
     },
     {
       "name": "mcp-types",
-      "filename": "mcp_types-2.3.0-py3-none-any.whl",
-      "sha256": "968efdbdaedfab06adae40d378a34395f1090c5921d4be3c9cde283aaf76d91d"
+      "filename": "mcp_types-2.4.0-py3-none-any.whl",
+      "sha256": "d1506a9032d6f94fb3b7adaf00cd63315e7c73e7c19a43bbb1f22634daf48c7d"
     },
     {
       "name": "numpy",
@@ -2310,8 +2315,8 @@
     },
     {
       "name": "opentelemetry-api",
-      "filename": "opentelemetry_api-1.46.1-py3-none-any.whl",
-      "sha256": "d1250d198381c8e55dc42239e073a9c413cd4149281419971ab766f9e8e2e4b5"
+      "filename": "opentelemetry_api-1.46.2-py3-none-any.whl",
+      "sha256": "fabde235081afc2c5a5203d5df75e15297720295c423a6258ac729b60d6ac15e"
     },
     {
       "name": "osint-workbench",
@@ -2325,13 +2330,13 @@
     },
     {
       "name": "protobuf",
-      "filename": "protobuf-7.37.0-cp310-abi3-manylinux2014_x86_64.whl",
-      "sha256": "b711b8fea9ed92527a2239b1fc22b6f70a05ef1d58ff602d4698e35f10b271c7"
+      "filename": "protobuf-7.37.1-cp310-abi3-manylinux2014_x86_64.whl",
+      "sha256": "bd78ca54d30a0569dafd4230d20891906145c06a98343e83bf71b186fca81417"
     },
     {
       "name": "protobuf",
-      "filename": "protobuf-7.37.0-py3-none-any.whl",
-      "sha256": "34913c332e903b77d163aa93648243d050ad93687dae8fdd4ea88a0a88911e6f"
+      "filename": "protobuf-7.37.1-py3-none-any.whl",
+      "sha256": "4bd055200f6efc2ce1a7bdfc73c9849092b2c12b3a3f6be4d39cc1d1c4a7331d"
     },
     {
       "name": "psycopg",
@@ -2385,23 +2390,23 @@
     },
     {
       "name": "python-multipart",
-      "filename": "python_multipart-0.0.34-py3-none-any.whl",
-      "sha256": "ebacd224bd686eee2f9aa1066a657affe07435a185834e05e5235e2e59173e91"
+      "filename": "python_multipart-0.0.37-py3-none-any.whl",
+      "sha256": "d5b93904aa435d764f9fe8136daf870671aeaba51655be8c1112131bfe8369cd"
     },
     {
       "name": "pyyaml",
-      "filename": "pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
-      "sha256": "93bfb2459195406a518e2f487a9bbf01df240175f31e06f5a252ac6734c7bbf0"
+      "filename": "pyyaml-6.0.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "16aa9de7f6e3f71936a4bd131b00fe968a35c5964ae7a2af6395c69686860426"
     },
     {
       "name": "pyyaml",
-      "filename": "pyyaml-6.0.4-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
-      "sha256": "50588147ab2c6a59b5f990a4905db80899a6c2bd197e046a6201f1e67587e794"
+      "filename": "pyyaml-6.0.5-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "7ff4001d34d9ff63ad938638843db68848258d6c7f5d3590b2fd95ace847002e"
     },
     {
       "name": "pyyaml",
-      "filename": "pyyaml-6.0.4-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
-      "sha256": "c604dc2613c417130479cdd6e55c2faa691b6365aa82b3dafddfcecc2eaf1ac7"
+      "filename": "pyyaml-6.0.5-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "33a42822785818bfb7622680a044ac602ff6552c4fd42b126d6ffeee0829e041"
     },
     {
       "name": "referencing",
@@ -2425,13 +2430,13 @@
     },
     {
       "name": "sse-starlette",
-      "filename": "sse_starlette-3.8.0-py3-none-any.whl",
-      "sha256": "c368af8b8ce94ec2d61fd4ac0fb9203c4278ca963db27f1d084906dea9b771f0"
+      "filename": "sse_starlette-4.0.1-py3-none-any.whl",
+      "sha256": "6541e721b83e15231fff916d9880249e60a857076ef4366e0006b379584074c5"
     },
     {
       "name": "starlette",
-      "filename": "starlette-1.10.0-py3-none-any.whl",
-      "sha256": "478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4"
+      "filename": "starlette-1.11.1-py3-none-any.whl",
+      "sha256": "46888dc77b765c260339ff1e0a60e99af9b3b7b2c99406f82659aa38d2fa289a"
     },
     {
       "name": "tokenizers",
@@ -2440,8 +2445,8 @@
     },
     {
       "name": "tqdm",
-      "filename": "tqdm-4.70.1-py3-none-any.whl",
-      "sha256": "c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73"
+      "filename": "tqdm-4.70.2-py3-none-any.whl",
+      "sha256": "5420da0446299e28e4ffacbf567e78f76c304202c830ce2d8333284137ec592e"
     },
     {
       "name": "truststore",
@@ -2460,8 +2465,8 @@
     },
     {
       "name": "uvicorn",
-      "filename": "uvicorn-0.56.0-py3-none-any.whl",
-      "sha256": "978b4f27e7959078085df9213cc290aa1e3eb03de47dbee9dc3522dbd861827d"
+      "filename": "uvicorn-0.58.0-py3-none-any.whl",
+      "sha256": "438461e63406d4d7688c70cfe5b83ac9bbb3dae0554e653fe4d154c64665603e"
     }
   ]
 }

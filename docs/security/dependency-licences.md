@@ -158,7 +158,7 @@ updated without closing existing notice, native or legal dispositions.
 | Apache-2.0 application and dependencies; dual Apache/BSD packages | Retain the licence and applicable notices, record modifications where required, and carry any applicable NOTICE material. Review patent and chosen dual-licence terms. A top-level expression does not establish the terms of embedded components. |
 | PSF-2.0 declarations in feedparser-sgmllib and typing-extensions | Preserve their shipped licence terms and notices; review modification/redistribution conditions from those texts. |
 | certifi 2026.10.18 | The shipped notice identifies Mozilla-derived CA data under MPL-2.0. Preserve its notice and review covered-file/source-availability obligations, especially for modified bundles. This review does not authenticate the certificate data. |
-| tqdm 4.70.1 | Its shipped LICENCE distinguishes MPL-2.0 and MIT contributions. Preserve that distinction and review covered-file/source-availability obligations; do not flatten it to MIT. |
+| tqdm 4.70.2 | Its shipped LICENCE distinguishes MPL-2.0 and MIT contributions. Preserve that distinction and review covered-file/source-availability obligations; do not flatten it to MIT. |
 | psycopg and psycopg-binary 3.3.6 | Both declare LGPL-3.0-only and ship LGPLv3 text. Review incorporated GPLv3 terms, corresponding source, replacement/relinking and reverse-engineering conditions for the actual distribution method. Do not infer that a binary wheel has satisfied these obligations merely because it contains this text. |
 | Tokenizers 0.23.3 | Missing shipped licence text remains an explicit notice gap. Exact-release upstream Apache-2.0 evidence is recorded; arrange appropriate notices before redistributing those wheel contents. Upstream evidence alone cannot make a missing wheel file present. |
 
@@ -331,3 +331,22 @@ of `LICENSE` is `8d774b8e55770e19ccdbebe68a10c7505efaa6988257e87bfc58bf0c6675817
 of `NOTICE` is `22cfe3d5461b54aafdbcd4138f0f2d9dd16bbf70251901e22a0e5766f8c63599`.
 Both omit the `License-Expression` metadata field. Inspection of every archive
 member found zero ELF files in either wheel.
+
+## 2026-12-22 lock refresh wheel review
+
+The refresh replaces 15 reviewed archives across 12 runtime/retrieval packages:
+filelock 4.7.0, huggingface-hub 2.8.0, mcp and mcp-types 2.4.0,
+opentelemetry-api 1.46.2, protobuf 7.37.1, python-multipart 0.0.37, PyYAML 6.0.5,
+sse-starlette 4.0.1, Starlette 1.11.1, tqdm 4.70.2 and Uvicorn 0.58.0.
+
+Each old and new wheel matched its `uv.lock` hash, and every member matched RECORD.
+Complete shipped licence texts and declared expressions are unchanged. The four
+native archives (one protobuf, three PyYAML) keep the same ELF paths, needed names
+and SONAMEs; their bytes change. MCP and mcp-types now require Python 3.11 and
+tqdm requires 3.10, below the project's 3.12 minimum.
+
+Markdown-it-py, mypy, onnx, platformdirs, pyparsing, Ruff and urllib3 also change.
+They are outside the runtime/retrieval policy and their wheels were not inspected.
+Releases younger than three days on 2026-12-22 (feedparser-sgmllib 2.2.0 and
+Starlette 1.11.2) are left for the next refresh. Existing notice, native-closure
+and redistribution dispositions remain unresolved.
