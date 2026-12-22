@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "review_date": "2026-12-14",
+  "review_date": "2026-12-22",
   "scope": "RECORD-listed ELF file-set identity; standard CPython3.12-3.14 manylinux x86_64 and compatible ABI3; no native dependency closure or legal approval",
-  "lock_sha256": "70a7d00112205788315f499d1c6c178e6619e722f4d22c985edf455d9add7cd8",
+  "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
   "review_history": [
     {
       "source_commit": "331d597",
@@ -76,6 +76,11 @@
       "source_commit": "683bc382e51b5a56bfb452c1209d14a36053dd34",
       "receipt": "docs/security/dependency-licences.md",
       "note": "Verified 22 replacement archives across 14 runtime packages against the lock and inspected RECORD, licence evidence and ELF files. Flatbuffers now ships Apache-2.0."
+    },
+    {
+      "source_commit": "0b936de7186eb282c8e242b4312cc55cdfa6bae2",
+      "receipt": "docs/security/dependency-licences.md",
+      "note": "Verified 15 replacement archives across 12 runtime packages against the lock and compared RECORD, complete licence files and parsed ELF metadata with the prior wheels. Licence texts and ELF dependency names are unchanged."
     }
   ],
   "distributions": [
@@ -387,12 +392,12 @@
     },
     {
       "name": "filelock",
-      "version": "4.5.3",
+      "version": "4.7.0",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "filelock-4.5.3-py3-none-any.whl",
-          "wheel_sha256": "06886998a31a109eba424856c325ba935bc3a3d4c78e902b64a0179780f33ea9",
+          "wheel_filename": "filelock-4.7.0-py3-none-any.whl",
+          "wheel_sha256": "4683ff145006a0a568ae9ebcacedab5b7c36974ff1852beb8d24eb543b68769b",
           "files": []
         }
       ]
@@ -538,12 +543,12 @@
     },
     {
       "name": "huggingface-hub",
-      "version": "2.7.0",
+      "version": "2.8.0",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "huggingface_hub-2.7.0-py3-none-any.whl",
-          "wheel_sha256": "25ba03433b07d6283d9e2e44dec70dc81995018c2800d72653dcb2ec2a2f8ad6",
+          "wheel_filename": "huggingface_hub-2.8.0-py3-none-any.whl",
+          "wheel_sha256": "e70940e7dda7b2c49d5bfe521d380501322ba9b96c33745318ffd902793c5ad6",
           "files": []
         }
       ]
@@ -586,24 +591,24 @@
     },
     {
       "name": "mcp",
-      "version": "2.3.0",
+      "version": "2.4.0",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "mcp-2.3.0-py3-none-any.whl",
-          "wheel_sha256": "dd0c44c089d16453e8ae31a3877a0054d7a2314caaa81f5e0541b9b1734b2377",
+          "wheel_filename": "mcp-2.4.0-py3-none-any.whl",
+          "wheel_sha256": "17eaeb940d1f8e379b9fd18af621f33cfcafc6928a17b28bfe51285c58565875",
           "files": []
         }
       ]
     },
     {
       "name": "mcp-types",
-      "version": "2.3.0",
+      "version": "2.4.0",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "mcp_types-2.3.0-py3-none-any.whl",
-          "wheel_sha256": "968efdbdaedfab06adae40d378a34395f1090c5921d4be3c9cde283aaf76d91d",
+          "wheel_filename": "mcp_types-2.4.0-py3-none-any.whl",
+          "wheel_sha256": "d1506a9032d6f94fb3b7adaf00cd63315e7c73e7c19a43bbb1f22634daf48c7d",
           "files": []
         }
       ]
@@ -1722,12 +1727,12 @@
     },
     {
       "name": "opentelemetry-api",
-      "version": "1.46.1",
+      "version": "1.46.2",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "opentelemetry_api-1.46.1-py3-none-any.whl",
-          "wheel_sha256": "d1250d198381c8e55dc42239e073a9c413cd4149281419971ab766f9e8e2e4b5",
+          "wheel_filename": "opentelemetry_api-1.46.2-py3-none-any.whl",
+          "wheel_sha256": "fabde235081afc2c5a5203d5df75e15297720295c423a6258ac729b60d6ac15e",
           "files": []
         }
       ]
@@ -1758,12 +1763,12 @@
     },
     {
       "name": "protobuf",
-      "version": "7.37.0",
+      "version": "7.37.1",
       "native_dependency_closure": "unresolved",
       "variants": [
         {
-          "wheel_filename": "protobuf-7.37.0-cp310-abi3-manylinux2014_x86_64.whl",
-          "wheel_sha256": "b711b8fea9ed92527a2239b1fc22b6f70a05ef1d58ff602d4698e35f10b271c7",
+          "wheel_filename": "protobuf-7.37.1-cp310-abi3-manylinux2014_x86_64.whl",
+          "wheel_sha256": "bd78ca54d30a0569dafd4230d20891906145c06a98343e83bf71b186fca81417",
           "files": [
             {
               "path": "google/_upb/_message.abi3.so",
@@ -1784,8 +1789,8 @@
           ]
         },
         {
-          "wheel_filename": "protobuf-7.37.0-py3-none-any.whl",
-          "wheel_sha256": "34913c332e903b77d163aa93648243d050ad93687dae8fdd4ea88a0a88911e6f",
+          "wheel_filename": "protobuf-7.37.1-py3-none-any.whl",
+          "wheel_sha256": "4bd055200f6efc2ce1a7bdfc73c9849092b2c12b3a3f6be4d39cc1d1c4a7331d",
           "files": []
         }
       ]
@@ -2787,29 +2792,29 @@
     },
     {
       "name": "python-multipart",
-      "version": "0.0.34",
+      "version": "0.0.37",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "python_multipart-0.0.34-py3-none-any.whl",
-          "wheel_sha256": "ebacd224bd686eee2f9aa1066a657affe07435a185834e05e5235e2e59173e91",
+          "wheel_filename": "python_multipart-0.0.37-py3-none-any.whl",
+          "wheel_sha256": "d5b93904aa435d764f9fe8136daf870671aeaba51655be8c1112131bfe8369cd",
           "files": []
         }
       ]
     },
     {
       "name": "pyyaml",
-      "version": "6.0.4",
+      "version": "6.0.5",
       "native_dependency_closure": "unresolved",
       "variants": [
         {
-          "wheel_filename": "pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
-          "wheel_sha256": "93bfb2459195406a518e2f487a9bbf01df240175f31e06f5a252ac6734c7bbf0",
+          "wheel_filename": "pyyaml-6.0.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+          "wheel_sha256": "16aa9de7f6e3f71936a4bd131b00fe968a35c5964ae7a2af6395c69686860426",
           "files": [
             {
               "path": "yaml/_yaml.cpython-312-x86_64-linux-gnu.so",
-              "bytes": 2830160,
-              "sha256": "58d4c8dbdaff18f25b90acbc8b025babd695ddea00022776df5c3aa476c2554d",
+              "bytes": 2825344,
+              "sha256": "16cf8fdf5348672a136b42d419c123468f983e95b0cf88133c98fd2649a1bf77",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
@@ -2824,13 +2829,13 @@
           ]
         },
         {
-          "wheel_filename": "pyyaml-6.0.4-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
-          "wheel_sha256": "50588147ab2c6a59b5f990a4905db80899a6c2bd197e046a6201f1e67587e794",
+          "wheel_filename": "pyyaml-6.0.5-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+          "wheel_sha256": "7ff4001d34d9ff63ad938638843db68848258d6c7f5d3590b2fd95ace847002e",
           "files": [
             {
               "path": "yaml/_yaml.cpython-313-x86_64-linux-gnu.so",
-              "bytes": 2787656,
-              "sha256": "e5c555e8a563534a4e7bb8fd5d4eab8bb454b40949b08b83eb5c312d50f6b2b4",
+              "bytes": 2789992,
+              "sha256": "1e7a5745ea3a079dc7a48382c862f30351f02d2e691b307a67b8c181ea1d899a",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
@@ -2845,13 +2850,13 @@
           ]
         },
         {
-          "wheel_filename": "pyyaml-6.0.4-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
-          "wheel_sha256": "c604dc2613c417130479cdd6e55c2faa691b6365aa82b3dafddfcecc2eaf1ac7",
+          "wheel_filename": "pyyaml-6.0.5-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+          "wheel_sha256": "33a42822785818bfb7622680a044ac602ff6552c4fd42b126d6ffeee0829e041",
           "files": [
             {
               "path": "yaml/_yaml.cpython-314-x86_64-linux-gnu.so",
-              "bytes": 2710216,
-              "sha256": "e7986a5c714204676cc5da24bdcb8de7761370adf704898fd31c84898eea6735",
+              "bytes": 2713128,
+              "sha256": "fa8327a9dd0e3c7e1a6edcaa9e7f06674895c93446b82cc81c6af40ddb8a9600",
               "elf": {
                 "type": "ET_DYN",
                 "machine": "EM_X86_64",
@@ -2957,24 +2962,24 @@
     },
     {
       "name": "sse-starlette",
-      "version": "3.8.0",
+      "version": "4.0.1",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "sse_starlette-3.8.0-py3-none-any.whl",
-          "wheel_sha256": "c368af8b8ce94ec2d61fd4ac0fb9203c4278ca963db27f1d084906dea9b771f0",
+          "wheel_filename": "sse_starlette-4.0.1-py3-none-any.whl",
+          "wheel_sha256": "6541e721b83e15231fff916d9880249e60a857076ef4366e0006b379584074c5",
           "files": []
         }
       ]
     },
     {
       "name": "starlette",
-      "version": "1.10.0",
+      "version": "1.11.1",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "starlette-1.10.0-py3-none-any.whl",
-          "wheel_sha256": "478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4",
+          "wheel_filename": "starlette-1.11.1-py3-none-any.whl",
+          "wheel_sha256": "46888dc77b765c260339ff1e0a60e99af9b3b7b2c99406f82659aa38d2fa289a",
           "files": []
         }
       ]
@@ -3015,12 +3020,12 @@
     },
     {
       "name": "tqdm",
-      "version": "4.70.1",
+      "version": "4.70.2",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "tqdm-4.70.1-py3-none-any.whl",
-          "wheel_sha256": "c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73",
+          "wheel_filename": "tqdm-4.70.2-py3-none-any.whl",
+          "wheel_sha256": "5420da0446299e28e4ffacbf567e78f76c304202c830ce2d8333284137ec592e",
           "files": []
         }
       ]
@@ -3063,12 +3068,12 @@
     },
     {
       "name": "uvicorn",
-      "version": "0.56.0",
+      "version": "0.58.0",
       "native_dependency_closure": "not-established-by-empty-ELF-set",
       "variants": [
         {
-          "wheel_filename": "uvicorn-0.56.0-py3-none-any.whl",
-          "wheel_sha256": "978b4f27e7959078085df9213cc290aa1e3eb03de47dbee9dc3522dbd861827d",
+          "wheel_filename": "uvicorn-0.58.0-py3-none-any.whl",
+          "wheel_sha256": "438461e63406d4d7688c70cfe5b83ac9bbb3dae0554e653fe4d154c64665603e",
           "files": []
         }
       ]

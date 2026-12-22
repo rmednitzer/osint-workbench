@@ -1,2 +1,2 @@
 # Immutable validator; qualification documented in docs/repository-maintenance.md.
-FROM ghcr.io/renovatebot/renovate:45.32.5@sha256:96a5f517a981449ae2096c5c773056b333909859c26de77a5231af22511254ec
+FROM ghcr.io/renovatebot/renovate:45.47.3@sha256:e7d8d757b5638921e429fb76f7e4bb36ce6b34b7ff737ab028cac272997405a5

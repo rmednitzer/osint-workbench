@@ -32,7 +32,7 @@ is also explicit, so adding a RECORD-listed
 ELF object to a previously non-ELF distribution requires review. Distribution
 names and versions must match the exact runtime inventory.
 
-The current MCP 2.3.0 refresh policy contains 67 archive variants: 30
+The MCP 2.3.0 refresh policy contains 67 archive variants: 30
 standard-ABI/ABI3 native registry wheels, 36 universal registry wheels and one
 newly built application wheel. There are 147 ELF-file proof entries across these
 variants; repeated files across archives remain part of each complete set. The
@@ -177,3 +177,11 @@ Exact metadata, archive and native file identities are refreshed. Ruff 0.17.4 is
 development-only and its selected Linux wheel is reviewed separately in the same
 receipt. Required installed/native CI remains separate compatibility evidence.
 Existing notice, native-closure and redistribution dispositions remain unresolved.
+
+## 2026-12-22 lock refresh
+
+The [wheel review](dependency-licences.md#2026-12-22-lock-refresh-wheel-review)
+moves MCP to 2.4.0 and replaces 15 archive variants. Four contain ELF files: one
+protobuf ABI3 wheel and three PyYAML wheels. Their file sizes and hashes are
+refreshed; ELF paths, needed names and SONAMEs are unchanged. The other 11 keep
+explicit empty sets. Native dependency closure remains unresolved.
