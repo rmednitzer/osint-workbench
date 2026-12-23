@@ -74,6 +74,7 @@ def test_health_cli_requires_operator_thresholds_and_propagates_readiness(
             "--max-failed-jobs",
             "0",
             "--require-retrieval",
+            "--require-current-index",
         ],
     )
     monkeypatch.setenv("OW_READER_DSN", "synthetic")
@@ -91,6 +92,7 @@ def test_health_cli_requires_operator_thresholds_and_propagates_readiness(
             "max_pending_jobs": 12,
             "max_failed_jobs": 0,
             "require_retrieval": True,
+            "require_current_index": True,
         }
         return {"ready": ready, "reasons": [] if ready else ["HEALTH_UNAVAILABLE"]}
 

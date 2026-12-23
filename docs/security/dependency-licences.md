@@ -16,6 +16,18 @@ Tokenizers 0.23.3 still requires the separate upstream notice.
 
 ## Evidence and verification
 
+The [statement-time read review](../testing/statement-time-wheel-2026-12-23.json)
+covers the subsequent application wheel. The briefing and vector index modules
+and their RECORD entries changed. All 68 members were checked in both wheels.
+The licence and METADATA bytes match the preceding review.
+
+The [2026-12-23 application review](../testing/scoped-reads-wheel-2026-12-23.json)
+compares all 67 baseline and 68 candidate wheel members. It verifies both RECORD
+inventories. Substituting the baseline README exactly reproduces the previous
+METADATA. The metadata headers, dependency ranges, shipped Apache-2.0 text and
+empty application ELF set are unchanged. Registry evidence and outstanding
+licence and notice obligations retain their previous dispositions.
+
 The [2026-11-16 lock-maintenance review](../testing/lock-maintenance-2026-11-16.json)
 inspects 19 changed locked wheels across 13 packages, including nine runtime or
 retrieval packages. Every old/new archive digest was checked against its lock.

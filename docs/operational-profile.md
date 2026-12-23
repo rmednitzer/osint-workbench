@@ -91,6 +91,23 @@ The command uses `OW_READER_DSN`; configure `OW_EVIDENCE_ROOT` as for other read
 Add `--require-retrieval` only with an explicitly configured encoder manifest and
 an accepted retrieval profile. No model or provider is selected automatically.
 
+Use `--require-current-index` when a compatible generation alone is insufficient.
+It implies `--require-retrieval`. A missing or incompatible generation yields
+`HEALTH_RETRIEVAL_UNAVAILABLE`. A ready generation with changed or unknown
+heads yields `HEALTH_INDEX_NOT_CURRENT`. Without the stronger flag, drift
+remains visible and does not itself fail readiness.
+
+The `corpus_state` sample is `current`, `changed` or `unavailable`. It compares
+up to 1,001 sorted active head IDs against the generation digest, with the extra
+row detecting overflow of the 1,000-document build limit. After the profile
+checks, a single statement reads the active generation, registered space,
+exclusions and ordered IDs. It sees ingests committed before that statement
+starts. It fetches no bodies and runs no models. Later changes can make the
+sample stale.
+Check `excluded_documents` separately. A current index may still have explicit
+encoder exclusions. A null count means unavailable. On drift, review the
+[build limits and activation procedure](local-retrieval.md) before rebuilding.
+
 Exit 0 means this metadata sample met all supplied limits. Exit 1 means failed
 readiness or a sanitized configuration/backend failure. Disabled sources do not
 fail freshness, but no enabled sources fails readiness. An enabled source with

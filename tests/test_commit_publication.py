@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -71,6 +72,226 @@ def test_only_new_commit_metadata_is_scanned(checker, history):
     result = checker.scan_commit_metadata(repo, base, [canary])
     assert result == {"scanned_commits": 1, "findings": []}
     assert canary not in json.dumps(result) and head != base
+
+
+def test_long_planned_message_keeps_adjacent_identity_checks_bounded(checker, tmp_path):
+    message = tmp_path / "planned"
+    message.write_text("X" * 150000 + "\na@example.invalid" + "+b@unapproved.example")
+    # A missing separator used to trigger repeated full suffix scans. Exercise
+    # the real parser under a timeout and retain the trailing private finding.
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            "import json, runpy, sys; from pathlib import Path; "
+            "scan = runpy.run_path(sys.argv[1])['scan_message_file']; "
+            "print(json.dumps(scan(Path(sys.argv[2]))))",
+            checker.__file__,
+            str(message),
+        ],
+        capture_output=True,
+        timeout=5,
+        check=True,
+    )
+    assert not result.stderr
+    assert json.loads(result.stdout) == [
+        {"path": "<planned-message>", "category": "metadata-email"}
+    ]
+
+
+def test_source_and_metadata_preflight_skip_relative_git_programs(checker, history, monkeypatch):
+    repo, git, commit = history
+    base = commit()
+    (repo / "README.md").write_text("Synthetic")
+    git("add", "README.md")
+    commit()
+    # A relative PATH entry is resolved in the checkout when Git is launched.
+    # A harmless interpreter in a private fixture directory cannot run Git.
+    tools = repo / ".git" / "fixture-tools"
+    tools.mkdir()
+    (tools / "git").symlink_to(sys.executable)
+    monkeypatch.setattr(checker, "ROOT", repo)
+    monkeypatch.setenv("PATH", str(tools.relative_to(repo)) + os.pathsep + os.environ["PATH"])
+    assert checker.selected_files() == ["README.md"]
+    assert checker.scan_local_sources(repo)["findings"] == []
+    assert checker.scan_commit_metadata(repo, base) == {"scanned_commits": 1, "findings": []}
+    monkeypatch.setenv("PATH", ".")
+    assert checker.scan_local_sources(repo)["findings"] == [{"category": "local-input-refused"}]
+    assert checker.scan_tracked_sources([])["findings"] == [
+        {"category": "source-inventory-refused"}
+    ]
+
+
+def test_local_preflight_checks_staged_working_and_new_paths_privately(
+    checker, history, tmp_path, monkeypatch, capsys
+):
+    repo, git, _ = history
+    (repo / "docs").mkdir()
+    canary = "synthetic-private-canary"
+    policy = tmp_path / "private-policy"
+    policy.write_text(json.dumps([canary]))
+    monkeypatch.setattr(checker, "ROOT", repo)
+    monkeypatch.setenv("OW_PRIVATE_DENYLIST", str(policy))
+    monkeypatch.setattr("sys.argv", ["check_publication.py", "--local"])
+    draft = repo / "docs/draft.md"
+    draft.write_text(canary.upper())
+    git("add", "docs/draft.md")
+    staged = git("ls-files", "--stage")
+    draft.write_text("public\n")
+    other = repo / "docs" / (canary + ".md")
+    other.write_text("innocuous contents")
+    assert checker.main() == 1
+    output = capsys.readouterr()
+    assert not output.err and canary not in output.out.casefold() and str(repo) not in output.out
+    result = json.loads(output.out)
+    assert result["scanned_files"] == 2 and result["scanned_untracked_files"] == 1
+    assert result["scanned_index_files"] == 1
+    assert result["findings"] == [
+        {"path": scope, "position": 1, "category": "private-identifier"}
+        for scope in ("<index>", "<untracked>")
+    ]
+    assert git("ls-files", "--stage") == staged and draft.read_text() == "public\n"
+    git("add", "docs/draft.md")
+    other.rename(repo / "docs/second.md")
+    assert checker.main() == 0
+    assert json.loads(capsys.readouterr().out)["findings"] == []
+    draft.write_text(canary)
+    (repo / "docs/second.md").write_text(canary)
+    assert checker.main() == 1
+    result = json.loads(capsys.readouterr().out)
+    assert [f["path"] for f in result["findings"]] == ["<worktree>", "<untracked>"]
+    assert canary not in json.dumps(result)
+
+
+@pytest.mark.parametrize(
+    "kind", ["parent-link", "fifo", "staged-link", "binary", "oversize", "ignored", "unselected"]
+)
+def test_local_preflight_refuses_unreviewed_inputs_without_path_disclosure(
+    checker, history, tmp_path, monkeypatch, kind
+):
+    repo, git, _ = history
+    (repo / "docs").mkdir()
+    path = repo / "docs/private-canary"
+    path.write_text("public")
+    git("add", "docs")
+    if kind == "parent-link":
+        (repo / "docs").rename(tmp_path / "elsewhere")
+        (repo / "docs").symlink_to(tmp_path / "elsewhere")
+    elif kind == "fifo":
+        path.unlink()
+        os.mkfifo(path)
+    elif kind == "staged-link":
+        path.unlink()
+        path.symlink_to(tmp_path / "outside")
+        git("add", "docs")
+        path.unlink()
+        path.write_text("clean")
+    elif kind == "binary":
+        path.write_bytes(b"public\0hidden")
+        git("add", "docs")
+        path.write_text("clean")
+    elif kind == "oversize":
+        monkeypatch.setattr(checker, "MAX_SOURCE_BYTES", 5)
+        path.write_text("clean")
+    elif kind == "ignored":
+        (repo / ".gitignore").write_text("docs/private-canary\n")
+    elif kind == "unselected":
+        (repo / "private-canary").write_text("public")
+    assert checker.scan_local_sources(repo) == {
+        "scanned_files": None,
+        "findings": [{"category": "local-input-refused"}],
+    }
+
+
+def test_local_preflight_refuses_changed_inventory(checker, history, monkeypatch):
+    repo, git, _ = history
+    readme = repo / "README.md"
+    readme.write_text("initial")
+    git("add", "README.md")
+    original = checker._working_bytes
+
+    def replace_index(*args):
+        data = original(*args)
+        readme.write_text("replacement")
+        git("add", "README.md")
+        return data
+
+    monkeypatch.setattr(checker, "_working_bytes", replace_index)
+    assert checker.scan_local_sources(repo)["findings"] == [{"category": "local-input-refused"}]
+
+
+def test_local_preflight_redacts_artifact_errors_and_refuses_unsafe_ignore_file(
+    checker, history, tmp_path, monkeypatch, capsys
+):
+    repo, _, _ = history
+    directory = tmp_path / "synthetic-private-canary"
+    monkeypatch.setattr(checker, "ROOT", repo)
+
+    def scan(path):
+        monkeypatch.setattr(
+            "sys.argv", ["check_publication.py", "--local", "--artifacts", str(path)]
+        )
+        status = checker.main()
+        captured = capsys.readouterr()
+        assert "canary" not in captured.out and not captured.err
+        return status, json.loads(captured.out)["findings"]
+
+    def refused(path=directory):
+        assert scan(path) == (1, [{"path": "<artifact>", "category": "artifact-input-refused"}])
+
+    refused()
+    directory.mkdir()
+    refused()
+    marker = directory / ".gitignore"
+    marker.write_bytes(b"*")
+    refused()
+    with zipfile.ZipFile(directory / "synthetic.whl", "w") as archive:
+        archive.writestr("module.py", "public")
+    assert scan(directory) == (0, [])
+    monkeypatch.chdir(tmp_path)
+    assert scan(directory.name) == (0, [])
+    alias = tmp_path / "alias"
+    alias.symlink_to(tmp_path, target_is_directory=True)
+    refused(alias / directory.name)
+    refused(repo / ".." / directory.name)
+    target = tmp_path / "marker"
+    marker.rename(target)
+    marker.symlink_to(target)
+    refused()
+
+
+@pytest.mark.parametrize("replace_directory", [False, True])
+def test_artifact_preflight_refuses_replacement_during_read(
+    checker, tmp_path, monkeypatch, replace_directory
+):
+    directory = tmp_path / "dist"
+    directory.mkdir()
+    wheel = directory / "synthetic.whl"
+    with zipfile.ZipFile(wheel, "w") as archive:
+        archive.writestr("module.py", "public")
+    replacement = tmp_path / "replacement"
+    if replace_directory:
+        replacement.mkdir()
+        (replacement / wheel.name).write_bytes(wheel.read_bytes())
+    else:
+        replacement.write_bytes(wheel.read_bytes())
+    original = checker.inspect_text
+
+    def replace_input(name, *args, **kwargs):
+        if name == "module.py":
+            if replace_directory:
+                directory.rename(tmp_path / "original")
+                replacement.rename(directory)
+            else:
+                replacement.replace(wheel)
+        return original(name, *args, **kwargs)
+
+    monkeypatch.setattr(checker, "inspect_text", replace_input)
+    findings = checker.scan_artifacts(directory)
+    assert not replacement.exists()
+    category = "artifact-input-refused" if replace_directory else "archive-input-refused"
+    assert {"path": "<artifact>", "category": category} in findings
 
 
 @pytest.mark.parametrize(

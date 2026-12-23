@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Literal
 
 import httpcore
-from jsonschema import Draft202012Validator
 from pydantic import Field, field_validator
 
 from .contracts import Digest, StrictModel
@@ -171,7 +170,7 @@ class LocalGenerator:
             return json.loads(content)
 
     def _pool(self):
-        self._peer = {}
+        self._peer: dict[str, int | str | None] = {}
         return httpcore.ConnectionPool(
             uds=self.manifest.socket_path,
             network_backend=_UnixBackend(
@@ -231,6 +230,8 @@ class LocalGenerator:
         return ids
 
     def generate(self, prompt: str, schema: dict):
+        from jsonschema import Draft202012Validator
+
         if not isinstance(prompt, str) or not 1 <= len(prompt) <= 32000:
             raise WorkbenchError("INVALID_GENERATION_INPUT")
         # Only application-owned, bounded schemas enter this integration.

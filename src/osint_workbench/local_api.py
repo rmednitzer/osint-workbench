@@ -11,7 +11,6 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 import httpcore
-from jsonschema import Draft202012Validator
 from pydantic import ConfigDict, Field, field_validator, model_validator
 
 from .contracts import Digest, StrictModel
@@ -222,6 +221,8 @@ class LocalApiGenerator:
             return _json(data)
 
     def generate(self, prompt, schema, *, operation):
+        from jsonschema import Draft202012Validator
+
         manifest = self.manifest
         if (
             not isinstance(operation, dict)

@@ -1,22 +1,26 @@
 """Quote-located model proposals, explicit reviews and deterministic cited digests."""
 
 import json
-from datetime import UTC
-from typing import Literal
+from datetime import UTC, datetime
+from typing import Final, Literal
 
+from psycopg.sql import SQL
 from psycopg.types.json import Jsonb
 from pydantic import Field, ValidationError, model_validator
 
+from .cloud import GovernedGenerator
 from .contracts import Digest, Identifier, StrictModel
 from .database import Database
 from .errors import WorkbenchError
 from .evidence import EvidenceStore
 from .jobs import Jobs
 from .lifecycle import assert_document_visible
+from .local_api import LocalApiGenerator
 from .local_generation import LocalGenerator
 from .text import digest, evidence_span
 
-PROMPT_VERSION = "assertion-proposals/1"
+PROMPT_VERSION: Final = "assertion-proposals/1"
+Generator = LocalGenerator | LocalApiGenerator | GovernedGenerator
 
 
 class ClaimProposal(StrictModel):
@@ -56,7 +60,7 @@ def _kind(generator):
 
 def enqueue(
     db: Database,
-    generator: LocalGenerator,
+    generator: Generator,
     document_id: str,
     operation_id="initial",
     data_class=None,
@@ -81,8 +85,6 @@ def enqueue(
 
 def enrich_batch(db, store, generator, *, max_jobs=4):
     """One bounded exact-generator tick; failure never dispatches another claim."""
-    from .local_api import LocalApiGenerator
-
     if not isinstance(generator, LocalApiGenerator):
         raise WorkbenchError("LOCAL_API_BATCH_REQUIRED")
     if type(max_jobs) is not int or not 1 <= max_jobs <= 32:
@@ -109,7 +111,7 @@ def enrich_batch(db, store, generator, *, max_jobs=4):
     }
 
 
-def enrich_once(db: Database, store: EvidenceStore, generator: LocalGenerator):
+def enrich_once(db: Database, store: EvidenceStore, generator: Generator):
     jobs = Jobs(db)
     job = jobs.claim(
         kinds=[_kind(generator)], lease_seconds=min(3600, generator.manifest.timeout_seconds + 120)
@@ -140,22 +142,18 @@ def enrich_once(db: Database, store: EvidenceStore, generator: LocalGenerator):
         )
         with db.connect() as authority:
             assert_document_visible(authority, payload.document_id)
+            arguments = {}
             if getattr(generator, "governed", False) or getattr(
                 generator, "operation_bound", False
             ):
                 # Bind governed dispatch or local API uncertainty to the job UUID.
                 # Both profiles retain their own durable replay/admission guard.
-                result = generator.generate(
-                    prompt,
-                    Proposals.model_json_schema(),
-                    operation={
-                        "operation_id": str(job["job_id"]),
-                        "task": "structured_extraction",
-                        "data_class": payload.data_class,
-                    },
-                )
-            else:
-                result = generator.generate(prompt, Proposals.model_json_schema())
+                arguments["operation"] = {
+                    "operation_id": str(job["job_id"]),
+                    "task": "structured_extraction",
+                    "data_class": payload.data_class,
+                }
+            result = generator.generate(prompt, Proposals.model_json_schema(), **arguments)
         proposals = Proposals.model_validate(result["output"])
         validated = []
         for proposal in proposals.claims:
@@ -276,8 +274,10 @@ def assertions(db, *, document_id=None, subject=None, limit=20, offset=0):
     if subject is not None and (not isinstance(subject, str) or not 1 <= len(subject) <= 200):
         raise WorkbenchError("INVALID_SUBJECT")
     with db.connect() as conn:
+        # The lifecycle view joins document heads. Deduplicate their identical
+        # assertion projections before applying the page, as for briefings.
         rows = conn.execute(
-            """SELECT assertion_id,document_id,subject,predicate,object,statement,
+            """SELECT DISTINCT assertion_id,document_id,subject,predicate,object,statement,
             polarity,start_offset,end_offset,quote,review_state FROM ow.current_assertions
             WHERE (%s::text IS NULL OR document_id=%s) AND (%s::text IS NULL OR subject=%s)
             ORDER BY assertion_id LIMIT %s OFFSET %s""",
@@ -326,8 +326,12 @@ def review(db, assertion_id, decision, actor, rationale):
     return {"assertion_id": assertion_id, "review_state": decision}
 
 
-_ACCEPTED_ITEMS = """SELECT a.*,d.snapshot_id,d.source_id FROM ow.current_assertions a
-    JOIN ow.active_documents d USING(document_id) WHERE a.review_state='accept'"""
+_ACCEPTED_ITEMS = """SELECT DISTINCT a.assertion_id,a.document_id,a.statement,a.polarity,
+    a.quote,a.start_offset,a.end_offset,d.snapshot_id,d.source_id,s.text_sha256
+    FROM ow.current_assertions a
+    JOIN ow.visible_documents d USING(document_id)
+    JOIN ow.visible_snapshots s ON s.snapshot_id=d.snapshot_id
+    WHERE a.review_state='accept'"""
 
 
 def _briefing_item(r):
@@ -345,10 +349,52 @@ def _briefing_item(r):
     }
 
 
-_ITEM_FIELDS = frozenset(
-    "assertion_id document_id snapshot_id source_id statement polarity quote "
-    "start_offset end_offset review".split()
-)
+class _Citation(StrictModel):
+    assertion_id: Digest
+    document_id: Digest
+    snapshot_id: Digest
+    source_id: Identifier
+    statement: str = Field(min_length=1, max_length=1000)
+    polarity: Literal["asserted", "negated", "uncertain"]
+    # Whitespace matching can expand a proposal to the full enrichment input.
+    quote: str = Field(min_length=1, max_length=16000)
+    start_offset: int = Field(ge=0, lt=16000)
+    end_offset: int = Field(ge=1, le=16000)
+    review: Literal["accepted"]
+
+
+class _Briefing(StrictModel):
+    schema_version: int = Field(ge=1, le=1)
+    kind: Literal["reviewed_assertion_digest"]
+    corpus_cutoff: str = Field(max_length=32)
+    selected_documents: list[Digest] = Field(min_length=1, max_length=50)
+    items: list[_Citation] = Field(max_length=100)
+    diversity: Literal["not_assessed"]
+    degraded: bool
+    omission_reason: Literal["no_reviewed_assertions"] | None
+
+    @model_validator(mode="after")
+    def check_selection(self):
+        cutoff = datetime.fromisoformat(self.corpus_cutoff)
+        if cutoff.tzinfo != UTC or cutoff.isoformat() != self.corpus_cutoff:
+            raise ValueError("invalid cutoff")
+        selected = set(self.selected_documents)
+        if (
+            self.selected_documents != sorted(selected)
+            or len({item.assertion_id for item in self.items}) != len(self.items)
+            or any(item.document_id not in selected for item in self.items)
+            or self.degraded != (not self.items)
+            or self.omission_reason != (None if self.items else "no_reviewed_assertions")
+        ):
+            raise ValueError("invalid briefing selection")
+        return self
+
+
+def _validate_briefing(content):
+    try:
+        _Briefing.model_validate(content)
+    except ValidationError:
+        raise WorkbenchError("BRIEFING_EVIDENCE_MISMATCH") from None
 
 
 def create_briefing(db, document_ids):
@@ -384,6 +430,7 @@ def create_briefing(db, document_ids):
             "degraded": not bool(items),
             "omission_reason": "no_reviewed_assertions" if not items else None,
         }
+        _validate_briefing(content)
         briefing_id = digest(json.dumps(content, sort_keys=True).encode())
         conn.execute(
             "INSERT INTO ow.briefings VALUES (%s,%s,DEFAULT)", (briefing_id, Jsonb(content))
@@ -399,48 +446,69 @@ def get_briefing(db, store, briefing_id):
     ):
         raise WorkbenchError("INVALID_BRIEFING_ID")
     with db.connect() as conn:
-        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        # A reviewer may commit a withdrawal while the stored JSON is being
+        # validated. Do not pin the admission decision to the earlier load.
+        conn.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED READ ONLY")
+        # Bound JSON before transfer. Even 100 maximally escaped 16k quotations
+        # plus statements and metadata fit within this envelope.
         row = conn.execute(
-            "SELECT content FROM ow.visible_briefings WHERE briefing_id=%s", (briefing_id,)
+            """SELECT CASE WHEN octet_length(content::text) <= 16777216 THEN content END AS content
+               FROM ow.visible_briefings WHERE briefing_id=%s""",
+            (briefing_id,),
         ).fetchone()
         if not row:
             raise WorkbenchError("BRIEFING_NOT_FOUND")
         content = row["content"]
+        if content is None:
+            raise WorkbenchError("BRIEFING_EVIDENCE_MISMATCH")
         if digest(json.dumps(content, sort_keys=True).encode()) != briefing_id:
             raise WorkbenchError("BRIEFING_INTEGRITY_MISMATCH")
-        items, selected = content.get("items"), content.get("selected_documents")
-        # Membership and the empty-digest disposition must match the recorded
-        # selection; later accepted assertions after the cutoff are not omissions.
-        if (
-            not isinstance(items, list)
-            or not isinstance(selected, list)
-            or any(
-                not isinstance(i, dict)
-                or set(i) != _ITEM_FIELDS
-                or i["document_id"] not in selected
-                for i in items
-            )
-            or content.get("degraded") is not (not items)
-            or content.get("omission_reason") != (None if items else "no_reviewed_assertions")
-        ):
-            raise WorkbenchError("BRIEFING_EVIDENCE_MISMATCH")
+        # A writer can recompute a digest over extra disclosure fields or
+        # misleading qualifications. Only the exact stored format can be read.
+        _validate_briefing(content)
+        items = content["items"]
+        # Recheck the selection and all citations in one fresh snapshot. The
+        # outer join distinguishes a visible empty product from an expired one.
+        rows = conn.execute(
+            SQL("""WITH accepted AS ({} AND a.assertion_id=ANY(%s::text[]))
+                   SELECT accepted.* FROM ow.visible_briefings b
+                   LEFT JOIN accepted ON true WHERE b.briefing_id=%s""").format(
+                SQL(_ACCEPTED_ITEMS)
+            ),
+            ([item["assertion_id"] for item in items], briefing_id),
+        ).fetchall()
+        if not rows:
+            raise WorkbenchError("BRIEFING_NOT_FOUND")
+        accepted = {row["assertion_id"]: row for row in rows if row["assertion_id"] is not None}
+        texts: dict[str, str] = {}
         for item in items:
-            active = conn.execute(
-                _ACCEPTED_ITEMS + " AND a.assertion_id=%s", (item.get("assertion_id"),)
-            ).fetchone()
+            active = accepted.get(item["assertion_id"])
             if not active:
                 raise WorkbenchError("BRIEFING_STALE")
             # A self-consistent digest proves only the stored bytes. Every cited
             # field must still equal the live accepted assertion it names.
             if _briefing_item(active) != item:
                 raise WorkbenchError("BRIEFING_EVIDENCE_MISMATCH")
-            snapshot = conn.execute(
-                "SELECT text_sha256 FROM ow.visible_snapshots WHERE snapshot_id=%s",
-                (item["snapshot_id"],),
-            ).fetchone()
-            if snapshot is None:
-                raise WorkbenchError("BRIEFING_STALE")
-            text = store.get(snapshot["text_sha256"]).decode()
+            sha = active["text_sha256"]
+            if sha not in texts:
+                body = store.get(sha).decode()
+                if len(body) > 16000:
+                    raise WorkbenchError("BRIEFING_EVIDENCE_MISMATCH")
+                texts[sha] = body
+            text = texts[sha]
             if text[item["start_offset"] : item["end_offset"]] != item["quote"]:
                 raise WorkbenchError("BRIEFING_EVIDENCE_MISMATCH")
-    return {"briefing_id": briefing_id, **content}
+    cited = len({item["document_id"] for item in items})
+    selected = len(content["selected_documents"])
+    return {
+        "briefing_id": briefing_id,
+        **content,
+        "selection_coverage": {
+            "selected_documents": selected,
+            "cited_documents": cited,
+            "uncited_documents": selected - cited,
+            "distinct_source_ids": len({item["source_id"] for item in items}),
+            "distinct_texts": len(texts),
+            "assertions": len(items),
+        },
+    }

@@ -8,7 +8,8 @@ Scope: C04-C06, with C12/C13 resource integration. All specified behaviours are 
 
 The [local reference profile](../local-retrieval.md) implements one configured
 CPU ONNX encoder, exact pgvector/RRF, bounded optional reranking and explicit
-operator-built generations. Retrieval schema v4 records content exclusions; an
+operator-built generations. Retrieval profile 5 retains the content exclusions
+introduced in version 4. An
 active generation may therefore have partial semantic coverage while remaining
 lexically searchable. Builds reject more than half excluded members. Automatic
 backfill, ANN, section-aware chunk manifests, persistent caches, multi-encoder
@@ -16,6 +17,11 @@ fusion and policy-configurable lexical fallback below remain targets. Per-instan
 in-flight query sharing is implemented and retains no completed result cache.
 The seven MCP v2 stdio reads expose configured search, not index or model-policy
 mutation. Pretrained semantic acceptance remains open.
+
+Current source and publication-time filters precede both candidate limits.
+The [read contract](../mcp-read-contract.md#search-scope-and-results) distinguishes
+rank contributions from coverage, permits references without excerpts and
+documents live pagination. A source selector cannot authorize workspace access.
 
 ## Chunk and embedding identity
 

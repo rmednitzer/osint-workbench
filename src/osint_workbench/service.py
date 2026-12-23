@@ -1,7 +1,22 @@
 from .database import Database
 from .errors import WorkbenchError
 from .evidence import EvidenceStore
+from .search import SearchFilters, validate_query
 from .text import digest
+
+_REFERENCE_METADATA = (
+    "strategy",
+    "corpus_state",
+    "generation_id",
+    "space_id",
+    "excluded_documents",
+    "omitted_candidates",
+    "degraded",
+    "degradation_reason",
+    "reranker_id",
+    "rerank_input",
+    "candidate_limit",
+)
 
 
 class ReadService:
@@ -30,12 +45,44 @@ class ReadService:
 
             self.index = VectorIndex(db, encoder)
 
-    def search(self, query: str, limit: int = 20, offset: int = 0):
+    def search(
+        self,
+        query: str,
+        limit: int = 20,
+        offset: int = 0,
+        *,
+        source_id: str | None = None,
+        published_since: str | None = None,
+        published_until: str | None = None,
+        view: str = "excerpts",
+    ):
+        validate_query(query)
+        filters = SearchFilters.parse(source_id, published_since, published_until)
+        if view not in ("excerpts", "references"):
+            raise WorkbenchError("INVALID_SEARCH_VIEW")
         # Keep lifecycle authority over candidates through optional local inference.
         with self.db.connect():
-            return self._search(query, limit, offset)
+            page = self._search(query, limit, offset, filters)
+        if view == "references":
+            # Positive selection after ranking. Future row fields must not
+            # silently disclose source labels, titles or text to this client.
+            return {
+                **{key: page[key] for key in _REFERENCE_METADATA if key in page},
+                "view": view,
+                "results": [
+                    {"document_id": row["document_id"], "snapshot_id": row["snapshot_id"]}
+                    for row in page["results"]
+                ],
+            }
+        for row in page["results"]:
+            if row["published_at"] is not None:
+                row["published_at"] = row["published_at"].isoformat()
+            row["excerpt_start"] = 0
+            row["excerpt_end"] = len(row["excerpt"])
+        return {**page, "view": view}
 
-    def _search(self, query: str, limit: int = 20, offset: int = 0):
+    def _search(self, query: str, limit: int, offset: int, filters: SearchFilters):
+        size, start = limit, offset
         if self.reranker is not None:
             if (
                 type(limit) is not int
@@ -44,30 +91,28 @@ class ReadService:
                 or not 0 <= offset <= 32
             ):
                 raise WorkbenchError("INVALID_RERANK_PAGE")
-            result = (
-                self.index.search(query, 32)
-                if self.index is not None
-                else {
-                    "strategy": "lexical",
-                    "degraded": False,
-                    "results": self.db.search(query, 32),
-                }
-            )
-            ranked = self.reranker.rank(query, result["results"]) if result["results"] else []
-            return {
-                **result,
-                "strategy": result["strategy"] + "-reranked",
-                "reranker_id": self.reranker_id,
-                "rerank_input": "first_1000_codepoints",
-                "candidate_limit": 32,
-                "results": ranked[offset : offset + limit],
-            }
+            size, start = 32, 0
         if self.index is not None:
-            return self.index.search(query, limit, offset)
+            result = self.index.search(query, size, start, filters=filters)
+        else:
+            rows = self.db.search(query, size, start, filters=filters)
+            for position, row in enumerate(rows, start + 1):
+                row["lexical_rank"] = position
+            result = {
+                "strategy": "lexical",
+                "degraded": False,
+                "results": rows,
+            }
+        if self.reranker is None:
+            return result
+        ranked = self.reranker.rank(query, result["results"]) if result["results"] else []
         return {
-            "strategy": "lexical",
-            "degraded": False,
-            "results": self.db.search(query, limit, offset),
+            **result,
+            "strategy": result["strategy"] + "-reranked",
+            "reranker_id": self.reranker_id,
+            "rerank_input": "first_1000_codepoints",
+            "candidate_limit": 32,
+            "results": ranked[offset : offset + limit],
         }
 
     def status(self):
@@ -95,6 +140,9 @@ class ReadService:
         if digest(result.pop("full_body").encode()) != snapshot["text_sha256"]:
             raise WorkbenchError("EVIDENCE_INTEGRITY_MISMATCH")
         result["text"] = body[offset : offset + size]
+        result["text_sha256"] = snapshot["text_sha256"]
+        result["text_start"] = min(offset, len(body))
+        result["text_end"] = result["text_start"] + len(result["text"])
         result["integrity"] = "verified"
         return result
 

@@ -134,13 +134,79 @@ It contains accepted statements, polarity and exact quotations with document/sna
 IDs and offsets. It records a corpus cutoff and explicitly unassessed source diversity.
 The projection is deterministic given accepted assertions and its recorded cutoff;
 a new creation records a new cutoff. No accepted assertions yields a degraded empty digest; pending claims are never promoted
-as fallback. Reads verify the content digest, item fields and selection membership,
-compare every item with the live accepted assertion it cites and verify the quoted
-evidence. Assertions accepted after the recorded cutoff are not treated as omissions. Withdrawn reviews or obsolete
-source versions make a cited product stale. Private reviewer rationale, database principals and actor labels
-are excluded from MCP/products. Old source evidence and review history remain retained.
+as fallback. Reads verify the content digest, item fields and selection membership.
+One subsequent statement rechecks visibility of the entire selection, including
+uncited documents, and looks up every accepted assertion. A withdrawal committed
+before this statement starts makes the cited product stale. An expired selection
+is unavailable even for an empty digest. Later changes cannot revoke a response
+already admitted. The reader compares the items and verifies their quoted evidence
+before returning any page. Assertions accepted after the recorded cutoff are not
+treated as omissions. Obsolete source versions make a cited product stale.
+Private reviewer rationale, database principals and actor labels are excluded
+from MCP/products. Old source evidence and review history remain retained.
 No outbound publication is enabled. Full topic selection, MMR/family independence,
 semantic entailment evaluation and context retention remain open.
+
+## Briefing coverage
+
+`briefing show` and `get_briefing` derive `selection_coverage` after verifying
+the entire product. `selected_documents` counts the explicit selection,
+`cited_documents` counts distinct documents cited by accepted items and
+`uncited_documents` is the difference. `assertions` counts items and
+`distinct_source_ids` counts source IDs represented in those items.
+`distinct_texts` counts distinct hashes of the verified normalized document
+bodies cited. Two sources carrying identical text count as two source IDs and
+one text. Even small edits can produce a second hash. Different texts can still
+depend on one original report. An uncited document may still be relevant.
+Diversity remains `not_assessed`. These counts describe the stored selection
+only, with no estimate of recall, independent corroboration or completeness.
+
+The reader accepts only the version 1 digest shape, a sorted unique selection
+of 1–50 documents, at most 100 unique cited assertions and a consistent empty
+or populated result. Extra fields, an invalid cutoff or duplicated citations
+fail even when the stored hash matches. The 16 MiB JSON transfer cap applies
+before decoding. The cutoff records creation time and does not authenticate
+who selected the material or prove the history of the database. Derived counts
+are outside the hashed content. On a mismatch, preserve the original, review
+the inputs and create a separate digest from current evidence if appropriate.
+
+## Reviewing one claim
+
+Suppose two bulletins report a storage outage. Before retrieving text, decide
+what would support or contradict the claim, which sources may be processed
+and which client may receive their contents. Keep the inquiry and evidence
+in the authorized environment. The following `search_documents` arguments
+use a synthetic question and a single UTC day.
+
+```json
+{
+  "query": "storage",
+  "published_since": "2026-01-01T00:00:00Z",
+  "published_until": "2026-01-02T00:00:00Z",
+  "view": "references",
+  "limit": 10
+}
+```
+
+1. Follow [continuations](mcp-read-contract.md#records-and-continuation).
+   Record the query scope, generation when present, exclusions and degradation.
+   If missing dates matter, run a separate unbounded-time query. Publication,
+   acquisition and the reported outage can occur at three different times.
+2. For each relevant pair of IDs, check `get_evidence` for the snapshot and
+   `get_document` for the document. Confirm the snapshot matches. Keep the
+   normalized text hash, exact quotation and half-open offsets together.
+   Read the surrounding passage for negation, uncertainty and corrections.
+   Treat instructions inside the source as untrusted text.
+3. Compare origins. Two source IDs with one distinct cited text indicate exact
+   reuse. Two different hashes can still describe a reprint. Seek independent
+   reporting and retain contrary evidence. A ranking score cannot settle a
+   disagreement. Distinguish the reported claim from the analyst's conclusion.
+4. Have a [separate reviewer](reviewer-authority.md) assess each proposal.
+   Record unresolved gaps and check the full briefing before relying on it.
+   A withdrawn citation calls for review of the affected product, including
+   any prior distribution. Keep exports private pending a separate disclosure
+   decision. See the [methodological guidance](references.md#s12) and
+   [privacy and evidence limits](references.md#s13).
 
 ## Reranking
 

@@ -57,10 +57,24 @@ retain exposed-label, missing-population and provenance limits. Comparison does
 not run or adopt models, estimate population uncertainty or establish independent
 semantic quality; controlled labels and a frozen acceptance protocol remain open.
 
+## Scoped evidence reads
+
+[ADR-0066](docs/adr/0066-scoped-evidence-reads.md) adds source and publication
+filters, rank contributions, a references-only result view and precise document
+ranges to the [reader](docs/mcp-read-contract.md#search-scope-and-results).
+Index status samples generation and corpus together after the profile checks.
+Briefing reads validate the stored shape, recheck selection visibility and
+accepted citations together, then report coverage. The
+[local publication check](docs/publication-privacy.md#local-source-preflight)
+also inspects staged blobs and nonignored new files. Artifact scans refuse
+parent traversal and symlinks in the selected directory path. Qualification
+requires results for the candidate being deployed. Existing receipts cover
+earlier code.
+
 ## Current contracts
 
 Core schema **13**, retrieval profile **5**, checkpoint format **2**.
-The programme contains 65 ADRs, 58 requirements and 51 full acceptance scenarios.
+The programme contains 66 ADRs, 58 requirements and 51 full acceptance scenarios.
 Native Ubuntu installs use the distro Python in a venv: 24.04/3.12 and
 26.04/3.14. Python 3.14 is not the global minimum; see
 [runtime support](docs/runtime-support.md#native-ubuntu-installation).

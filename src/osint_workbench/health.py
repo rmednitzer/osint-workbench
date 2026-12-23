@@ -3,7 +3,8 @@
 This is a bounded readiness sample, not an SLO, evidence-integrity probe or model
 execution test. Source age uses the database clock and also respects each source's
 configured freshness state. Retrieval readiness means the configured index reports
-an active compatible generation; it does not prove corpus currency or recall.
+an active compatible generation. An optional stronger check compares head IDs
+with the active generation. Neither establishes semantic coverage or recall.
 Status and source aggregates use separate read transactions and are not an atomic
 snapshot. Existing database connection, statement and admission timeouts apply.
 """
@@ -42,6 +43,7 @@ def check(
     max_pending_jobs: int,
     max_failed_jobs: int,
     require_retrieval: bool = False,
+    require_current_index: bool = False,
 ) -> dict:
     """Return fixed aggregate facts and reason codes, excluding arbitrary backend fields.
 
@@ -58,9 +60,11 @@ def check(
         or type(max_failed_jobs) is not int
         or not 0 <= max_failed_jobs <= 1000000
         or type(require_retrieval) is not bool
+        or type(require_current_index) is not bool
     ):
         raise WorkbenchError("INVALID_HEALTH_THRESHOLDS")
-    result = {
+    require_retrieval = require_retrieval or require_current_index
+    result: dict = {
         "format": 1,
         "kind": "aggregate_health",
         "ready": False,
@@ -70,6 +74,7 @@ def check(
             "max_pending_jobs": max_pending_jobs,
             "max_failed_jobs": max_failed_jobs,
             "require_retrieval": require_retrieval,
+            "require_current_index": require_current_index,
         },
         "facts": {
             "schema_version": None,
@@ -78,6 +83,8 @@ def check(
             "failed_jobs": None,
             "retrieval": "unavailable",
             "retrieval_state": "unavailable",
+            "corpus_state": "unavailable",
+            "excluded_documents": None,
         },
     }
     try:
@@ -90,10 +97,22 @@ def check(
             return result
         retrieval = status.get("retrieval")
         retrieval_state = status.get("retrieval_state", "not_configured")
+        corpus_state = status.get("corpus_state", "unavailable")
+        excluded = status.get("excluded_documents")
         if retrieval not in ("lexical", "hybrid-exact") or (
             retrieval == "hybrid-exact"
             and retrieval_state
             not in ("ready", "unconfigured", "migration_required", "incompatible")
+        ):
+            result["reasons"] = ["HEALTH_INVALID_STATUS"]
+            return result
+        if (
+            corpus_state not in ("current", "changed", "unavailable")
+            or (
+                corpus_state != "unavailable"
+                and (retrieval != "hybrid-exact" or retrieval_state != "ready")
+            )
+            or (excluded is not None and (retrieval != "hybrid-exact" or not _count(excluded)))
         ):
             result["reasons"] = ["HEALTH_INVALID_STATUS"]
             return result
@@ -117,6 +136,8 @@ def check(
             failed_jobs=status["failed_jobs"],
             retrieval=retrieval,
             retrieval_state=retrieval_state if retrieval == "hybrid-exact" else "not_configured",
+            corpus_state=corpus_state,
+            excluded_documents=excluded,
         )
         reasons = result["reasons"]
         for failed, code in (
@@ -131,6 +152,13 @@ def check(
             (
                 require_retrieval and (retrieval != "hybrid-exact" or retrieval_state != "ready"),
                 "HEALTH_RETRIEVAL_UNAVAILABLE",
+            ),
+            (
+                require_current_index
+                and retrieval == "hybrid-exact"
+                and retrieval_state == "ready"
+                and corpus_state != "current",
+                "HEALTH_INDEX_NOT_CURRENT",
             ),
         ):
             if failed:

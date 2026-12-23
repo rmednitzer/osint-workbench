@@ -19,6 +19,54 @@ Without `--base-revision`, `scanned_commits` is `null`: no metadata check occurr
 The base-selection decision is an operator/CI trust input, not something the
 scanner can prove from a revision string. Selecting HEAD checks an empty range.
 
+Run from a trusted checkout with trusted absolute directories in `PATH`. The
+checker ignores relative program directories, disables Git's filesystem monitor
+for its own reads and never requests a missing object from a remote. The default
+check reports `source-inventory-refused` if it cannot read the tracked inventory.
+This does not validate the Git installation or make arbitrary repository
+configuration safe.
+
+## Local source preflight
+
+Before sharing a patch, staging changes or building a distribution, run
+`.venv/bin/python scripts/check_publication.py --local`. Repeat it with
+`--artifacts dist` against the exact built files. Scan the planned message and
+the selected commit range separately or add those options to the same command.
+These checks do not publish or stage anything.
+
+| Report scope | Bytes inspected | Locate a finding privately |
+| --- | --- | --- |
+| `<index>` | Raw stage-zero blobs, regardless of unstaged edits | Entry in `git ls-files --stage -z` |
+| `<worktree>` | Current files at the tracked paths | Same index order |
+| `<untracked>` | New files Git would list without ignored paths | Entry in `git ls-files --others --exclude-standard -z` |
+
+Positions start at 1 in each NUL-delimited list. Both names and contents are
+checked. Never paste the lists into public diagnostics. A clean working file can
+hide a staged disclosure and a clean index can omit new files selected by a
+build. The default source check continues to inspect tracked working files.
+
+`local-input-refused` means no complete source result. Check unmerged entries,
+ignored tracked files, missing files, unselected roots, links, special files,
+non-UTF-8 or NUL-containing content and changing inventories. Resolve the cause
+in the private checkout and retry. Each inventory is capped at 4 MiB. The
+combined path limit is 10,000 files, each at most 8 MiB, with separate 64 MiB
+totals for the index and working files.
+
+Choose a trusted, stable output directory for `--artifacts`. A path relative to
+the current directory or an absolute path outside the checkout works. Use the
+physical path without `..` components or symlinks. The checker opens each
+directory in turn and reads the archives through that directory's descriptor.
+An empty directory, a marker alone, a nonregular file or a detected replacement
+during inspection fails the check. The optional `.gitignore` must contain exactly
+one byte, `*`. A refusal reports a category without the artifact path.
+
+Use a stable checkout. Comparing index and untracked listings before and after
+the scan cannot lock the tree or rule out every concurrent substitution.
+Ignored untracked files, separate repositories, unpublished commits and external
+build inputs need separate review if selected for release. Keep private data
+outside the build context. Bind a final decision to the exact reviewed revision
+and artifact hashes, then repeat the checks if anything changes.
+
 ## Email identities and private policy
 
 The bounded metadata policy permits reserved `.invalid` addresses and the exact

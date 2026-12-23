@@ -1,5 +1,15 @@
 # Native ELF evidence boundary
 
+The [statement-time read review](../testing/statement-time-wheel-2026-12-23.json)
+binds the updated briefing and vector index modules to a new application wheel.
+Both RECORD inventories were checked and neither application wheel contains ELF
+files. Third-party variants and native dependency limits are unchanged.
+
+The [scoped reads wheel review](../testing/scoped-reads-wheel-2026-12-23.json)
+checks each member of the application wheel, including the new search module.
+The application still ships no ELF files. Only its archive identity changes in
+the native inventory. All third-party wheel variants and closure limits remain.
+
 The [README/input-admission successor](../testing/readme-alignment-wheel-2026-10-19.json)
 inspects every member of the newly built application wheel. Its only changes are
 `cli.py`, METADATA and RECORD; no ELF member is present. The application's explicit

@@ -14,7 +14,7 @@ evidence directory. The Docker administrator and host root remain trusted.
 Existing host services, firewall/account configuration and inference workloads are
 outside the test. Do not grant a container the Docker socket or host namespaces.
 
-The runtime image is pinned Python 3.12.14 on Debian trixie; the database is the
+The runtime image pins Python 3.12 on Debian trixie. The database uses the
 existing pinned PostgreSQL 18/pgvector image. This is an additional exact container
 profile, not a replacement for native Ubuntu LTS qualification. Rootless engines,
 user-namespace remapping, Docker Desktop, remote daemons, other architectures and
@@ -31,11 +31,22 @@ staging roots:
   SHA-256, preferably from the exact-main signed evidence.
 - A core-only hash-locked export from the same `uv.lock` (`--no-dev`, no extras,
   `--no-emit-project`), plus its selected dependency wheels.
-- Both exact base images below, explicitly acquired before acceptance.
+- Both exact base images, explicitly acquired before acceptance. Read the
+  reviewed image references from the same revision and compare them to
+  `BASE` and `POSTGRES` in the [harness](../scripts/test_compose_core.py)
+  before pulling either image.
 
 ```sh
-docker pull --platform linux/amd64 python:3.12.14-slim-trixie@sha256:44ff437bba879d4941b710a369a8f19266aea34b29002807f0c487fabc9eec9b
-docker pull --platform linux/amd64 pgvector/pgvector:pg18@sha256:c29f30688a9ad961691bdf0ec1650717cc132a5814619d80f80463d6e4c42e47
+base_image=$(awk '$1 == "FROM" { print $2 }' containers/core/Dockerfile)
+db_image=$(python3 -c 'import json; print(json.load(open("containers/core/compose.json"))["services"]["db"]["image"])')
+printf '%s\n' "$base_image" "$db_image"
+```
+
+After review, use the same shell and the prepared private staging directory.
+
+```sh
+docker pull --platform linux/amd64 "$base_image"
+docker pull --platform linux/amd64 "$db_image"
 uv export --locked --no-dev --no-emit-project --output-file /var/tmp/ow-test-inputs/core-requirements.txt > /dev/null
 ```
 
@@ -61,6 +72,13 @@ Run from the matching reviewed checkout, using an explicit new private work path
 outside it. Replace every uppercase argument below deliberately. A previously
 used path is refused; retain its private diagnostics before choosing another path.
 
+Check the creation mask in the test shell. The public Python entry points
+copied into the build context must be readable by the image's non-root users.
+A mask of `077` can leave them readable only by the build owner and fail at
+provisioning. Use a disposable build shell with a normal `022` mask for this
+test. Keep the staging parents private. No change to existing host files or
+service credentials is needed.
+
 ```sh
 python3 scripts/test_compose_core.py \
   --acknowledge-disposable-containers \
@@ -74,8 +92,8 @@ python3 scripts/test_compose_core.py \
 
 Docker authority stays with the host runner. Runtime writer, worker, reader,
 lifecycle and recovery containers use distinct Unix identities and credentials.
-Writer and worker SQL logins both inherit existing `ow_writer` authority; they are
-not newly constrained database roles. The provisioning login temporarily has the
+The writer receives `ow_writer`. The chunk worker uses `OW_CHUNK_DSN` and
+receives only `ow_chunk_worker`. The provisioning login temporarily has the
 fixture database's administrative authority and is not mounted into consumers.
 Non-root PostgreSQL runs as its inspected numeric image identity.
 

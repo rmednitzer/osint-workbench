@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scope": "runtime-plus-retrieval; CPython3.12 Linux x86_64 installed wheel evidence and reviewed supported archive variants; no legal approval",
-  "review_date": "2026-12-22",
+  "review_date": "2026-12-23",
   "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
   "distributions": [
     {
@@ -1066,8 +1066,8 @@
       "evidence": [
         {
           "path": "osint_workbench-0.1.0.dev1.dist-info/METADATA",
-          "sha256": "ed58833d9122b6f9644157acd1ffd115bcaa17d4f3d76df31cfd3e855017eeb6",
-          "bytes": 11407,
+          "sha256": "7221c75cd4724ca4e4c16635fd6a284a2d06f371def3dd2971042ab9ff4320b2",
+          "bytes": 12414,
           "kind": "metadata"
         },
         {
@@ -2130,6 +2130,16 @@
       "source_commit": "0b936de7186eb282c8e242b4312cc55cdfa6bae2",
       "receipt": "docs/security/dependency-licences.md",
       "note": "Verified 15 replacement archives across 12 runtime packages against the lock and compared RECORD, complete licence files and parsed ELF metadata with the prior wheels. Licence texts and ELF dependency names are unchanged."
+    },
+    {
+      "baseline_commit": "d158673fc0e184c08e818c451781a641bd894316",
+      "receipt": "docs/testing/scoped-reads-wheel-2026-12-23.json",
+      "note": "Compared all application wheel members and both RECORD inventories. The embedded README changed. Metadata headers, licence, empty ELF set and third-party evidence are unchanged."
+    },
+    {
+      "baseline_commit": "69d83e3938977a04fa5f090b884a1599c95e5b79",
+      "receipt": "docs/testing/statement-time-wheel-2026-12-23.json",
+      "note": "Verified both application wheels and RECORD inventories. Only intelligence.py, vector_index.py and RECORD changed. Metadata, licence text, empty ELF set and third-party evidence are unchanged."
     }
   ],
   "reviewed_archives": [
@@ -2321,7 +2331,7 @@
     {
       "name": "osint-workbench",
       "filename": "osint_workbench-0.1.0.dev1-py3-none-any.whl",
-      "sha256": "18e55b3156b0ce00890702f9117c1c0531fe1c2f67d9ef47ae743869c2920f82"
+      "sha256": "7ff12a55d4174d53bf0f5941249cc670ad09344179cdc951b9ff39420b55bb97"
     },
     {
       "name": "packaging",

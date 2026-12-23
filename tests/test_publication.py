@@ -32,6 +32,15 @@ def test_synthetic_email_and_credential_detection():
     assert check("x", "automation@example.invalid") == []
     assert check("x", "person@unapproved.example") == ["email"]
     assert check("x", "sk-proj-" + "A" * 40) == ["credential-pattern"]
+    assert check("x", "a@example.invalid" + "+b@unapproved.example") == ["email"]
+
+
+def test_case_variants_and_long_unbroken_text_do_not_hide_private_endpoints():
+    check = scanner()
+    url = "HtTpS:" + "//unapproved.example/feed"
+    assert check("docs/example.md", url) == ["unclassified-url"]
+    assert check("config/example", "fixture." + "LoCaL") == ["internal-domain"]
+    assert check("docs/example.md", "X" * 100000 + " " + url) == ["unclassified-url"]
 
 
 def test_renovate_schema_allowance_is_exact_and_location_scoped():

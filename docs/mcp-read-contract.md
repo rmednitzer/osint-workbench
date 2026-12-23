@@ -11,8 +11,47 @@ against an administrator changing grants after startup.
 
 Each successful tool's serialized JSON text fits 65,536 UTF-8 bytes. The limit
 includes keys, metadata and JSON escaping, not merely text characters. Schema
-defaults and profile-specific maxima are advertised by `list_tools`. Unsupported
-fields and invalid selectors fail before service dispatch.
+defaults and profile-specific maxima are advertised by `list_tools`. The same
+strict input types generate the schemas and admit arguments. Omit unused keys.
+Unknown fields, nulls and numeric strings in integer fields fail admission.
+The reader checks calendar validity, UTC range and interval order before SQL
+or model work for the search.
+
+## Search scope and results
+
+The CLI `search` and `search_documents` share the following options. Keep them
+unchanged when following a continuation.
+
+| MCP field | CLI option | Meaning |
+| --- | --- | --- |
+| `query` | positional text | 1–2,000 Unicode codepoints with nonblank text, no NUL |
+| `source_id` | `--source-id` | Exact case-sensitive source ID, 1–96 ASCII letters, digits, hyphens or underscores, starting with a letter or digit |
+| `published_since` | `--published-since` | Include the lower publication instant |
+| `published_until` | `--published-until` | Exclude the upper publication instant |
+| `view` | `--view` | `excerpts` by default, or `references` for two IDs per row |
+| `limit`, `offset` | `--limit`, `--offset` | Default 20 and 0, maximum 100 and 10,000 for lexical, 100 and 200 for hybrid, 32 and 32 with reranking |
+
+Use the [timestamp profile](references.md#s10) with explicit seconds, uppercase
+`T` and `Z` or a numeric offset, for example `2026-01-01T01:00:00+01:00`.
+Up to six fractional digits are accepted. Invalid calendar dates, leap seconds
+and empty or reversed intervals fail. Either bound excludes unknown publication
+times. A source may supply no date or an incorrect date. The reader never
+substitutes collection, revision, review or event time. Selection covers current
+visible documents even if their publication date is historical.
+
+Filters apply to both candidate pools before ranking limits and local reranking.
+An excerpt starts at zero and ends before `excerpt_end`, up to 1,000 codepoints.
+`excerpt_truncated` reports remaining text. This prefix can omit the match.
+`published_at` is a UTC timestamp or null. `lexical_rank` and hybrid
+`semantic_rank` describe positions before fusion or reranking. A missing
+contribution is null. See [rank interpretation](local-retrieval.md#contributing-ranks).
+
+`references` keeps the same order and returns only `document_id` and
+`snapshot_id` in each row. Strategy, generation, coverage, degradation and
+pagination metadata still describe the configured read. IDs can be linkable.
+The server may process text locally to rank candidates. This projection reduces
+client disclosure for this call. It grants no isolation from other reads and
+cannot prevent a client with reader access from requesting the text later.
 
 ## Records and continuation
 
@@ -53,9 +92,16 @@ array. `get_briefing` validates the complete stored product and live cited evide
 before projecting a page. It returns `content_scope=briefing_item_page` and keeps
 the original full `briefing_id`; the page's serialized bytes do not hash to that
 full product identity. Consumers must follow continuation to reconstruct items.
-These are explicit client-visible changes; old clients must adapt.
+Each page includes `selection_coverage` for the entire verified product.
+See [coverage and limitations](local-intelligence.md#briefing-coverage).
+Consumers with closed response schemas must accept these added fields.
 
 ## Assertion label bindings
+
+Each assertion ID occupies one position in `list_assertions`, even when several
+current heads reference that document. This rule applies before pagination and
+to the accepted items in a new briefing. Identical quotations in two different
+assertions retain their separate IDs and reviews.
 
 `list_assertions` returns `ontology_version=assertion-proposals/2` and
 `entity_resolution=not-performed`, including on empty pages. Each row contains
@@ -80,8 +126,11 @@ reviewer. See [ADR-0051](adr/0051-honest-assertion-label-bindings.md).
 
 ## Document text and evidence
 
-`get_document` keeps the document response shape and original integrity/identity
-metadata. If the requested text would exceed the byte cap, it returns a shorter
+`get_document` returns `text_sha256` for the full normalized UTF-8 body and
+`text_start` (inclusive) and `text_end` (exclusive) for the returned slice.
+Offsets count Unicode codepoints from zero. The end may split a user-perceived
+character. A request past the end returns an empty range at the text length.
+If the requested text would exceed the byte cap, it returns a shorter
 prefix and sets `next_offset` in Unicode codepoints. Continue from that returned
 offset with the same document ID. A hash verifies the complete stored body before
 the page is produced, not just the returned prefix. It does not verify the truth

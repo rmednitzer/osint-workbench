@@ -5,6 +5,8 @@ import sys
 import time
 import uuid
 from contextlib import contextmanager
+from datetime import datetime
+from functools import lru_cache
 
 import psycopg
 import pytest
@@ -16,6 +18,7 @@ from osint_workbench.contracts import DocumentInput
 from osint_workbench.database import Database
 from osint_workbench.errors import WorkbenchError
 from osint_workbench.evidence import EvidenceStore
+from osint_workbench.health import check
 from osint_workbench.local_encoder import LocalEncoder
 from osint_workbench.service import ReadService
 from osint_workbench.vector_index import VectorIndex, migrate_retrieval
@@ -48,7 +51,12 @@ def test_real_pgvector_ranking_generation_switch_and_rollback(retrieval):
     # 'disk' and 'storage' have equal fixture embeddings; this is a numerical oracle.
     found = service.search("disk")
     assert found["strategy"] == "hybrid-exact" and not found["degraded"]
+    assert service.status()["corpus_state"] == found["corpus_state"] == "current"
     assert found["omitted_candidates"] == 0
+    assert [(r["lexical_rank"], r["semantic_rank"]) for r in found["results"]] == [
+        (1, 1),
+        (None, 2),
+    ]
     assert service.document(found["results"][0]["document_id"])["text"] == "storage disk"
     second = index.build(store)
     index.activate(second["generation_id"])
@@ -66,8 +74,80 @@ def test_real_pgvector_ranking_generation_switch_and_rollback(retrieval):
         store,
     )
     assert service.search("patch")["degraded"]
+    changed = service.status()
+    assert changed["corpus_state"] == "changed" and changed["retrieval_state"] == "ready"
     with pytest.raises(WorkbenchError, match="STALE_RETRIEVAL_GENERATION"):
         index.activate(second["generation_id"])
+
+
+def test_current_index_health_sees_ingest_after_profile_check(retrieval, monkeypatch):
+    writer, reader, _, store, encoder = retrieval
+    builder = VectorIndex(writer, encoder)
+    built = builder.build(store)
+    builder.activate(built["generation_id"])
+    service = ReadService(reader, EvidenceStore(store.root, read_only=True), encoder=encoder)
+    with writer.connect() as conn:
+        conn.execute("UPDATE ow.sources SET enabled=true,last_success=clock_timestamp()")
+    limits = {
+        "max_source_age_seconds": 300,
+        "max_pending_jobs": 10,
+        "max_failed_jobs": 0,
+        "require_current_index": True,
+    }
+    assert check(service, **limits)["ready"]
+    profile_current = vector_index._profile_current
+
+    def commit_before_sample(conn):
+        assert profile_current(conn)
+        _ingest(writer, store, "new-head", "storage")
+        return True
+
+    monkeypatch.setattr(vector_index, "_profile_current", commit_before_sample)
+    result = check(service, **limits)
+    assert result["facts"]["retrieval_state"] == "ready"
+    assert result["facts"]["corpus_state"] == "changed"
+    assert not result["ready"] and result["reasons"] == ["HEALTH_INDEX_NOT_CURRENT"]
+
+
+def test_filters_precede_both_candidate_limits_and_reranking(retrieval, reranker_bundle):
+    writer, reader, _, store, encoder = retrieval
+    # A full pool of stronger matches would crowd out the selected document
+    # if either strategy moved its filter to hydration or the final page.
+    for i in range(101):
+        body = "disk disk disk" if i < 100 else "disk patch"
+        selected = writer.ingest(
+            DocumentInput(
+                source_id="outside" if i < 100 else "target",
+                external_id=str(i),
+                title="Synthetic",
+                text=body,
+                published_at=datetime.fromisoformat(
+                    "2025-01-01T00:00:00Z" if i < 100 else "2025-02-01T00:00:00Z"
+                ),
+            ),
+            body.encode(),
+            store,
+        )
+    index = VectorIndex(writer, encoder)
+    # Reuse actual native results for byte-identical fixture text only.
+    index.encoder.chunks = lru_cache(maxsize=4)(index.encoder.chunks)
+    generation = index.build(store)
+    index.activate(generation["generation_id"])
+    readonly = EvidenceStore(store.root, read_only=True)
+    hybrid = ReadService(reader, readonly, encoder=encoder, reranker=reranker_bundle)
+    assert selected not in {r["document_id"] for r in hybrid.search("disk")["results"]}
+    for selectors in ({"source_id": "target"}, {"published_since": "2025-02-01T00:00:00Z"}):
+        page = hybrid.search("disk", **selectors)
+        assert not page["degraded"] and page["omitted_candidates"] == 0
+        assert [r["document_id"] for r in page["results"]] == [selected]
+        assert page["results"][0]["rrf_score"] == pytest.approx(2 / 61)
+        assert page["results"][0]["lexical_rank"] == page["results"][0]["semantic_rank"] == 1
+        assert "rerank_score" in page["results"][0]
+    lexical = ReadService(reader, readonly, reranker=reranker_bundle)
+    refs = lexical.search("disk", source_id="target", view="references")
+    assert refs["results"] == [
+        {"document_id": selected, "snapshot_id": page["results"][0]["snapshot_id"]}
+    ]
 
 
 def test_unattended_growth_past_build_limit_degrades_search_instead_of_failing(retrieval):
@@ -221,7 +301,9 @@ def test_content_refusals_become_explicit_exclusions_not_build_failures(retrieva
     found = service.search("patch")
     assert not found["degraded"] and found["excluded_documents"] == 2
     # Excluded documents stay reachable lexically and as evidence.
-    assert long in {r["document_id"] for r in found["results"]}
+    excluded = next(r for r in found["results"] if r["document_id"] == long)
+    assert excluded["lexical_rank"] and excluded["semantic_rank"] is None
+    assert excluded["rrf_score"] == pytest.approx(1 / (60 + excluded["lexical_rank"]))
     assert service.document(long)["integrity"] == "verified"
     assert service.status()["excluded_documents"] == 2
     # The reader sees exclusions only through the lifecycle-filtered view.
@@ -568,7 +650,10 @@ def test_hybrid_hydration_bounds_duplicate_heads_before_materialization(retrieva
 
         def execute(self, query, *args, **kwargs):
             cursor = self.conn.execute(query, *args, **kwargs)
-            if "left(body,1000) AS excerpt" in query:
+            statement = (
+                query.as_string(self.conn) if isinstance(query, psycopg.sql.Composable) else query
+            )
+            if "left(body,1000) AS excerpt" in statement:
                 return ObservedCursor(cursor)
             return cursor
 

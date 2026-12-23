@@ -9,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from jsonschema import Draft202012Validator
 from mcp import Client, StdioServerParameters
 from mcp.server import Server
 from mcp.server._otel import OpenTelemetryMiddleware
@@ -84,6 +85,7 @@ def test_actual_stdio_preserves_seven_read_tools_schemas_errors_and_native_child
             tools = (await client.list_tools()).tools
             assert {tool.name for tool in tools} == set(mcp_server.TOOLS)
             for tool in tools:
+                Draft202012Validator.check_schema(tool.input_schema)
                 assert tool.input_schema["additionalProperties"] is False
                 assert tool.annotations.read_only_hint is True
                 assert tool.annotations.destructive_hint is False
@@ -100,6 +102,8 @@ def test_actual_stdio_preserves_seven_read_tools_schemas_errors_and_native_child
                 "get_briefing": {"briefing_id": "c" * 64},
             }
             for tool, arguments in requests.items():
+                schema = next(item.input_schema for item in tools if item.name == tool)
+                Draft202012Validator(schema).validate(arguments)
                 result = await client.call_tool(tool, arguments)
                 assert not result.is_error and decoded(result) is not None
             for tool, arguments, code in [
@@ -110,6 +114,9 @@ def test_actual_stdio_preserves_seven_read_tools_schemas_errors_and_native_child
                     "INVALID_ARGUMENTS",
                 ),
                 ("search_documents", {"query": "storage", "limit": True}, "INVALID_ARGUMENTS"),
+                ("search_documents", {"query": "storage", "limit": "1"}, "INVALID_ARGUMENTS"),
+                ("search_documents", {"query": "a", "source_id": None}, "INVALID_ARGUMENTS"),
+                ("search_documents", {"query": "a", "view": "other"}, "INVALID_ARGUMENTS"),
                 ("search_documents", {"query": "storage", "limit": 101}, "INVALID_ARGUMENTS"),
                 ("get_document", {"document_id": "../synthetic-private"}, "INVALID_ARGUMENTS"),
                 ("search_documents", {}, "INVALID_ARGUMENTS"),

@@ -20,7 +20,6 @@ from urllib.parse import urlsplit
 
 import httpcore
 import psycopg
-from jsonschema import Draft202012Validator
 from pydantic import BeforeValidator, Field, SecretStr, field_validator, model_validator
 
 from . import fetch
@@ -668,14 +667,17 @@ class GovernedGenerator:
         self, db: Database, policy: CloudPolicy, policy_sha: str, route_id: str, *, environ=None
     ):
         self.db, self.policy_sha, self.route_id = db, policy_sha, route_id
-        self.route = next((r for r in policy.routes if r.route_id == route_id), None)
-        if self.route is None:
+        route = next((r for r in policy.routes if r.route_id == route_id), None)
+        if route is None:
             raise WorkbenchError("ROUTE_UNKNOWN")
+        self.route = route
         self.manifest = self.Manifest(self.route, policy_sha)
         self.environ = os.environ if environ is None else environ
         self.ledger = Ledger(db)
 
     def generate(self, prompt: str, schema: dict, *, operation):
+        from jsonschema import Draft202012Validator
+
         route = self.route
         if not isinstance(prompt, str) or not 1 <= len(prompt) <= route.max_input_chars:
             raise WorkbenchError("INVALID_GENERATION_INPUT")
@@ -750,7 +752,12 @@ class GovernedGenerator:
     def _classify(self, status, content, schema, request_bytes):
         """Classify complete response bytes without database effects. The caller
         persists the outcome; a persistence failure can leave `dispatched`."""
-        fields = {"response_sha256": digest(content), "usage": "missing"}
+        from jsonschema import Draft202012Validator
+
+        fields: dict[str, str | int | Decimal | None] = {
+            "response_sha256": digest(content),
+            "usage": "missing",
+        }
         if status != 200:
             recorded = f"HTTP_{status}" if 100 <= status <= 599 else "HTTP_INVALID"
             fields.update(usage=None, error_code=recorded)

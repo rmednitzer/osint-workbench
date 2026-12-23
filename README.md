@@ -69,11 +69,29 @@ facts without application I/O. Add `--check-reader` for an explicit reader-autho
 and schema check; this is not readiness or deployment qualification. See
 [runtime diagnostics](docs/operational-profile.md#sanitized-runtime-diagnostics).
 
+With the reader and evidence store provisioned, start a search with a narrow
+scope. This example returns document and snapshot IDs for one synthetic source
+and one UTC day. Documents without a publication time are excluded. For a known
+publication instant on a text file, use [`import-text --published-at`](docs/workflows.md#publication-time-on-text-import)
+with the separate writer role.
+
+```sh
+osint-workbench search 'storage' --source-id bulletin \
+  --published-since 2026-01-01T00:00:00Z --published-until 2026-01-02T00:00:00Z \
+  --view references --limit 10
+```
+
+The default `excerpts` view includes titles, source IDs, publication times,
+ranking details and text prefixes. Use `get_document` to check the full text
+hash and follow the returned offsets. Both views use the same reader authority.
+See [search scope and results](docs/mcp-read-contract.md#search-scope-and-results).
+
 | Task | Procedure |
 | --- | --- |
 | Schedule feeds or authenticated APIs | [Feed acquisition](docs/scheduled-acquisition.md), [API acquisition and secret custody](docs/api-acquisition.md), [OAuth](docs/oauth-acquisition.md), [KEV format](docs/kev-acquisition.md) |
 | Process supported jobs and inspect failures | [Workflow contracts](docs/workflows.md) and [supervised processing/health](docs/operational-profile.md) |
 | Configure embeddings, hybrid retrieval or reranking | [Local retrieval](docs/local-retrieval.md) and [quality diagnostics](docs/local-quality.md) |
+| Check a claim against multiple reports | [Evidence review example](docs/local-intelligence.md#reviewing-one-claim) |
 | Generate, review and read cited products | [Local intelligence](docs/local-intelligence.md), [local API](docs/local-inference-api.md) and [cloud routes/accounting](docs/cloud-routes.md) |
 | Retire data, recover or remove retained objects/rows | [Lifecycle](docs/lifecycle.md), [private recovery](docs/recovery.md), [orphan GC](docs/garbage-collection.md), [SQL purge](docs/retired-record-purge.md) |
 | Connect an assistant | [MCP read contract](docs/mcp-read-contract.md) |

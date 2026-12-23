@@ -80,6 +80,23 @@ Internal current-item reconciliation can report `current_item_reused` without
 an enqueue. Collectors need no downstream read/update grants, and their aggregate
 accepted-document counts are not processing-success counts.
 
+## Publication time on text import
+
+When the publisher gives an explicit instant, a writer can preserve it on import.
+
+```sh
+osint-workbench import-text --file bulletin.txt --title 'Storage update' \
+  --source-id bulletin --published-at 2026-01-01T10:00:00+01:00
+```
+
+Use the [same timestamp profile as search](mcp-read-contract.md#search-scope-and-results).
+The command converts equivalent offsets to the same UTC instant before deriving
+the document ID. A changed publication time can create a new document version.
+Omit the option for an unknown time or a date without a time zone. The default
+stays null. File modification and import times never substitute for publication.
+
+## Collector admission
+
 Each collector holds a PostgreSQL session advisory lock for one source. Hash collisions
 may serialize unrelated sources but cannot grant extra authority. All acceptance uses
 that same connection. Lost connections stop acceptance and release the lock. Another
@@ -100,8 +117,9 @@ untrusted. A parser failure does not overwrite last success or erase partial evi
 
 Published migrations are immutable. The runner verifies applied digests, refuses
 unknown/gapped histories and applies additive versions under its transaction and
-advisory lock. The current supported pair is core v12/retrieval v5. Roll forward;
-do not run an older worker against newer state or silently delete workflow history.
+advisory lock. See the [supported schema pair](../STATUS.md#current-contracts).
+Roll forward and provision the [runtime roles](operational-profile.md#runtime-capabilities-and-evidence-allocation).
+Do not run an older worker against newer state or silently delete workflow history.
 Before deployment, preserve the database/object pair and verify isolated restore.
 Bounded [recovery](recovery.md), [lifecycle](lifecycle.md), [GC](garbage-collection.md)
 and [SQL purge](retired-record-purge.md) are implemented with separate contracts.
