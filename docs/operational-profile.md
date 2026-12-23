@@ -99,8 +99,11 @@ remains visible and does not itself fail readiness.
 
 The `corpus_state` sample is `current`, `changed` or `unavailable`. It compares
 up to 1,001 sorted active head IDs against the generation digest, with the extra
-row detecting overflow of the 1,000-document build limit. The comparison fetches
-no bodies and runs no models. It describes the corpus at that statement only.
+row detecting overflow of the 1,000-document build limit. After the profile
+checks, a single statement reads the active generation, registered space,
+exclusions and ordered IDs. It sees ingests committed before that statement
+starts. It fetches no bodies and runs no models. Later changes can make the
+sample stale.
 Check `excluded_documents` separately. A current index may still have explicit
 encoder exclusions. A null count means unavailable. On drift, review the
 [build limits and activation procedure](local-retrieval.md) before rebuilding.

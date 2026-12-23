@@ -86,6 +86,11 @@
       "baseline_commit": "d158673fc0e184c08e818c451781a641bd894316",
       "receipt": "docs/testing/scoped-reads-wheel-2026-12-23.json",
       "note": "Compared all application wheel members and both RECORD inventories. The embedded README changed. Metadata headers, licence, empty ELF set and third-party evidence are unchanged."
+    },
+    {
+      "baseline_commit": "69d83e3938977a04fa5f090b884a1599c95e5b79",
+      "receipt": "docs/testing/statement-time-wheel-2026-12-23.json",
+      "note": "Verified both application wheels and RECORD inventories. Only intelligence.py, vector_index.py and RECORD changed. Metadata, licence text, empty ELF set and third-party evidence are unchanged."
     }
   ],
   "distributions": [
@@ -1749,7 +1754,7 @@
       "variants": [
         {
           "wheel_filename": "osint_workbench-0.1.0.dev1-py3-none-any.whl",
-          "wheel_sha256": "061be8bd16244104f925ba296f4b6299f9127f8acae3be531ba96282564a3a1c",
+          "wheel_sha256": "7ff12a55d4174d53bf0f5941249cc670ad09344179cdc951b9ff39420b55bb97",
           "files": []
         }
       ]

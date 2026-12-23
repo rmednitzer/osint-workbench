@@ -62,8 +62,9 @@ semantic quality; controlled labels and a frozen acceptance protocol remain open
 [ADR-0066](docs/adr/0066-scoped-evidence-reads.md) adds source and publication
 filters, rank contributions, a references-only result view and precise document
 ranges to the [reader](docs/mcp-read-contract.md#search-scope-and-results).
-It separates index currency from compatibility, checks the entire stored
-briefing shape before disclosure and reports selection coverage. The
+Index status samples generation and corpus together after the profile checks.
+Briefing reads validate the stored shape, recheck selection visibility and
+accepted citations together, then report coverage. The
 [local publication check](docs/publication-privacy.md#local-source-preflight)
 also inspects staged blobs and nonignored new files. Artifact scans refuse
 parent traversal and symlinks in the selected directory path. Qualification

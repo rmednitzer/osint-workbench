@@ -16,6 +16,11 @@ Tokenizers 0.23.3 still requires the separate upstream notice.
 
 ## Evidence and verification
 
+The [statement-time read review](../testing/statement-time-wheel-2026-12-23.json)
+covers the subsequent application wheel. The briefing and vector index modules
+and their RECORD entries changed. All 68 members were checked in both wheels.
+The licence and METADATA bytes match the preceding review.
+
 The [2026-12-23 application review](../testing/scoped-reads-wheel-2026-12-23.json)
 compares all 67 baseline and 68 candidate wheel members. It verifies both RECORD
 inventories. Substituting the baseline README exactly reproduces the previous

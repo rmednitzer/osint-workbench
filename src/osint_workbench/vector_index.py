@@ -69,21 +69,20 @@ def migrate_retrieval(dsn):
 
 
 MAX_CORPUS_DOCUMENTS = 1000
+# The extra row distinguishes overflow from an exact, full-size match.
+_HEAD_IDS = SQL(
+    "ARRAY(SELECT document_id FROM ow.active_documents ORDER BY document_id LIMIT %s) AS head_ids"
+)
 
 
-def _corpus_digest(rows):
-    return digest(json.dumps([r["document_id"] for r in rows]).encode())
+def _corpus_digest(document_ids):
+    return digest(json.dumps(document_ids).encode())
 
 
-def _corpus_state(conn, expected):
+def _corpus_state(document_ids, expected):
     # Match the generation's ordered head IDs. They bind immutable document
     # content. Never read bodies or run an encoder to sample index currency.
-    # The extra row distinguishes overflow from an exact, full-size match.
-    rows = conn.execute(
-        "SELECT document_id FROM ow.active_documents ORDER BY document_id LIMIT %s",
-        (MAX_CORPUS_DOCUMENTS + 1,),
-    ).fetchall()
-    if len(rows) > MAX_CORPUS_DOCUMENTS or _corpus_digest(rows) != expected:
+    if len(document_ids) > MAX_CORPUS_DOCUMENTS or _corpus_digest(document_ids) != expected:
         return "changed"
     return "current"
 
@@ -98,7 +97,7 @@ def corpus(conn, *, bodies=False):
     rows = conn.execute(
         "SELECT " + columns + " FROM ow.active_documents ORDER BY document_id"  # noqa: S608
     ).fetchall()
-    return rows, _corpus_digest(rows)
+    return rows, _corpus_digest([row["document_id"] for row in rows])
 
 
 # Encoder refusals determined by document content under a fixed manifest. Any
@@ -163,20 +162,20 @@ class VectorIndex:
         if row is None or row["status"] != "building":
             raise WorkbenchError("RETRIEVAL_GENERATION_INVALIDATED")
 
-    def _space_matches(self, conn, dimensions):
-        expected = self.encoder.manifest.space.dimensions
-        if dimensions != expected:
-            return False
-        registered = conn.execute(
-            "SELECT manifest,dimensions FROM ow.embedding_spaces WHERE space_id=%s",
-            (self.space_id,),
-        ).fetchone()
+    def _manifest_matches(self, dimensions, manifest):
         # Canonical identity distinguishes JSON booleans from equal Python ints.
         return (
-            registered is not None
-            and registered["dimensions"] == expected
-            and digest(json.dumps(registered["manifest"], sort_keys=True).encode()) == self.space_id
+            dimensions == self.encoder.manifest.space.dimensions
+            and manifest is not None
+            and digest(json.dumps(manifest, sort_keys=True).encode()) == self.space_id
         )
+
+    def _space_matches(self, conn, dimensions):
+        registered = conn.execute(
+            "SELECT manifest FROM ow.embedding_spaces WHERE space_id=%s AND dimensions=%s",
+            (self.space_id, dimensions),
+        ).fetchone()
+        return registered is not None and self._manifest_matches(dimensions, registered["manifest"])
 
     def build(self, store: EvidenceStore):
         with self.db.connect() as conn:
@@ -355,7 +354,7 @@ class VectorIndex:
 
     def status(self):
         with self.db.connect() as conn:
-            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            conn.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED READ ONLY")
             status = {"retrieval": "hybrid-exact", "corpus_state": "unavailable"}
             exists = conn.execute(
                 "SELECT to_regclass('ow.retrieval_active') AS relation"
@@ -364,10 +363,19 @@ class VectorIndex:
                 return {**status, "retrieval_state": "unconfigured"}
             if not _profile_current(conn):
                 return {**status, "retrieval_state": "migration_required"}
-            row = conn.execute("""SELECT g.space_id,g.generation_id,g.status,g.dimensions,
-                g.corpus_sha256
-                FROM ow.retrieval_active a JOIN ow.retrieval_generations g
-                USING(generation_id)""").fetchone()
+            # The profile probes must not fix an earlier snapshot. Sample the
+            # active generation, its registration, exclusions and heads together.
+            row = conn.execute(
+                SQL("""SELECT g.space_id,g.generation_id,g.status,g.dimensions,
+                       g.corpus_sha256,s.manifest,
+                       (SELECT count(*) FROM ow.visible_retrieval_exclusions e
+                        WHERE e.generation_id=g.generation_id) AS excluded_documents, {}
+                       FROM ow.retrieval_active a
+                       JOIN ow.retrieval_generations g USING(generation_id)
+                       LEFT JOIN ow.embedding_spaces s ON s.space_id=g.space_id
+                         AND s.dimensions=g.dimensions AND s.space_id=%s""").format(_HEAD_IDS),
+                (MAX_CORPUS_DOCUMENTS + 1, self.space_id),
+            ).fetchone()
             if not row:
                 return {
                     **status,
@@ -377,16 +385,16 @@ class VectorIndex:
                 }
             status.update(
                 generation_id=str(row["generation_id"]),
-                excluded_documents=_excluded(conn, row["generation_id"]),
+                excluded_documents=row["excluded_documents"],
                 retrieval_state="incompatible",
             )
             if (
                 row["space_id"] == self.space_id
                 and row["status"] == "ready"
-                and self._space_matches(conn, row["dimensions"])
+                and self._manifest_matches(row["dimensions"], row["manifest"])
             ):
                 status["retrieval_state"] = "ready"
-                status["corpus_state"] = _corpus_state(conn, row["corpus_sha256"])
+                status["corpus_state"] = _corpus_state(row["head_ids"], row["corpus_sha256"])
             return status
 
     def search(
@@ -411,7 +419,10 @@ class VectorIndex:
             if not self._space_matches(conn, active["dimensions"]):
                 raise WorkbenchError("INCOMPATIBLE_EMBEDDING_SPACE")
             vector = self.encoder.query(query)
-            corpus_state = _corpus_state(conn, active["corpus_sha256"])
+            sample = conn.execute(
+                SQL("SELECT ") + _HEAD_IDS, (MAX_CORPUS_DOCUMENTS + 1,)
+            ).fetchone()
+            corpus_state = _corpus_state(sample["head_ids"], active["corpus_sha256"])
             drifted = corpus_state != "current"
             selectors = filters.model_dump()
             semantic = conn.execute(

@@ -18,6 +18,7 @@ from osint_workbench.contracts import DocumentInput
 from osint_workbench.database import Database
 from osint_workbench.errors import WorkbenchError
 from osint_workbench.evidence import EvidenceStore
+from osint_workbench.health import check
 from osint_workbench.local_encoder import LocalEncoder
 from osint_workbench.service import ReadService
 from osint_workbench.vector_index import VectorIndex, migrate_retrieval
@@ -77,6 +78,35 @@ def test_real_pgvector_ranking_generation_switch_and_rollback(retrieval):
     assert changed["corpus_state"] == "changed" and changed["retrieval_state"] == "ready"
     with pytest.raises(WorkbenchError, match="STALE_RETRIEVAL_GENERATION"):
         index.activate(second["generation_id"])
+
+
+def test_current_index_health_sees_ingest_after_profile_check(retrieval, monkeypatch):
+    writer, reader, _, store, encoder = retrieval
+    builder = VectorIndex(writer, encoder)
+    built = builder.build(store)
+    builder.activate(built["generation_id"])
+    service = ReadService(reader, EvidenceStore(store.root, read_only=True), encoder=encoder)
+    with writer.connect() as conn:
+        conn.execute("UPDATE ow.sources SET enabled=true,last_success=clock_timestamp()")
+    limits = {
+        "max_source_age_seconds": 300,
+        "max_pending_jobs": 10,
+        "max_failed_jobs": 0,
+        "require_current_index": True,
+    }
+    assert check(service, **limits)["ready"]
+    profile_current = vector_index._profile_current
+
+    def commit_before_sample(conn):
+        assert profile_current(conn)
+        _ingest(writer, store, "new-head", "storage")
+        return True
+
+    monkeypatch.setattr(vector_index, "_profile_current", commit_before_sample)
+    result = check(service, **limits)
+    assert result["facts"]["retrieval_state"] == "ready"
+    assert result["facts"]["corpus_state"] == "changed"
+    assert not result["ready"] and result["reasons"] == ["HEALTH_INDEX_NOT_CURRENT"]
 
 
 def test_filters_precede_both_candidate_limits_and_reranking(retrieval, reranker_bundle):

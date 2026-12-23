@@ -4,6 +4,7 @@ import json
 from datetime import UTC, datetime
 from typing import Final, Literal
 
+from psycopg.sql import SQL
 from psycopg.types.json import Jsonb
 from pydantic import Field, ValidationError, model_validator
 
@@ -445,7 +446,9 @@ def get_briefing(db, store, briefing_id):
     ):
         raise WorkbenchError("INVALID_BRIEFING_ID")
     with db.connect() as conn:
-        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        # A reviewer may commit a withdrawal while the stored JSON is being
+        # validated. Do not pin the admission decision to the earlier load.
+        conn.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED READ ONLY")
         # Bound JSON before transfer. Even 100 maximally escaped 16k quotations
         # plus statements and metadata fit within this envelope.
         row = conn.execute(
@@ -464,13 +467,19 @@ def get_briefing(db, store, briefing_id):
         # misleading qualifications. Only the exact stored format can be read.
         _validate_briefing(content)
         items = content["items"]
-        # One statement-time eligibility decision for the entire product. The
-        # bounded, unique lookup cannot silently drop a withdrawn citation.
+        # Recheck the selection and all citations in one fresh snapshot. The
+        # outer join distinguishes a visible empty product from an expired one.
         rows = conn.execute(
-            _ACCEPTED_ITEMS + " AND a.assertion_id=ANY(%s::text[])",
-            ([item["assertion_id"] for item in items],),
+            SQL("""WITH accepted AS ({} AND a.assertion_id=ANY(%s::text[]))
+                   SELECT accepted.* FROM ow.visible_briefings b
+                   LEFT JOIN accepted ON true WHERE b.briefing_id=%s""").format(
+                SQL(_ACCEPTED_ITEMS)
+            ),
+            ([item["assertion_id"] for item in items], briefing_id),
         ).fetchall()
-        accepted = {row["assertion_id"]: row for row in rows}
+        if not rows:
+            raise WorkbenchError("BRIEFING_NOT_FOUND")
+        accepted = {row["assertion_id"]: row for row in rows if row["assertion_id"] is not None}
         texts: dict[str, str] = {}
         for item in items:
             active = accepted.get(item["assertion_id"])

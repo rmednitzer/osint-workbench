@@ -41,9 +41,14 @@ authority to disclose further data.
   excerpt default and identify the returned text ranges and complete body hash.
 - Report index currency separately from encoder compatibility and recorded
   exclusions. Allow the operator to require a matching generation without
-  changing the default health policy. A current index can have partial coverage.
-- Validate the closed briefing format and fetch all accepted citations at one
-  statement-time boundary. Check each cited span against its full verified text
+  changing the default health policy. Sample generation, registered space,
+  exclusions and ordered head IDs in one statement after the profile probes.
+  A current index can have partial coverage.
+- Validate the closed briefing format, then recheck selection visibility and
+  all accepted citations in one statement. Use Read Committed for this check
+  and index status. A snapshot fixed by an earlier query can hide a committed
+  withdrawal or ingest. Hybrid ranking keeps its repeatable snapshot.
+  Check each cited span against its full verified text
   before deriving counts or serving a page. Distinct source IDs and distinct
   text hashes answer separate questions. Neither establishes independence.
 - Offer an explicit [local preflight](../publication-privacy.md#local-source-preflight)

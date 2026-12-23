@@ -61,6 +61,43 @@ def setup(databases, tmp_path):
     return writer, reader, roles, store, doc
 
 
+@pytest.mark.parametrize("change", ["withdraw", "expire-uncited"])
+def test_briefing_rechecks_admission_after_content_validation(
+    databases, tmp_path, monkeypatch, change
+):
+    writer, reader, roles, store, doc = setup(databases, tmp_path)
+    reviewer = Database(roles["reviewer"])
+    if change == "withdraw":
+        generator = FixtureGenerator([claim()])
+        intel.enqueue(writer, generator, doc)
+        intel.enrich_once(writer, store, generator)
+        assertion = intel.assertions(reader)["results"][0]["assertion_id"]
+        intel.review(reviewer, assertion, "accept", "fixture", "Reviewed evidence")
+    briefing_id = intel.create_briefing(writer, [doc])["briefing_id"]
+    service = ReadService(reader, EvidenceStore(store.root, read_only=True))
+    assert service.briefing(briefing_id)["degraded"] is (change == "expire-uncited")
+    validate = intel._validate_briefing
+
+    def commit_after_load(content):
+        validate(content)
+        # A second connection commits after loading the product but before
+        # the statement that decides which citations can be disclosed.
+        if change == "withdraw":
+            intel.review(reviewer, assertion, "reject", "fixture", "Withdraw review")
+        else:
+            with psycopg.connect(roles["admin"]) as conn:
+                updated = conn.execute(
+                    "UPDATE ow.lifecycle_items SET retain_until=statement_timestamp() "
+                    "WHERE source_id='fixture'"
+                )
+                assert updated.rowcount == 1
+
+    monkeypatch.setattr(intel, "_validate_briefing", commit_after_load)
+    expected = "BRIEFING_STALE" if change == "withdraw" else "BRIEFING_NOT_FOUND"
+    with pytest.raises(WorkbenchError, match=expected):
+        service.briefing(briefing_id)
+
+
 def test_proposals_review_cited_product_rejection_and_source_updates(databases, tmp_path):
     writer, reader, roles, store, doc = setup(databases, tmp_path)
     generator = FixtureGenerator([claim()])

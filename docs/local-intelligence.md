@@ -134,11 +134,16 @@ It contains accepted statements, polarity and exact quotations with document/sna
 IDs and offsets. It records a corpus cutoff and explicitly unassessed source diversity.
 The projection is deterministic given accepted assertions and its recorded cutoff;
 a new creation records a new cutoff. No accepted assertions yields a degraded empty digest; pending claims are never promoted
-as fallback. Reads verify the content digest, item fields and selection membership,
-compare every item with the live accepted assertion it cites and verify the quoted
-evidence. Assertions accepted after the recorded cutoff are not treated as omissions. Withdrawn reviews or obsolete
-source versions make a cited product stale. Private reviewer rationale, database principals and actor labels
-are excluded from MCP/products. Old source evidence and review history remain retained.
+as fallback. Reads verify the content digest, item fields and selection membership.
+One subsequent statement rechecks visibility of the entire selection, including
+uncited documents, and looks up every accepted assertion. A withdrawal committed
+before this statement starts makes the cited product stale. An expired selection
+is unavailable even for an empty digest. Later changes cannot revoke a response
+already admitted. The reader compares the items and verifies their quoted evidence
+before returning any page. Assertions accepted after the recorded cutoff are not
+treated as omissions. Obsolete source versions make a cited product stale.
+Private reviewer rationale, database principals and actor labels are excluded
+from MCP/products. Old source evidence and review history remain retained.
 No outbound publication is enabled. Full topic selection, MMR/family independence,
 semantic entailment evaluation and context retention remain open.
 
