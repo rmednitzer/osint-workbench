@@ -65,8 +65,10 @@ ranges to the [reader](docs/mcp-read-contract.md#search-scope-and-results).
 It separates index currency from compatibility, checks the entire stored
 briefing shape before disclosure and reports selection coverage. The
 [local publication check](docs/publication-privacy.md#local-source-preflight)
-also inspects staged blobs and nonignored new files. Qualification requires
-results for the candidate being deployed. Existing receipts cover earlier code.
+also inspects staged blobs and nonignored new files. Artifact scans refuse
+parent traversal and symlinks in the selected directory path. Qualification
+requires results for the candidate being deployed. Existing receipts cover
+earlier code.
 
 ## Current contracts
 

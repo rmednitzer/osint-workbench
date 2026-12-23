@@ -227,17 +227,18 @@ def test_local_preflight_redacts_artifact_errors_and_refuses_unsafe_ignore_file(
     repo, _, _ = history
     directory = tmp_path / "synthetic-private-canary"
     monkeypatch.setattr(checker, "ROOT", repo)
-    monkeypatch.setattr(
-        "sys.argv", ["check_publication.py", "--local", "--artifacts", str(directory)]
-    )
 
-    def refused():
-        assert checker.main() == 1
+    def scan(path):
+        monkeypatch.setattr(
+            "sys.argv", ["check_publication.py", "--local", "--artifacts", str(path)]
+        )
+        status = checker.main()
         captured = capsys.readouterr()
         assert "canary" not in captured.out and not captured.err
-        assert json.loads(captured.out)["findings"] == [
-            {"path": "<artifact>", "category": "artifact-input-refused"}
-        ]
+        return status, json.loads(captured.out)["findings"]
+
+    def refused(path=directory):
+        assert scan(path) == (1, [{"path": "<artifact>", "category": "artifact-input-refused"}])
 
     refused()
     directory.mkdir()
@@ -247,12 +248,50 @@ def test_local_preflight_redacts_artifact_errors_and_refuses_unsafe_ignore_file(
     refused()
     with zipfile.ZipFile(directory / "synthetic.whl", "w") as archive:
         archive.writestr("module.py", "public")
-    assert checker.main() == 0
-    assert json.loads(capsys.readouterr().out)["findings"] == []
+    assert scan(directory) == (0, [])
+    monkeypatch.chdir(tmp_path)
+    assert scan(directory.name) == (0, [])
+    alias = tmp_path / "alias"
+    alias.symlink_to(tmp_path, target_is_directory=True)
+    refused(alias / directory.name)
+    refused(repo / ".." / directory.name)
     target = tmp_path / "marker"
     marker.rename(target)
     marker.symlink_to(target)
     refused()
+
+
+@pytest.mark.parametrize("replace_directory", [False, True])
+def test_artifact_preflight_refuses_replacement_during_read(
+    checker, tmp_path, monkeypatch, replace_directory
+):
+    directory = tmp_path / "dist"
+    directory.mkdir()
+    wheel = directory / "synthetic.whl"
+    with zipfile.ZipFile(wheel, "w") as archive:
+        archive.writestr("module.py", "public")
+    replacement = tmp_path / "replacement"
+    if replace_directory:
+        replacement.mkdir()
+        (replacement / wheel.name).write_bytes(wheel.read_bytes())
+    else:
+        replacement.write_bytes(wheel.read_bytes())
+    original = checker.inspect_text
+
+    def replace_input(name, *args, **kwargs):
+        if name == "module.py":
+            if replace_directory:
+                directory.rename(tmp_path / "original")
+                replacement.rename(directory)
+            else:
+                replacement.replace(wheel)
+        return original(name, *args, **kwargs)
+
+    monkeypatch.setattr(checker, "inspect_text", replace_input)
+    findings = checker.scan_artifacts(directory)
+    assert not replacement.exists()
+    category = "artifact-input-refused" if replace_directory else "archive-input-refused"
+    assert {"path": "<artifact>", "category": category} in findings
 
 
 @pytest.mark.parametrize(

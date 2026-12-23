@@ -16,6 +16,8 @@ import sys
 import tarfile
 import tempfile
 import zipfile
+from contextlib import contextmanager, nullcontext
+from itertools import islice
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -401,39 +403,69 @@ def _index_blobs(root, oids):
         position = end + 1
 
 
-def _working_bytes(root, name, maximum):
-    """Walk relative to opened directories. Refuse links, special files and growth."""
-    parts = name.split("/")
-    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-    directory = os.open(root, flags | os.O_DIRECTORY)
+_READ_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+
+
+@contextmanager
+def _directory(path):
+    """Open one component at a time, including ancestors of an external build."""
+    if path.anchor not in {"", "/"} or ".." in path.parts:
+        raise ValueError
+    flags = _READ_FLAGS | os.O_DIRECTORY
+    directory = os.open("/" if path.is_absolute() else ".", flags)
     try:
-        for part in parts[:-1]:
-            child = os.open(part, flags | os.O_DIRECTORY, dir_fd=directory)
+        for part in path.parts[1:] if path.is_absolute() else path.parts:
+            name = os.path.basename(part)
+            if name != part or name in {"", ".", ".."}:
+                raise ValueError
+            child = os.open(name, flags, dir_fd=directory)
             os.close(directory)
             directory = child
-        before = os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)
-        if not stat.S_ISREG(before.st_mode) or before.st_size > maximum:
-            raise ValueError
-        fd = os.open(parts[-1], flags, dir_fd=directory)
-        try:
-            opened = os.fstat(fd)
-            if not stat.S_ISREG(opened.st_mode) or not os.path.samestat(before, opened):
-                raise ValueError
-            with os.fdopen(fd, "rb", closefd=False) as stream:
-                data = stream.read(maximum + 1)
-            after = os.fstat(fd)
-            current = os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)
-            if (
-                len(data) != before.st_size
-                or before.st_ctime_ns != after.st_ctime_ns
-                or not os.path.samestat(after, current)
-            ):
-                raise ValueError
-            return data
-        finally:
-            os.close(fd)
+        yield directory
     finally:
         os.close(directory)
+
+
+@contextmanager
+def _regular_file(directory, name, maximum):
+    """Bind bounded reads to a regular file and check identity on both sides."""
+    if name != os.path.basename(name) or name in {"", ".", ".."}:
+        raise ValueError
+    before = os.stat(name, dir_fd=directory, follow_symlinks=False)
+    if not stat.S_ISREG(before.st_mode) or before.st_size > maximum:
+        raise ValueError
+    fd = os.open(name, _READ_FLAGS, dir_fd=directory)
+    try:
+        opened = os.fstat(fd)
+        if (
+            not stat.S_ISREG(opened.st_mode)
+            or not os.path.samestat(before, opened)
+            or before.st_ctime_ns != opened.st_ctime_ns
+            or before.st_size != opened.st_size
+        ):
+            raise ValueError
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            yield stream, opened.st_size
+        after = os.fstat(fd)
+        current = os.stat(name, dir_fd=directory, follow_symlinks=False)
+        if (
+            after.st_size != opened.st_size
+            or after.st_ctime_ns != opened.st_ctime_ns
+            or not os.path.samestat(after, current)
+        ):
+            raise ValueError
+    finally:
+        os.close(fd)
+
+
+def _working_bytes(root, name, maximum):
+    path = root / name
+    with _directory(path.parent) as directory:
+        with _regular_file(directory, path.name, maximum) as (stream, size):
+            data = stream.read(maximum + 1)
+            if len(data) != size:
+                raise ValueError
+            return data
 
 
 def scan_local_sources(root, private_values=()):
@@ -539,7 +571,7 @@ MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
 MAX_ARCHIVE_MEMBERS = 10000
 
 
-def scan_archive(artifact, private_values=()):
+def scan_archive(artifact, private_values=(), *, directory_fd=None):
     """Scan physical members and exposed text metadata; refuse ambiguity.
 
     This checks supported wheel/sdist representations, not arbitrary binary
@@ -578,14 +610,10 @@ def scan_archive(artifact, private_values=()):
         inspect("<archive-metadata>", name)
         return name.split("/", 1)[-1] if artifact.name.endswith(".tar.gz") else name
 
-    try:
-        if artifact.is_symlink() or not artifact.is_file():
-            raise ValueError
-        if artifact.stat().st_size > MAX_ARCHIVE_BYTES:
-            raise ValueError
+    def inspect_archive(source):
         inspect("<archive-metadata>", artifact.name)
         if artifact.suffix == ".whl":
-            with zipfile.ZipFile(artifact) as archive:
+            with zipfile.ZipFile(source) as archive:
                 inspect("<archive-metadata>", archive.comment)
                 for info in archive.infolist():
                     relative = member_name(info.filename)
@@ -602,7 +630,7 @@ def scan_archive(artifact, private_values=()):
                     with archive.open(info) as stream:
                         inspect(relative, stream.read(MAX_ARCHIVE_BYTES - total + 1))
         elif artifact.name.endswith(".tar.gz"):
-            with tarfile.open(artifact) as tar:
+            with tarfile.open(fileobj=source) as tar:
                 for member in tar:
                     relative = member_name(member.name)
                     for value in (member.uname, member.gname, member.linkname):
@@ -628,6 +656,12 @@ def scan_archive(artifact, private_values=()):
                     inspect("<archive-metadata>", value)
         else:
             report("unknown-artifact")
+
+    try:
+        parent = _directory(artifact.parent) if directory_fd is None else nullcontext(directory_fd)
+        with parent as directory:
+            with _regular_file(directory, artifact.name, MAX_ARCHIVE_BYTES) as (source, _):
+                inspect_archive(source)
     except (
         OSError,
         ValueError,
@@ -644,19 +678,23 @@ def scan_archive(artifact, private_values=()):
 def scan_artifacts(directory, private_values=()):
     findings = []
     try:
-        if directory.is_symlink():
-            raise ValueError
-        names = sorted(directory.iterdir())
-        if not names or len(names) > MAX_ARCHIVE_MEMBERS:
-            raise ValueError
-        for artifact in names:
-            if artifact.name == ".gitignore":
-                if _working_bytes(directory, artifact.name, 1) != b"*":
+        with _directory(directory) as fd:
+            before = os.fstat(fd)
+            with os.scandir(fd) as entries:
+                names = sorted(entry.name for entry in islice(entries, MAX_ARCHIVE_MEMBERS + 1))
+            if not names or names == [".gitignore"] or len(names) > MAX_ARCHIVE_MEMBERS:
+                raise ValueError
+            for name in names:
+                if name == ".gitignore":
+                    with _regular_file(fd, ".gitignore", 1) as (marker, _):
+                        if marker.read(2) != b"*":
+                            raise ValueError
+                else:
+                    findings.extend(scan_archive(Path(name), private_values, directory_fd=fd))
+            with _directory(directory) as current:
+                after = os.fstat(current)
+                if not os.path.samestat(before, after) or before.st_ctime_ns != after.st_ctime_ns:
                     raise ValueError
-                continue
-            findings.extend(scan_archive(artifact, private_values))
-        if all(path.name == ".gitignore" for path in names):
-            raise ValueError
     except (OSError, ValueError):
         findings.append({"path": "<artifact>", "category": "artifact-input-refused"})
     return findings

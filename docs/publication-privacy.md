@@ -50,8 +50,15 @@ ignored tracked files, missing files, unselected roots, links, special files,
 non-UTF-8 or NUL-containing content and changing inventories. Resolve the cause
 in the private checkout and retry. Each inventory is capped at 4 MiB. The
 combined path limit is 10,000 files, each at most 8 MiB, with separate 64 MiB
-totals for the index and working files. An empty distribution directory or an
-unsafe build ignore marker also fails artifact preflight.
+totals for the index and working files.
+
+Choose a trusted, stable output directory for `--artifacts`. A path relative to
+the current directory or an absolute path outside the checkout works. Use the
+physical path without `..` components or symlinks. The checker opens each
+directory in turn and reads the archives through that directory's descriptor.
+An empty directory, a marker alone, a nonregular file or a detected replacement
+during inspection fails the check. The optional `.gitignore` must contain exactly
+one byte, `*`. A refusal reports a category without the artifact path.
 
 Use a stable checkout. Comparing index and untracked listings before and after
 the scan cannot lock the tree or rule out every concurrent substitution.
