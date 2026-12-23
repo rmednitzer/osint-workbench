@@ -8,6 +8,7 @@ import uuid
 from importlib.resources import files
 
 import psycopg
+from psycopg.sql import SQL
 from psycopg.types.json import Jsonb
 
 from .database import LIFECYCLE_LOCK, Database, migrate
@@ -16,6 +17,13 @@ from .evidence import EvidenceStore
 from .lifecycle import assert_document_visible
 from .local_encoder import EncoderManifest, LocalEncoder
 from .retrieval import reciprocal_rank_fusion
+from .search import (
+    ELIGIBLE_DOCUMENTS,
+    LEXICAL_CANDIDATES,
+    NO_FILTERS,
+    SearchFilters,
+    validate_query,
+)
 from .text import digest
 
 
@@ -34,8 +42,11 @@ def migrate_retrieval(dsn):
     with psycopg.connect(dsn) as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (LIFECYCLE_LOCK,))
         conn.execute("SELECT pg_advisory_xact_lock(418287405)")
-        exists = conn.execute("SELECT to_regclass('ow.retrieval_migrations')").fetchone()[0]
-        applied = (
+        relation = conn.execute("SELECT to_regclass('ow.retrieval_migrations')").fetchone()
+        if relation is None:
+            raise WorkbenchError("RETRIEVAL_MIGRATION_MISMATCH")
+        exists = relation[0]
+        applied: dict[int, str] = (
             dict(conn.execute("SELECT version,sha256 FROM ow.retrieval_migrations").fetchall())
             if exists
             else {}
@@ -57,17 +68,37 @@ def migrate_retrieval(dsn):
             conn.execute("INSERT INTO ow.retrieval_migrations VALUES (%s,%s)", (version, sha))
 
 
+MAX_CORPUS_DOCUMENTS = 1000
+
+
+def _corpus_digest(rows):
+    return digest(json.dumps([r["document_id"] for r in rows]).encode())
+
+
+def _corpus_state(conn, expected):
+    # Match the generation's ordered head IDs. They bind immutable document
+    # content. Never read bodies or run an encoder to sample index currency.
+    # The extra row distinguishes overflow from an exact, full-size match.
+    rows = conn.execute(
+        "SELECT document_id FROM ow.active_documents ORDER BY document_id LIMIT %s",
+        (MAX_CORPUS_DOCUMENTS + 1,),
+    ).fetchall()
+    if len(rows) > MAX_CORPUS_DOCUMENTS or _corpus_digest(rows) != expected:
+        return "changed"
+    return "current"
+
+
 def corpus(conn, *, bodies=False):
     summary = conn.execute("""SELECT count(*) AS n,coalesce(sum(length(body)),0) AS size
                               FROM ow.active_documents""").fetchone()
-    if summary["n"] > 1000 or summary["size"] > 2_000_000:
+    if summary["n"] > MAX_CORPUS_DOCUMENTS or summary["size"] > 2_000_000:
         raise WorkbenchError("REFERENCE_CORPUS_LIMIT")
     columns = "document_id,snapshot_id,body" if bodies else "document_id"
     # The selected columns are fixed internal constants.
     rows = conn.execute(
         "SELECT " + columns + " FROM ow.active_documents ORDER BY document_id"  # noqa: S608
     ).fetchall()
-    return rows, digest(json.dumps([r["document_id"] for r in rows]).encode())
+    return rows, _corpus_digest(rows)
 
 
 # Encoder refusals determined by document content under a fixed manifest. Any
@@ -174,7 +205,7 @@ class VectorIndex:
             )
         try:
             count = 0
-            excluded = {}
+            excluded: dict[str, int] = {}
             for row in rows:
                 snapshot = self.db.snapshot(row["snapshot_id"])
                 raw_text = store.get(snapshot["text_sha256"])
@@ -324,34 +355,44 @@ class VectorIndex:
 
     def status(self):
         with self.db.connect() as conn:
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            status = {"retrieval": "hybrid-exact", "corpus_state": "unavailable"}
             exists = conn.execute(
                 "SELECT to_regclass('ow.retrieval_active') AS relation"
             ).fetchone()["relation"]
             if exists is None:
-                return {"retrieval": "hybrid-exact", "retrieval_state": "unconfigured"}
+                return {**status, "retrieval_state": "unconfigured"}
             if not _profile_current(conn):
-                return {"retrieval": "hybrid-exact", "retrieval_state": "migration_required"}
-            row = conn.execute("""SELECT g.space_id,g.generation_id,g.status,g.dimensions
+                return {**status, "retrieval_state": "migration_required"}
+            row = conn.execute("""SELECT g.space_id,g.generation_id,g.status,g.dimensions,
+                g.corpus_sha256
                 FROM ow.retrieval_active a JOIN ow.retrieval_generations g
                 USING(generation_id)""").fetchone()
-            return {
-                "excluded_documents": _excluded(conn, row["generation_id"]) if row else None,
-                "retrieval": "hybrid-exact",
-                "retrieval_state": "unconfigured"
-                if not row
-                else "ready"
-                if (
-                    row["space_id"] == self.space_id
-                    and row["status"] == "ready"
-                    and self._space_matches(conn, row["dimensions"])
-                )
-                else "incompatible",
-                "generation_id": str(row["generation_id"]) if row else None,
-            }
+            if not row:
+                return {
+                    **status,
+                    "retrieval_state": "unconfigured",
+                    "generation_id": None,
+                    "excluded_documents": None,
+                }
+            status.update(
+                generation_id=str(row["generation_id"]),
+                excluded_documents=_excluded(conn, row["generation_id"]),
+                retrieval_state="incompatible",
+            )
+            if (
+                row["space_id"] == self.space_id
+                and row["status"] == "ready"
+                and self._space_matches(conn, row["dimensions"])
+            ):
+                status["retrieval_state"] = "ready"
+                status["corpus_state"] = _corpus_state(conn, row["corpus_sha256"])
+            return status
 
-    def search(self, query: str, limit: int = 20, offset: int = 0):
-        if not isinstance(query, str) or not 1 <= len(query.strip()) <= 2000:
-            raise WorkbenchError("INVALID_QUERY")
+    def search(
+        self, query: str, limit: int = 20, offset: int = 0, *, filters: SearchFilters = NO_FILTERS
+    ):
+        validate_query(query)
         if type(limit) is not int or not 1 <= limit <= 100:
             raise WorkbenchError("INVALID_PAGE")
         if type(offset) is not int or not 0 <= offset <= 200:
@@ -370,32 +411,30 @@ class VectorIndex:
             if not self._space_matches(conn, active["dimensions"]):
                 raise WorkbenchError("INCOMPATIBLE_EMBEDDING_SPACE")
             vector = self.encoder.query(query)
-            try:
-                _, sha = corpus(conn)
-                drifted = sha != active["corpus_sha256"]
-            except WorkbenchError as exc:
-                if exc.code != "REFERENCE_CORPUS_LIMIT":
-                    raise
-                # No generation can exceed the build bounds and document IDs bind
-                # immutable content, so an over-limit corpus has necessarily drifted.
-                drifted = True
+            corpus_state = _corpus_state(conn, active["corpus_sha256"])
+            drifted = corpus_state != "current"
+            selectors = filters.model_dump()
             semantic = conn.execute(
-                """SELECT v.document_id,
-                min(v.embedding OPERATOR(ow_vector.<=>) %s::ow_vector.vector) AS distance
-                FROM ow.visible_retrieval_vectors v JOIN ow.active_documents d USING(document_id)
-                WHERE generation_id=%s GROUP BY v.document_id ORDER BY distance,v.document_id
-                LIMIT 100""",
-                (json.dumps(vector), active["generation_id"]),
+                ELIGIBLE_DOCUMENTS
+                + SQL("""SELECT v.document_id,
+                min(v.embedding OPERATOR(ow_vector.<=>) %(vector)s::ow_vector.vector) AS distance
+                FROM ow.visible_retrieval_vectors v JOIN eligible USING(document_id)
+                WHERE generation_id=%(generation)s GROUP BY v.document_id
+                ORDER BY distance,v.document_id
+                LIMIT 100"""),
+                {**selectors, "vector": json.dumps(vector), "generation": active["generation_id"]},
             ).fetchall()
             lexical = conn.execute(
-                """SELECT document_id FROM ow.active_documents
-                WHERE search_vector @@ websearch_to_tsquery('simple',%s)
-                ORDER BY ts_rank_cd(search_vector,websearch_to_tsquery('simple',%s)) DESC,
-                document_id LIMIT 100""",
-                (query, query),
+                LEXICAL_CANDIDATES
+                + SQL("SELECT document_id FROM ranked ORDER BY rank DESC,document_id"),
+                {**selectors, "query": query, "limit": 100, "offset": 0},
             ).fetchall()
-            fused = reciprocal_rank_fusion(
-                [[r["document_id"] for r in lexical], [r["document_id"] for r in semantic]]
+            rankings = [[r["document_id"] for r in pool] for pool in (lexical, semantic)]
+            fused = reciprocal_rank_fusion(rankings)
+            # Preserve the contributing positions even if a candidate expires
+            # before hydration or the optional reranker reorders this page.
+            lexical_ranks, semantic_ranks = (
+                {doc: rank for rank, doc in enumerate(pool, 1)} for pool in rankings
             )
             # Repeatable Read preserves row versions, not statement-time expiry.
             # Hydrate the complete bounded union once; filter before pagination
@@ -403,14 +442,20 @@ class VectorIndex:
             # Multiple heads may reference one document; DISTINCT also bounds
             # fetched rows by the candidate IDs, before Python materialization.
             hydrated = conn.execute(
-                """SELECT DISTINCT document_id,snapshot_id,source_id,title,
-                left(body,1000) AS excerpt
-                FROM ow.active_documents WHERE document_id=ANY(%s::text[])""",
-                ([rank["id"] for rank in fused],),
+                ELIGIBLE_DOCUMENTS
+                + SQL("""SELECT DISTINCT document_id,snapshot_id,source_id,title,published_at,
+                left(body,1000) AS excerpt, length(body)>1000 AS excerpt_truncated
+                FROM eligible WHERE document_id=ANY(%(ids)s::text[])"""),
+                {**selectors, "ids": [rank["id"] for rank in fused]},
             ).fetchall()
             by_id = {document["document_id"]: document for document in hydrated}
             visible = [
-                {**by_id[rank["id"]], "rrf_score": rank["rrf_score"]}
+                {
+                    **by_id[rank["id"]],
+                    "rrf_score": rank["rrf_score"],
+                    "lexical_rank": lexical_ranks.get(rank["id"]),
+                    "semantic_rank": semantic_ranks.get(rank["id"]),
+                }
                 for rank in fused
                 if rank["id"] in by_id
             ]
@@ -418,6 +463,7 @@ class VectorIndex:
             results = visible[offset : offset + limit]
             return {
                 "strategy": "hybrid-exact",
+                "corpus_state": corpus_state,
                 "generation_id": str(active["generation_id"]),
                 "space_id": self.space_id,
                 # Excluded documents are reachable lexically, never semantically.

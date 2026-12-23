@@ -1087,3 +1087,20 @@ The threat boundary remains local operator input to bounded parsing/scoring and
 private output. No model loading, network, SQL, MCP tool, route activation or
 shared runtime mutation is introduced. Parent-directory custody and the truth of
 external provenance declarations remain operator responsibilities.
+
+## Scoped evidence reads (ADR-0066)
+
+[ADR-0066](../adr/0066-scoped-evidence-reads.md) refines CA2, CA6 and CA15
+under SC1, SC2, SC4, SC6 and SC8. The reader and existing database views
+enforce selection. Neither a model nor a client-supplied label sets authority.
+
+| Unsafe action or feedback | Constraint | Discriminating check and recovery |
+| --- | --- | --- |
+| Ineligible hits crowd out the selected source or an unknown date passes a time bound | C8/C10. Apply exact source and half-open publication filters before both pool limits and again at hydration | Place 100 stronger matches outside scope, vary offsets and unknown times, retain the existing expiry cases. Refuse invalid bounds before inference. |
+| A client requesting references receives source text or misreads an excerpt as a verified full body | C8/C103. Select only two IDs per reference row. Tie document pages to the complete verified text and returned codepoint range. | Compare reference keys and order after reranking. Reconstruct escaped and multibyte pages using returned offsets. Stop disclosure on integrity failure. |
+| A compatible index is reported as current after ingestion | C91. Compare the ordered head digest with an overflow probe and report exclusions separately. | Change a head, exceed build limits or omit the sample. Fail the explicit current-index gate and require reviewed rebuild and activation. |
+| A writer adds an unreviewed field or inflates apparent corroboration | C92. Validate the entire stored shape, unique citations, accepted projections and evidence before deriving counts. | Recompute a digest over extra fields or duplicate items. Withdraw an off-page review. Withhold inconsistent products. Count identical reports across two sources as one distinct text. |
+| A clean working file masks staged content or a diagnostic reveals a new private name | C2/C3. Check raw staged blobs, working files and names without printing values. | Stage a canary, replace only working bytes, add a sensitive filename and change the index during the scan. Stop publication and recheck the corrected candidate privately. |
+
+The checks do not revoke prior responses, establish independent corroboration
+or lock application and Git state against later changes.

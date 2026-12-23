@@ -76,7 +76,18 @@ def test_proposals_review_cited_product_rejection_and_source_updates(databases, 
     assert row["object"] not in row["quote"]
     assert "object_label_binding_id" in row and "object_mention_id" not in row
     assert row["review_state"] == "pending" and row["quote"] == claim()["quote"]
-    assert intel.create_briefing(writer, [doc])["degraded"]  # Never promote pending proposals.
+    pending = intel.create_briefing(writer, [doc])
+    assert pending["degraded"]  # Never promote pending proposals.
+    service = ReadService(reader, EvidenceStore(store.root, read_only=True))
+    empty = service.briefing(pending["briefing_id"])
+    assert empty["selection_coverage"] == {
+        "selected_documents": 1,
+        "cited_documents": 0,
+        "uncited_documents": 1,
+        "distinct_source_ids": 0,
+        "distinct_texts": 0,
+        "assertions": 0,
+    }
     intel.review(
         Database(roles["reviewer"]),
         row["assertion_id"],
@@ -85,7 +96,6 @@ def test_proposals_review_cited_product_rejection_and_source_updates(databases, 
         "Reviewed synthetic evidence",
     )
     brief = intel.create_briefing(writer, [doc])
-    service = ReadService(reader, EvidenceStore(store.root, read_only=True))
     product = service.briefing(brief["briefing_id"])
     assert product["items"][0]["quote"] == claim()["quote"]
     assert product["items"][0]["polarity"] == "negated"
@@ -115,6 +125,46 @@ def test_proposals_review_cited_product_rejection_and_source_updates(databases, 
             "fixture-reviewer",
             "Obsolete input",
         )
+
+
+def test_identical_reports_do_not_count_as_distinct_evidence_texts(databases, tmp_path):
+    writer, reader, roles, store, first = setup(databases, tmp_path)
+    body = writer.document(first)["full_body"]
+    second = writer.ingest(
+        DocumentInput(source_id="second", external_id="two", title="Reprint", text=body),
+        b"synthetic alternative container",
+        store,
+    )
+    generator = FixtureGenerator([claim()])
+    for doc in (first, second):
+        intel.enqueue(writer, generator, doc)
+        assert intel.enrich_once(writer, store, generator)["status"] == "proposed"
+        row = intel.assertions(reader, document_id=doc)["results"][0]
+        intel.review(
+            Database(roles["reviewer"]), row["assertion_id"], "accept", "fixture", "Reviewed"
+        )
+    service = ReadService(reader, EvidenceStore(store.root, read_only=True))
+    # More than one retained head can point at a document. The same assertion
+    # must not consume two positions, even at a one-row page boundary.
+    with writer.connect() as conn:
+        conn.execute("INSERT INTO ow.document_heads VALUES ('fixture','alternate',%s)", (first,))
+    assert service.assertions(document_id=first, limit=1, offset=1)["results"] == []
+    assertions = service.assertions()["results"]
+    assert len(assertions) == 2
+    digest_id = intel.create_briefing(writer, [first, second])["briefing_id"]
+    product = service.briefing(digest_id)
+    assert [i["assertion_id"] for i in product["items"]] == [
+        row["assertion_id"] for row in assertions
+    ]
+    assert product["diversity"] == "not_assessed"
+    assert product["selection_coverage"] == {
+        "selected_documents": 2,
+        "cited_documents": 2,
+        "uncited_documents": 0,
+        "distinct_source_ids": 2,
+        "distinct_texts": 1,
+        "assertions": 2,
+    }
 
 
 @pytest.mark.parametrize(
@@ -251,6 +301,13 @@ def test_explicit_resubmission_keeps_failed_operation_history(databases, tmp_pat
         ("document_id", "0" * 64),
         ("assertion_id", None),
         ("degraded", True),
+        ("start_offset", False),  # Python equality alone conflates False with integer 0.
+        ("schema_version", True),
+        ("corpus_cutoff", "2024-01-01"),
+        ("diversity", "independent"),
+        ("items", "duplicate"),
+        ("note", "synthetic-unreviewed-canary"),
+        ("briefing_id", "1" * 64),
     ],
 )
 def test_self_consistent_briefing_cannot_misstate_its_cited_assertion(
@@ -269,14 +326,16 @@ def test_self_consistent_briefing_cannot_misstate_its_cited_assertion(
     assert service.briefing(genuine["briefing_id"])["items"][0]["statement"] == row["statement"]
     # A writer-authority row can carry a recomputed digest over altered content.
     content = {k: v for k, v in genuine.items() if k != "briefing_id"}
-    if field == "degraded":
-        content["degraded"] = value
+    if field == "items":
+        content["items"] *= 2
+    elif field in content or field in {"note", "briefing_id"}:
+        content[field] = value
     elif value is None:
         content["items"] = [{k: v for k, v in content["items"][0].items() if k != field}]
     else:
         content["items"] = [{**content["items"][0], field: value}]
     forged = digest(json.dumps(content, sort_keys=True).encode())
-    with psycopg.connect(roles["admin"]) as conn:
+    with writer.connect() as conn:
         conn.execute(
             "INSERT INTO ow.briefings VALUES (%s,%s,DEFAULT)",
             (forged, psycopg.types.json.Jsonb(content)),

@@ -37,6 +37,18 @@ Paths in the implementation column are under `src/osint_workbench/`.
 | V1.5.2 | Decode data into bounded declared types | `api_parser.py`, `contracts.py`, `recovery.py`; [strict API envelopes](../../tests/test_api_parser.py), [core contracts](../../tests/test_core.py), [recovery refusal](../../tests/test_recovery.py) | Partial. Source/wire/checkpoint data cannot select executable object constructors. This is not assurance of all native model formats or third-party transitive deserializers. |
 | V2.2.2 | Enforce validation inside trusted application paths | `mcp_server.py`, `api_acquisition.py`, `cli.py`; [actual MCP protocol errors](../../tests/test_mcp_protocol.py), [API admission](../../tests/test_api_acquisition.py), [operator file admission](../../tests/test_operator_input.py) | Partial. Unknown tools/fields and unsafe bounded inputs are refused before effects in tested paths. Remote authentication and principal/workspace isolation remain unimplemented. Separate reviewer SQL authority is implemented; human independence and deployment custody remain unqualified. |
 
+### Scoped evidence reads
+
+[ADR-0066](../adr/0066-scoped-evidence-reads.md) extends the partial coverage
+above. V1.2.4 uses fixed SQL and bound source, time and query values across
+[lexical](../../tests/test_search.py) and [hybrid](../../tests/test_vector_index.py)
+candidate selection. V1.5.2 covers the closed, bounded briefing input with
+[recomputed-digest counterexamples](../../tests/test_intelligence.py).
+V2.2.2 checks the [advertised tool schemas](../../tests/test_mcp_protocol.py)
+and independently enforces intervals in the reader before executing a query.
+This leaves database administration, source authenticity, independent review
+and cross-workspace authorization outside the tested claim.
+
 ## Project coding rules and STPA allocation
 
 The twelve [coding rules](secure-development.md#coding-rules) remain the local

@@ -6,10 +6,12 @@ from importlib.resources import files
 
 import psycopg
 from psycopg.rows import dict_row
+from psycopg.sql import SQL
 
 from .contracts import DocumentInput
 from .errors import WorkbenchError
 from .evidence import EvidenceStore
+from .search import LEXICAL_CANDIDATES, NO_FILTERS, SearchFilters, validate_query
 
 SCHEMA_VERSION = 13
 LIFECYCLE_LOCK = 418287408
@@ -36,8 +38,11 @@ def migrate(dsn: str) -> None:
     with psycopg.connect(dsn, connect_timeout=5) as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (LIFECYCLE_LOCK,))
         conn.execute("SELECT pg_advisory_xact_lock(418287405)")
-        exists = conn.execute("SELECT to_regclass('ow.migrations')").fetchone()[0]
-        applied = {}
+        relation = conn.execute("SELECT to_regclass('ow.migrations')").fetchone()
+        if relation is None:
+            raise WorkbenchError("UNSUPPORTED_MIGRATION_HISTORY")
+        exists = relation[0]
+        applied: dict[int, str] = {}
         if exists:
             applied = dict(conn.execute("SELECT version,sha256 FROM ow.migrations").fetchall())
             if set(applied) != set(range(1, len(applied) + 1)) or max(applied, default=0) > len(
@@ -549,9 +554,10 @@ class Database:
             },
         }
 
-    def search(self, query: str, limit: int = 20, offset: int = 0) -> list[dict]:
-        if not isinstance(query, str) or not 1 <= len(query.strip()) <= 2000:
-            raise WorkbenchError("INVALID_QUERY")
+    def search(
+        self, query: str, limit: int = 20, offset: int = 0, *, filters: SearchFilters = NO_FILTERS
+    ) -> list[dict]:
+        validate_query(query)
         if (
             type(limit) is not int
             or not 1 <= limit <= 100
@@ -561,12 +567,12 @@ class Database:
             raise WorkbenchError("INVALID_PAGE")
         with self.connect() as conn:
             return conn.execute(
-                """SELECT document_id,snapshot_id,source_id,title,
-              left(body,1000) AS excerpt,
-              ts_rank_cd(search_vector,websearch_to_tsquery('simple',%s)) AS rank
-              FROM ow.active_documents WHERE search_vector @@ websearch_to_tsquery('simple',%s)
-              ORDER BY rank DESC,document_id LIMIT %s OFFSET %s""",
-                (query, query, limit, offset),
+                LEXICAL_CANDIDATES
+                + SQL("""SELECT document_id,snapshot_id,source_id,title,published_at,rank,
+                left(body,1000) AS excerpt, length(body)>1000 AS excerpt_truncated
+                FROM ranked JOIN ow.visible_documents USING(document_id)
+                ORDER BY rank DESC, document_id"""),
+                {**filters.model_dump(), "query": query, "limit": limit, "offset": offset},
             ).fetchall()
 
     def document(self, document_id: str, offset: int = 0, size: int = 8000) -> dict:

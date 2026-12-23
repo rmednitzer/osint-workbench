@@ -56,7 +56,11 @@ def test_explicit_threshold_equality_and_fixed_safe_facts():
     service, calls = fixture()
     result = check(service, **LIMITS)
     assert result["ready"] and result["reasons"] == []
-    assert result["thresholds"] == {**LIMITS, "require_retrieval": False}
+    assert result["thresholds"] == {
+        **LIMITS,
+        "require_retrieval": False,
+        "require_current_index": False,
+    }
     assert result["facts"]["pending_jobs"] == 2
     assert result["facts"]["retrieval_state"] == "not_configured"
     assert "private" not in json.dumps(result)
@@ -101,6 +105,32 @@ def test_required_retrieval_checks_only_compatible_generation_metadata():
     )
     assert check(service, **LIMITS, require_retrieval=True)["ready"]
     assert "canary" not in json.dumps(check(service, **LIMITS, require_retrieval=True))
+    result = check(service, **LIMITS, require_current_index=True)
+    assert not result["ready"] and result["reasons"] == ["HEALTH_INDEX_NOT_CURRENT"]
+    service, _ = fixture(status={"retrieval": "hybrid-exact", "retrieval_state": "ready"})
+    assert check(service, **LIMITS, require_current_index=True)["reasons"] == [
+        "HEALTH_INDEX_NOT_CURRENT"
+    ]
+
+
+def test_current_and_complete_are_separate_and_index_policy_is_opt_in():
+    status = {
+        "retrieval": "hybrid-exact",
+        "retrieval_state": "ready",
+        "corpus_state": "current",
+        "excluded_documents": 1,
+    }
+    service, _ = fixture(status=status)
+    result = check(service, **LIMITS, require_current_index=True)
+    assert result["ready"] and result["facts"]["excluded_documents"] == 1
+    assert result["thresholds"]["require_retrieval"]
+    service, _ = fixture(status={**status, "corpus_state": "changed"})
+    assert check(service, **LIMITS, require_retrieval=True)["ready"]
+    result = check(service, **LIMITS, require_current_index=True)
+    assert not result["ready"] and result["reasons"] == ["HEALTH_INDEX_NOT_CURRENT"]
+    service, _ = fixture()
+    result = check(service, **LIMITS, require_current_index=True)
+    assert result["reasons"] == ["HEALTH_RETRIEVAL_UNAVAILABLE"]
 
 
 @pytest.mark.parametrize(
@@ -112,6 +142,16 @@ def test_required_retrieval_checks_only_compatible_generation_metadata():
         ({"failed_jobs": 0.0}, {}),
         ({"retrieval": "private-canary"}, {}),
         ({"retrieval": "hybrid-exact", "retrieval_state": "private-canary"}, {}),
+        ({"corpus_state": "current"}, {}),
+        (
+            {
+                "retrieval": "hybrid-exact",
+                "retrieval_state": "ready",
+                "corpus_state": "private-canary",
+            },
+            {},
+        ),
+        ({"retrieval": "hybrid-exact", "retrieval_state": "ready", "excluded_documents": True}, {}),
         ({}, {"sources": True}),
         ({}, {"enabled_sources": 3}),
         ({}, {"stale_sources": 2}),
@@ -152,6 +192,7 @@ def test_missing_or_non_object_status_is_a_fixed_failure(value, phase):
         {"max_failed_jobs": -1},
         {"max_failed_jobs": False},
         {"require_retrieval": 1},
+        {"require_current_index": 1},
     ],
 )
 def test_threshold_configuration_fails_before_any_backend_access(changes):

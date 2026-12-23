@@ -195,30 +195,37 @@ def test_revoke_applies_to_an_existing_connection(databases, tmp_path):
                 admin.execute("GRANT ow_reviewer TO ow_test_reviewer")
 
 
-@pytest.mark.parametrize("legacy", [False, True])
+@pytest.mark.parametrize("prior_core", [None, 11, 12])
 def test_checkpoint_preserves_provenance_or_requires_legacy_requalification(
-    databases, tmp_path, legacy
+    databases, tmp_path, prior_core
 ):
     writer, _, roles = databases
     store = EvidenceStore(tmp_path / "objects")
     _, assertion, brief, *_ = _fixture(writer, store, roles)
     path = tmp_path / "checkpoint.owcp"
     sha = recovery.checkpoint(Database(roles["admin"]), store, path)["sha256"]
-    if legacy:
-        # Strip only fields absent in the exact published core11/profile4 pair.
-        sha = _rewrite(path, lambda payload: published_pair(payload, 11))
+    if prior_core is not None:
+        # Core 12 has authenticated reviews but predates worker ownership.
+        sha = _rewrite(path, lambda payload: published_pair(payload, prior_core))
     with isolated(roles, retrieval=os.environ.get("OW_TEST_RETRIEVAL") == "1") as target:
         root = tmp_path / "restored"
         result = recovery.restore(
             Database(target["admin"]), path, sha, root, **policy_arguments(roles, path)
         )
-        assert result["adopted_core_v11"] is legacy
+        assert result["adopted_core_v11"] is (prior_core == 11)
+        assert result["adopted_core_v12"] is (prior_core == 12)
         service = ReadService(Database(target["reader"]), EvidenceStore(root, read_only=True))
         with psycopg.connect(target["admin"]) as conn:
             authority, principal = conn.execute(
                 "SELECT authority,database_principal FROM ow.assertion_reviews"
             ).fetchone()
-        if legacy:
+            if prior_core == 12:
+                jobs, owned = conn.execute(
+                    "SELECT count(*), count(claimed_by) FROM ow.jobs"
+                ).fetchone()
+                assert jobs > 0 and owned == 0
+                assert conn.execute("SELECT count(*) FROM ow.worker_kinds").fetchone() == (0,)
+        if prior_core == 11:
             assert (authority, principal) == ("legacy_writer", None)
             assert service.assertions()["results"][0]["review_state"] == "pending"
             with pytest.raises(WorkbenchError, match="BRIEFING_STALE"):
@@ -263,23 +270,24 @@ def test_actual_core11_upgrade_preserves_reviews_but_withdraws_legacy_acceptance
         assert service.briefing(brief)["items"][0]["assertion_id"] == assertion
 
 
-@pytest.mark.parametrize("legacy", [False, True])
-def test_core_only_checkpoint_review_authority(roles, tmp_path, legacy):
+@pytest.mark.parametrize("prior_core", [None, 11, 12])
+def test_core_only_checkpoint_review_authority(roles, tmp_path, prior_core):
     with isolated(roles, retrieval=False) as source, isolated(roles, retrieval=False) as target:
         writer = Database(source["writer"])
         store = EvidenceStore(tmp_path / "objects")
         _, _, brief, *_ = _fixture(writer, store, source)
         path = tmp_path / "core-only.owcp"
         sha = recovery.checkpoint(Database(source["admin"]), store, path)["sha256"]
-        if legacy:
-            sha = _rewrite(path, lambda payload: published_pair(payload, 11))
+        if prior_core is not None:
+            sha = _rewrite(path, lambda payload: published_pair(payload, prior_core))
         root = tmp_path / "restored"
         result = recovery.restore(
             Database(target["admin"]), path, sha, root, **policy_arguments(source, path)
         )
-        assert result["adopted_core_v11"] is legacy
+        assert result["adopted_core_v11"] is (prior_core == 11)
+        assert result["adopted_core_v12"] is (prior_core == 12)
         service = ReadService(Database(target["reader"]), EvidenceStore(root, read_only=True))
-        if legacy:
+        if prior_core == 11:
             with pytest.raises(WorkbenchError, match="BRIEFING_STALE"):
                 service.briefing(brief)
         else:

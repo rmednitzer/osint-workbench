@@ -75,6 +75,21 @@ There is no direct model-execution, indexing, generation switching or cancellati
 Hybrid search accepts offsets 0–200 over two bounded candidate pools of at most 100 documents
 each. Scores are reciprocal-rank fusion values, not confidence.
 
+## Contributing ranks
+
+The [source and publication selectors](mcp-read-contract.md#search-scope-and-results)
+restrict candidates within the current lifecycle view. Lexical results use
+descending PostgreSQL `ts_rank_cd` (`rank`). The semantic pool uses the lowest
+cosine distance among a document's eligible chunks. Document ID breaks ties in
+each pool and after fusion. Multiple heads pointing to the same document consume
+one candidate slot per pool.
+
+In the excerpt view, positions start at 1. Hybrid `rrf_score` sums
+`1 / (60 + position)` for each contributing pool. A null `lexical_rank` or
+`semantic_rank` contributes zero. Absence from the semantic top 100 alone cannot
+distinguish exclusion, drift or a lower ranking. A reranker can change output
+order while retaining these original positions. References omit all row scores.
+
 After fusion, one lifecycle-filtered statement hydrates the complete bounded union.
 SQL deduplication bounds fetched rows even if retained head mappings repeat an ID.
 Candidates absent at hydration are omitted before offset/limit; surviving rows keep

@@ -131,7 +131,11 @@ requires registry access; all three validation runs have no network or credentia
 Local Node/npm installations are separate from the Python environment and are
 not runtime dependencies.
 
-Run publication checks on source and artifacts. Maintainers may set
+Run `.venv/bin/python scripts/check_publication.py --local` before sharing
+changes. This also scans staged blobs, filenames and nonignored new files
+with redacted locations. Repeat with `--artifacts dist` after the build.
+See [local preflight](docs/publication-privacy.md#local-source-preflight).
+Maintainers may set
 `OW_PRIVATE_DENYLIST` to an external private JSON array for additional exact-value
 checks; never commit or upload that file. Scan new Git metadata with an explicit
 reviewed ancestor; see [publication privacy](docs/publication-privacy.md).

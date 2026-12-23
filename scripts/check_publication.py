@@ -2,13 +2,14 @@
 
 This is a backstop, not an anonymity or exhaustive secret-detection guarantee.
 Private exact values can be supplied in a JSON array outside the repository.
-Findings contain categories and relative paths, never matching values.
+Local preflight also inspects the index and new paths, with redacted locations.
 """
 
 import argparse
 import json
 import os
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -78,9 +79,13 @@ DOCUMENTATION_HOSTS = {
     "developers.openai.com",
 }
 REGISTRY_HOSTS = {"pypi.org", "files.pythonhosted.org"}
-URLS = re.compile(r'https?://[^\s"\x27<>),]+')
-EMAILS = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-METADATA_EMAILS = re.compile(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~\[\]-]+@[A-Za-z0-9.-]+")
+URLS = re.compile(r'https?://[^\s"\x27<>),]+', re.IGNORECASE)
+# Try each maximal local part once, including adjacent addresses. Repeated
+# suffix searches on a long identifier without an @ can take quadratic time.
+EMAILS = re.compile(r"(?<![A-Za-z0-9._%+-])(?=([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}))")
+_METADATA_LOCAL = r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~\[\]-]"
+METADATA_EMAILS = re.compile(rf"{_METADATA_LOCAL}+@[A-Za-z0-9.-]+")
+_METADATA_CANDIDATES = re.compile(rf"(?<!{_METADATA_LOCAL})(?=({METADATA_EMAILS.pattern}))")
 SECRETS = [
     re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
     re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9_-]{24,}"),
@@ -91,22 +96,41 @@ MAX_NEW_COMMITS = 1000
 MAX_COMMIT_BYTES = 256 * 1024
 MAX_METADATA_BYTES = 16 * 1024 * 1024
 MAX_PRIVATE_POLICY_BYTES = 1024 * 1024
+MAX_SOURCE_FILES = 10000
+MAX_SOURCE_BYTES = 8 * 1024 * 1024
+MAX_SOURCE_TOTAL = 64 * 1024 * 1024
+MAX_SOURCE_INVENTORY = 4 * 1024 * 1024
 
 
 class MetadataError(Exception):
     """Fixed public disposition; never include Git diagnostics or revision input."""
 
 
-def _git(root, arguments, *, limit=MAX_COMMIT_BYTES):
+def _git(root, arguments, *, limit=MAX_COMMIT_BYTES, data=None):
+    # A relative PATH entry would resolve against the repository passed as cwd.
+    # Only use the operator's absolute program directories, including in Git.
+    search_path = os.pathsep.join(p for p in os.get_exec_path() if os.path.isabs(p))
+    git = shutil.which("git", path=search_path)
+    if not git or not os.path.isabs(git):
+        raise MetadataError("metadata-git-unavailable")
     with tempfile.TemporaryFile() as output:
         try:
             result = subprocess.run(
-                ["git", "--no-replace-objects", "--no-pager", *arguments],
+                [
+                    git,
+                    "--no-replace-objects",
+                    "--no-pager",
+                    "-c",
+                    "core.fsmonitor=false",
+                    *arguments,
+                ],
                 cwd=root,
+                input=data,
                 stdout=output,
                 stderr=subprocess.DEVNULL,
                 env={
                     **os.environ,
+                    "PATH": search_path,
                     "GIT_NO_LAZY_FETCH": "1",
                     "GIT_ALLOW_PROTOCOL": "",
                     "GIT_TERMINAL_PROMPT": "0",
@@ -177,7 +201,7 @@ def _public_email(email, base_emails):
 
 def _metadata_categories(text, private_values, base_emails=()):
     categories = set(inspect_text("docs/commit-metadata", text, private_values)) - {"email"}
-    if any(not _public_email(e, base_emails) for e in METADATA_EMAILS.findall(text)):
+    if any(not _public_email(m[1], base_emails) for m in _METADATA_CANDIDATES.finditer(text)):
         categories.add("metadata-email")
     return sorted(categories)
 
@@ -213,6 +237,7 @@ def scan_commit_metadata(root, base_revision, private_values=(), *, allow_base_i
     Optional inherited emails come from the base commit itself, never all history.
     The denylist still scans the original complete text before email admission.
     """
+    findings: list[dict[str, str]]
     try:
         base, head = _revision(root, base_revision), _revision(root, "HEAD")
         _git(root, ["merge-base", "--is-ancestor", base, head])
@@ -244,21 +269,22 @@ def scan_commit_metadata(root, base_revision, private_values=(), *, allow_base_i
 
 def inspect_text(name: str, content: str, private_values=(), *, verified_notice=False) -> list[str]:
     findings = []
-    if any(value and value.casefold() in content.casefold() for value in private_values):
-        findings.append("private-identifier")
+    if private_values:
+        folded = content.casefold()
+        if any(value and value.casefold() in folded for value in private_values):
+            findings.append("private-identifier")
     if any(pattern.search(content) for pattern in SECRETS):
         findings.append("credential-pattern")
-    domain_text = "\n".join(
-        line
-        for line in content.splitlines()
-        if not (
-            name == ".gitignore"
-            and line in {"CLAUDE." + "local.md", ".claude/settings." + "local.json"}
+    domain_text = content
+    if name == ".gitignore":
+        domain_text = "\n".join(
+            line
+            for line in content.splitlines()
+            if line not in {"CLAUDE." + "local.md", ".claude/settings." + "local.json"}
         )
-    )
-    if re.search(r"\b[\w.-]+\.(?:internal|lan|local)\b", domain_text):
+    if re.search(r"(?<![\w.-])[\w.-]+\.(?:internal|lan|local)\b", domain_text, re.IGNORECASE):
         findings.append("internal-domain")
-    for email in EMAILS.findall(content):
+    for email in EMAILS.findall(content) if "@" in content else ():
         if (
             email != "noreply" + "@github.com"
             and not email.endswith((".invalid", "@noreply.github.com"))
@@ -332,8 +358,142 @@ def inspect_text(name: str, content: str, private_values=(), *, verified_notice=
 
 
 def selected_files():
-    result = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True)
-    return [name for name in result.stdout.decode().split("\0") if name]
+    data = _git(ROOT, ["ls-files", "-z"], limit=MAX_SOURCE_INVENTORY)
+    return [name for name in data.decode().split("\0") if name]
+
+
+def _local_inventory(root):
+    """Keep the original NUL records. Never ask Git to run a content filter."""
+
+    def listing(*options):
+        return _git(root, ["ls-files", "-z", *options], limit=MAX_SOURCE_INVENTORY)
+
+    if listing("--cached", "--ignored", "--exclude-standard"):
+        raise ValueError
+    return listing("--stage"), listing("--others", "--exclude-standard")
+
+
+def _index_blobs(root, oids):
+    """Check all sizes before requesting bytes. Verify framing and object order."""
+    if not oids:
+        return
+    request = b"".join(oid + b"\n" for oid in oids)
+    headers = _git(root, ["cat-file", "--batch-check"], data=request, limit=MAX_SOURCE_INVENTORY)
+    sizes = []
+    for oid, header in zip(oids, headers.splitlines(), strict=True):
+        actual, kind, size = header.split(b" ")
+        if actual != oid or kind != b"blob" or not size.isdigit() or int(size) > MAX_SOURCE_BYTES:
+            raise ValueError
+        sizes.append(int(size))
+    if sum(sizes) > MAX_SOURCE_TOTAL:
+        raise ValueError
+    expected = len(headers) + sum(sizes) + len(oids)
+    data = _git(root, ["cat-file", "--batch"], data=request, limit=expected)
+    if len(data) != expected:
+        raise ValueError
+    position = 0
+    for header, size in zip(headers.splitlines(keepends=True), sizes, strict=True):
+        start = position + len(header)
+        end = start + size
+        if data[position:start] != header or data[end : end + 1] != b"\n":
+            raise ValueError
+        yield data[start:end]
+        position = end + 1
+
+
+def _working_bytes(root, name, maximum):
+    """Walk relative to opened directories. Refuse links, special files and growth."""
+    parts = name.split("/")
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    directory = os.open(root, flags | os.O_DIRECTORY)
+    try:
+        for part in parts[:-1]:
+            child = os.open(part, flags | os.O_DIRECTORY, dir_fd=directory)
+            os.close(directory)
+            directory = child
+        before = os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)
+        if not stat.S_ISREG(before.st_mode) or before.st_size > maximum:
+            raise ValueError
+        fd = os.open(parts[-1], flags, dir_fd=directory)
+        try:
+            opened = os.fstat(fd)
+            if not stat.S_ISREG(opened.st_mode) or not os.path.samestat(before, opened):
+                raise ValueError
+            with os.fdopen(fd, "rb", closefd=False) as stream:
+                data = stream.read(maximum + 1)
+            after = os.fstat(fd)
+            current = os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)
+            if (
+                len(data) != before.st_size
+                or before.st_ctime_ns != after.st_ctime_ns
+                or not os.path.samestat(after, current)
+            ):
+                raise ValueError
+            return data
+        finally:
+            os.close(fd)
+    finally:
+        os.close(directory)
+
+
+def scan_local_sources(root, private_values=()):
+    """Inspect proposed Git blobs and working bytes, without printing paths."""
+    findings = []
+
+    def inspect(scope, position, name, data):
+        if b"\0" in data:
+            raise ValueError
+        categories = inspect_text("<filename>", name, private_values)
+        categories += inspect_text(name, data.decode("utf-8"), private_values)
+        for category in sorted(set(categories)):
+            findings.append({"path": scope, "position": position, "category": category})
+
+    try:
+        index, others = _local_inventory(root)
+        names, oids = [], []
+        if index.count(b"\0") + others.count(b"\0") > MAX_SOURCE_FILES:
+            raise ValueError
+        if (index and not index.endswith(b"\0")) or (others and not others.endswith(b"\0")):
+            raise ValueError
+        for record in index.split(b"\0")[:-1]:
+            header, name = record.split(b"\t", 1)
+            mode, oid, stage = header.split(b" ")
+            if mode not in (b"100644", b"100755") or stage != b"0":
+                raise ValueError
+            if not re.fullmatch(rb"(?:[0-9a-f]{40}|[0-9a-f]{64})", oid):
+                raise ValueError
+            names.append(name.decode("utf-8"))
+            oids.append(oid)
+        new = others.decode("utf-8").split("\0")[:-1]
+        if len(set(names + new)) != len(names) + len(new):
+            raise ValueError
+        for name in names + new:
+            parts = name.split("/")
+            if (
+                any(part in {"", ".", ".."} for part in parts)
+                or "\\" in name
+                or not name.isprintable()
+                or (parts[0] not in ALLOWED_ROOTS and name not in ALLOWED_FILES)
+            ):
+                raise ValueError
+        for i, data in enumerate(_index_blobs(root, oids), start=1):
+            inspect("<index>", i, names[i - 1], data)
+        remaining = MAX_SOURCE_TOTAL
+        for scope, paths in (("<worktree>", names), ("<untracked>", new)):
+            for i, name in enumerate(paths, start=1):
+                data = _working_bytes(root, name, min(remaining, MAX_SOURCE_BYTES))
+                remaining -= len(data)
+                inspect(scope, i, name, data)
+        if (index, others) != _local_inventory(root):
+            raise ValueError
+    except (MetadataError, OSError, ValueError):
+        return {"scanned_files": None, "findings": [{"category": "local-input-refused"}]}
+    return {
+        "scanned_files": len(names) + len(new),
+        "scanned_index_files": len(oids),
+        "scanned_untracked_files": len(new),
+        "findings": findings,
+    }
 
 
 def scan_generated_evidence(directory, private_values=()):
@@ -385,7 +545,9 @@ def scan_archive(artifact, private_values=()):
     This checks supported wheel/sdist representations, not arbitrary binary
     containers or arbitrary secret encodings. Unsupported ZIP extras fail closed.
     """
-    findings, seen, total = [], set(), 0
+    findings: list[dict[str, str]] = []
+    seen: set[str] = set()
+    total = 0
 
     def report(category):
         findings.append({"path": "<artifact>", "category": category})
@@ -440,25 +602,28 @@ def scan_archive(artifact, private_values=()):
                     with archive.open(info) as stream:
                         inspect(relative, stream.read(MAX_ARCHIVE_BYTES - total + 1))
         elif artifact.name.endswith(".tar.gz"):
-            with tarfile.open(artifact) as archive:
-                for info in archive:
-                    relative = member_name(info.name)
-                    for value in (info.uname, info.gname, info.linkname):
+            with tarfile.open(artifact) as tar:
+                for member in tar:
+                    relative = member_name(member.name)
+                    for value in (member.uname, member.gname, member.linkname):
                         inspect("<archive-metadata>", value)
-                    for key, value in info.pax_headers.items():
+                    for key, value in member.pax_headers.items():
                         inspect("<archive-metadata>", key)
                         inspect("<archive-metadata>", value)
-                    if info.isdir():
-                        if info.size:
+                    if member.isdir():
+                        if member.size:
                             raise ValueError
-                    elif info.isfile() and not info.issparse():
-                        if info.size > MAX_ARCHIVE_BYTES - total:
+                    elif member.isfile() and not member.issparse():
+                        if member.size > MAX_ARCHIVE_BYTES - total:
                             raise ValueError
-                        with archive.extractfile(info) as stream:
-                            inspect(relative, stream.read(MAX_ARCHIVE_BYTES - total + 1))
+                        extracted = tar.extractfile(member)
+                        if extracted is None:
+                            raise ValueError
+                        with extracted:
+                            inspect(relative, extracted.read(MAX_ARCHIVE_BYTES - total + 1))
                     else:
                         raise ValueError
-                for key, value in archive.pax_headers.items():
+                for key, value in tar.pax_headers.items():
                     inspect("<archive-metadata>", key)
                     inspect("<archive-metadata>", value)
         else:
@@ -476,8 +641,59 @@ def scan_archive(artifact, private_values=()):
     return findings
 
 
+def scan_artifacts(directory, private_values=()):
+    findings = []
+    try:
+        if directory.is_symlink():
+            raise ValueError
+        names = sorted(directory.iterdir())
+        if not names or len(names) > MAX_ARCHIVE_MEMBERS:
+            raise ValueError
+        for artifact in names:
+            if artifact.name == ".gitignore":
+                if _working_bytes(directory, artifact.name, 1) != b"*":
+                    raise ValueError
+                continue
+            findings.extend(scan_archive(artifact, private_values))
+        if all(path.name == ".gitignore" for path in names):
+            raise ValueError
+    except (OSError, ValueError):
+        findings.append({"path": "<artifact>", "category": "artifact-input-refused"})
+    return findings
+
+
+def scan_tracked_sources(private_values):
+    findings = []
+    try:
+        files = selected_files()
+    except (MetadataError, OSError, UnicodeError):
+        return {"scanned_files": None, "findings": [{"category": "source-inventory-refused"}]}
+    for name in files:
+        path = ROOT / name
+        if (
+            name.split("/")[0] not in ALLOWED_ROOTS and name not in ALLOWED_FILES
+        ) or path.is_symlink():
+            findings.append({"path": name, "category": "unselected-path"})
+            continue
+        try:
+            content = path.read_text()
+        except (UnicodeError, OSError):
+            findings.append({"path": name, "category": "unreviewed-binary-or-missing"})
+            continue
+        findings.extend(
+            {"path": name, "category": c} for c in inspect_text(name, content, private_values)
+        )
+    return {"scanned_files": len(files), "findings": findings}
+
+
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--local",
+        dest="local_preflight",
+        action="store_true",
+        help="Check index blobs, worktree and nonignored new files with redacted locations",
+    )
     parser.add_argument("--artifacts", type=Path)
     parser.add_argument("--evidence", type=Path, action="append", default=[])
     parser.add_argument("--base-revision", help="Explicit reviewed ancestor; scan only base..HEAD")
@@ -514,26 +730,12 @@ def main():
     except (OSError, ValueError, UnicodeError, RecursionError):
         print(json.dumps({"findings": [{"category": "invalid-private-policy"}]}))
         return 1
-    findings = []
-    files = selected_files()
-    for name in files:
-        path = ROOT / name
-        if (
-            name.split("/")[0] not in ALLOWED_ROOTS and name not in ALLOWED_FILES
-        ) or path.is_symlink():
-            findings.append({"path": name, "category": "unselected-path"})
-            continue
-        try:
-            content = path.read_text()
-        except (UnicodeError, OSError):
-            findings.append({"path": name, "category": "unreviewed-binary-or-missing"})
-            continue
-        findings.extend({"path": name, "category": c} for c in inspect_text(name, content, values))
+    source = (
+        scan_local_sources(ROOT, values) if args.local_preflight else scan_tracked_sources(values)
+    )
+    findings = source["findings"]
     if args.artifacts:
-        for artifact in sorted(args.artifacts.iterdir()):
-            if artifact.name == ".gitignore" and artifact.read_bytes() == b"*":
-                continue
-            findings.extend(scan_archive(artifact, values))
+        findings.extend(scan_artifacts(args.artifacts, values))
     for directory in args.evidence:
         findings.extend(scan_generated_evidence(directory, values))
     if args.message_file is not None:
@@ -548,11 +750,7 @@ def main():
     findings.extend(metadata["findings"])
     print(
         json.dumps(
-            {
-                "scanned_files": len(files),
-                "scanned_commits": metadata["scanned_commits"],
-                "findings": findings,
-            },
+            {**source, "scanned_commits": metadata["scanned_commits"]},
             sort_keys=True,
         )
     )

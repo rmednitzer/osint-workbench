@@ -6,7 +6,7 @@ import stat
 import sys
 from pathlib import Path
 
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from . import (
     cloud,
@@ -21,6 +21,7 @@ from . import (
     record_purge,
     recovery,
 )
+from .advisory import UtcDatetime
 from .api_acquisition import ApiSource, collect_api
 from .collection import collect, collect_due
 from .contracts import DocumentInput, SourceConfig
@@ -246,14 +247,17 @@ def main():
     brief.add_argument("action", choices=["create", "show"])
     brief.add_argument("--document-id", action="append")
     brief.add_argument("--briefing-id")
-    index = sub.add_parser("index")
-    index.add_argument("action", choices=["build", "activate"])
-    index.add_argument("--manifest", type=Path, required=True)
-    index.add_argument("--generation")
+    index_parser = sub.add_parser("index")
+    index_parser.add_argument("action", choices=["build", "activate"])
+    index_parser.add_argument("--manifest", type=Path, required=True)
+    index_parser.add_argument("--generation")
     imp = sub.add_parser("import-text")
     imp.add_argument("--file", type=Path, required=True)
     imp.add_argument("--source-id", required=True)
     imp.add_argument("--title", required=True)
+    imp.add_argument(
+        "--published-at", help="Known source publication instant with UTC offset, otherwise omit"
+    )
     scan = sub.add_parser("collect")
     scan.add_argument("--config", type=Path, required=True)
     scan.add_argument("--due-only", action="store_true")
@@ -269,8 +273,24 @@ def main():
     probe.add_argument("--max-pending-jobs", type=int, required=True)
     probe.add_argument("--max-failed-jobs", type=int, required=True)
     probe.add_argument("--require-retrieval", action="store_true")
-    search = sub.add_parser("search")
+    probe.add_argument(
+        "--require-current-index",
+        action="store_true",
+        help="Require a compatible generation matching the current document heads",
+    )
+    search = sub.add_parser("search", help="Search current documents within optional filters")
     search.add_argument("query")
+    search.add_argument("--source-id", help="Exact, case-sensitive source identifier")
+    search.add_argument("--published-since", help="Inclusive publication instant with UTC offset")
+    search.add_argument("--published-until", help="Exclusive publication instant with UTC offset")
+    search.add_argument("--limit", type=int, default=20)
+    search.add_argument("--offset", type=int, default=0)
+    search.add_argument(
+        "--view",
+        choices=("excerpts", "references"),
+        default="excerpts",
+        help="Use references for ordered document and snapshot IDs without text",
+    )
     advisory = sub.add_parser("advisory")
     advisory.add_argument("document_id")
     advisory.add_argument("--publisher-id", required=True)
@@ -435,14 +455,14 @@ def main():
                 args.action != "work" or not 1 <= args.max_jobs <= 32
             ):
                 raise WorkbenchError("INVALID_WORK_LIMIT")
-            db = (
+            route_db = (
                 Database(_dsn("OW_WRITER_DSN" if args.action == "enqueue" else "OW_DISPATCH_DSN"))
                 if args.route is not None
                 and args.manifest is None
                 and args.local_api_manifest is None
                 else None
             )
-            generator = _generator(args, db)
+            generator = _generator(args, route_db)
             resolution = (
                 args.confirm_terminated
                 or args.termination_evidence_sha256 is not None
@@ -463,7 +483,7 @@ def main():
                     else generator.reconcile()
                 )
             else:
-                db = db or Database(
+                db = route_db or Database(
                     _dsn("OW_WRITER_DSN" if args.action == "enqueue" else "OW_ENRICHMENT_DSN")
                 )
                 if args.action != "enqueue":
@@ -585,12 +605,20 @@ def main():
             jobs = Jobs(Database(_dsn("OW_WRITER_DSN")))
             value = getattr(jobs, args.action)(args.job_id)
         elif args.command == "import-text":
+            published_at = None
+            if args.published_at is not None:
+                if len(args.published_at) > 32:
+                    raise WorkbenchError("INVALID_CONFIGURATION_OR_INPUT")
+                published_at = TypeAdapter(UtcDatetime).validate_json(
+                    json.dumps(args.published_at), strict=True
+                )
             raw = _operator_bytes(args.file, profile="text")
             document = DocumentInput(
                 source_id=args.source_id,
                 external_id=args.file.name,
                 title=args.title,
                 text=raw.decode("utf-8"),
+                published_at=published_at,
             )
             store = _writable_store()
             value = Database(_dsn("OW_WRITER_DSN")).ingest(document, raw, store, describe=True)
@@ -674,12 +702,24 @@ def main():
                     max_pending_jobs=args.max_pending_jobs,
                     max_failed_jobs=args.max_failed_jobs,
                     require_retrieval=args.require_retrieval,
+                    require_current_index=args.require_current_index,
                 )
                 print(json.dumps(value))
                 if not value["ready"]:
                     raise SystemExit(1)
                 return
-            value = service.search(args.query) if args.command == "search" else service.status()
+            if args.command == "search":
+                value = service.search(
+                    args.query,
+                    limit=args.limit,
+                    offset=args.offset,
+                    source_id=args.source_id,
+                    published_since=args.published_since,
+                    published_until=args.published_until,
+                    view=args.view,
+                )
+            else:
+                value = service.status()
         print(json.dumps(value, default=str, ensure_ascii=False))
     except WorkbenchError as exc:
         print(json.dumps({"error": exc.code}), file=sys.stderr)

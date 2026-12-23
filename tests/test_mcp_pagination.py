@@ -295,6 +295,11 @@ def test_advertised_search_limits_match_configured_profile(profile, limit, offse
             )
             assert tool.input_schema["properties"]["limit"]["maximum"] == limit
             assert tool.input_schema["properties"]["offset"]["maximum"] == offset
+            for key, bad in (("limit", limit + 1), ("offset", offset + 1)):
+                refused = await client.call_tool("search_documents", {"query": "disk", key: bad})
+                assert refused.is_error and json.loads(refused.content[0].text) == {
+                    "error": "INVALID_ARGUMENTS"
+                }
 
     asyncio.run(run())
 
@@ -346,7 +351,7 @@ def test_native_reader_pages_valid_large_evidence_and_rechecks_full_briefing(
             "fixture",
             "synthetic review",
         )
-    briefing = intelligence.create_briefing(writer, [documents[0]])
+    briefing = intelligence.create_briefing(writer, documents[:2])
     service = ReadService(reader, EvidenceStore(store.root, read_only=True))
 
     async def run():
@@ -386,6 +391,9 @@ def test_native_reader_pages_valid_large_evidence_and_rechecks_full_briefing(
             for _ in range(10):
                 value = await page("get_document", args)
                 assert value["integrity"] == "verified"
+                assert value["text_start"] == len(text)
+                assert value["text_end"] == len(text) + len(value["text"])
+                assert value["text_sha256"] == hashlib.sha256(body.encode()).hexdigest()
                 text += value["text"]
                 if value["next_offset"] is None:
                     break
@@ -397,6 +405,14 @@ def test_native_reader_pages_valid_large_evidence_and_rechecks_full_briefing(
             )
             assert 0 < len(first["items"]) < 3
             assert first["content_scope"] == "briefing_item_page"
+            assert first["selection_coverage"] == {
+                "selected_documents": 2,
+                "cited_documents": 1,
+                "uncited_documents": 1,
+                "distinct_source_ids": 1,
+                "distinct_texts": 1,
+                "assertions": 3,
+            }
             intelligence.review(
                 Database(roles["reviewer"]),
                 first["items"][0]["assertion_id"],

@@ -5,7 +5,7 @@ from html.parser import HTMLParser
 from .errors import WorkbenchError
 
 
-def digest(data: bytes) -> str:
+def digest(data: bytes | bytearray) -> str:
     return hashlib.sha256(data).hexdigest()
 
 

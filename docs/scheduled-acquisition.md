@@ -9,8 +9,8 @@ RSS/Atom is the default. The opt-in [static HTML adapter](static-html-acquisitio
 uses the same scheduling path with an explicitly versioned extraction contract.
 
 Core schema v5 introduced the private durable schedule. Core v11 adds private
-API progress alongside this feed state; see [API acquisition](api-acquisition.md). The current supported
-layout is core v12 and, when enabled, retrieval-profile v5. Run the explicit
+API progress alongside this feed state. See [API acquisition](api-acquisition.md)
+and the [supported schema pair](../STATUS.md#current-contracts). Run the explicit
 migrations before using the current code. No sources, URLs, network
 calls, host timers or model downloads are supplied or enabled by package import.
 

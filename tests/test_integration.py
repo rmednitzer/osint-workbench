@@ -176,6 +176,27 @@ def test_mcp_real_client_roundtrip(databases, tmp_path, mode):
             )
             doc = await session.call_tool("get_document", {"document_id": doc_id})
             snap = json.loads(doc.content[0].text)["snapshot_id"]
+            refs = await session.call_tool(
+                "search_documents",
+                {"query": "storage", "source_id": "fixture", "view": "references"},
+            )
+            assert not refs.is_error
+            assert json.loads(refs.content[0].text)["results"] == [
+                {"document_id": doc_id, "snapshot_id": snap}
+            ]
+            assert (
+                "fixture" not in refs.content[0].text and "Persistent" not in refs.content[0].text
+            )
+            undated = await session.call_tool(
+                "search_documents", {"query": "storage", "published_until": "2040-01-01T00:00:00Z"}
+            )
+            assert not undated.is_error and json.loads(undated.content[0].text)["results"] == []
+            invalid_date = await session.call_tool(
+                "search_documents", {"query": "storage", "published_since": "2024-02-30T00:00:00Z"}
+            )
+            assert invalid_date.is_error and json.loads(invalid_date.content[0].text) == {
+                "error": "INVALID_SEARCH_FILTER"
+            }
             evidence = await session.call_tool("get_evidence", {"snapshot_id": snap})
             assert json.loads(evidence.content[0].text)["integrity"] == "verified"
             invalid = await session.call_tool(
