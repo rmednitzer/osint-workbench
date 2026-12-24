@@ -37,11 +37,11 @@ admission. The held lock inode is exclusively flocked. A second process gets
 `INFERENCE_OUTCOME_UNKNOWN`, including malformed or unsafe markers. The marker is
 the lock path with `.unknown` appended.
 
-**If you have just hit `INFERENCE_OUTCOME_UNKNOWN` in enrichment, stop the workers
-first.** Each further `enrich work` tick or `enrich work-once` fails one more queued job
-terminally without sending it. Follow the
+**If enrichment has just reported `INFERENCE_OUTCOME_UNKNOWN`,** follow the
 [local API procedure](local-inference-api.md#ambiguous-outcome-and-explicit-resolution)
 or the [native procedure](local-intelligence.md#recover-from-inference_outcome_unknown).
+Enrichment workers claim no job while a marker exists, so the queue is not at risk
+([ADR-0069](adr/0069-readiness-before-claim.md)).
 
 The persistent uncertain-work marker belongs to the externally managed local
 generation daemon, not disposable encoder/reranker calls. Those children bind
@@ -136,3 +136,9 @@ accepts identical evidence only. An API health check cannot establish terminatio
 Resolution is operator attestation, not independent process/API proof. Resolution
 files stay private and outside checkpoint/MCP/publication scope. Older clients
 refuse this format; stop work and resolve with the current client before rollback.
+
+An operation has one resolution record, so an API marker is refused for an operation
+that already has one. Otherwise a repeated request that ended uncertain again could
+not be resolved with new evidence. The job of a worker that was killed during a
+request therefore ends as `INFERENCE_OUTCOME_UNKNOWN` after the resolution instead of
+being sent twice. This check reads the lock directory, so keep the records there.

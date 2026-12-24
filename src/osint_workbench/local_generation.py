@@ -7,6 +7,8 @@ import socket
 import stat
 import struct
 import time
+from contextlib import contextmanager
+from importlib import import_module
 from pathlib import Path
 from typing import Literal
 
@@ -14,12 +16,14 @@ import httpcore
 from pydantic import Field, field_validator
 
 from .contracts import Digest, StrictModel
-from .errors import WorkbenchError
+from .errors import NotSubmittedError, WorkbenchError
 from .fetch import _remaining, _Stream
 from .local_encoder import admission
 from .text import digest
 
 TOKENIZATION_POLICY = "literal-source-prefix-specials-v1"
+# Any short text shows whether the tokenizer and template can serve a prompt at all.
+READINESS_TEXT = "Readiness check."
 
 
 class GeneratorManifest(StrictModel):
@@ -229,7 +233,8 @@ class LocalGenerator:
             raise WorkbenchError("GENERATION_CONTEXT_EXCEEDED")
         return ids
 
-    def generate(self, prompt: str, schema: dict):
+    def _check_input(self, prompt, schema):
+        """Refuse the input of one job, without lock or socket."""
         from jsonschema import Draft202012Validator
 
         if not isinstance(prompt, str) or not 1 <= len(prompt) <= 32000:
@@ -247,61 +252,100 @@ class LocalGenerator:
                 raise ValueError
         except (ValueError, UnicodeError):
             raise WorkbenchError("INVALID_GENERATION_INPUT") from None
-        prompt_sha256 = digest(
-            (manifest.prompt_prefix + prompt + manifest.prompt_suffix).encode("utf-8")
-        )
-        submitted = False
+
+    @contextmanager
+    def _admitted(self, sample=None):
+        # Its first import takes about a second, which must not count against the deadline.
+        import_module("jsonschema")
         with admission() as held, self._pool() as pool:
             try:
                 self._probe(pool)
-                ids = self._prompt_tokens(pool, prompt)
-                receipt = held.create_marker(manifest.identity(), self._peer)
-                submitted = True
-                result = self._request(
-                    pool,
-                    "/completion",
-                    {
-                        "prompt": ids,
-                        "stream": False,
-                        "n_predict": manifest.max_output_tokens,
-                        "temperature": 0,
-                        "seed": 0,
-                        "cache_prompt": False,
-                        "json_schema": schema,
-                    },
-                )
-                # A complete native response establishes request termination; it does not
-                # validate the generated schema or assertions.
-                if (
-                    not isinstance(result, dict)
-                    or result.get("model") != manifest.model_alias
-                    or result.get("stop_type") not in {"eos", "word", "limit"}
-                ):
-                    raise WorkbenchError("INFERENCE_PROTOCOL_ERROR")
-                held.remove_marker(receipt)
-                submitted = False
-                if result.get("truncated") is not False or result["stop_type"] == "limit":
-                    raise WorkbenchError("GENERATION_INCOMPLETE")
-                content = result.get("content")
-                if not isinstance(content, str) or len(content) > 65536:
-                    raise WorkbenchError("INVALID_MODEL_RESULT")
-                try:
-                    decoded = json.loads(content)
-                    Draft202012Validator(schema).validate(decoded)
-                except Exception:
-                    raise WorkbenchError("INVALID_MODEL_RESULT") from None
-                return {
-                    "output": decoded,
-                    "response_sha256": digest(content.encode()),
-                    "prompt_sha256": prompt_sha256,
-                    "generator_id": manifest.identity(),
-                }
-            except Exception as exc:
-                if submitted:
-                    raise WorkbenchError("INFERENCE_OUTCOME_UNKNOWN") from None
-                if isinstance(exc, WorkbenchError):
-                    raise
+                if sample is not None:
+                    self._prompt_tokens(pool, sample)
+            except WorkbenchError:
+                raise
+            except Exception:
                 raise WorkbenchError("INFERENCE_UNAVAILABLE") from None
+            yield lambda prompt, schema: self._submit(held, pool, prompt, schema)
+
+    def ready(self):
+        """Check and hold what every job needs: lock, peer, model and tokenizer.
+
+        The worker enters this before it claims a job. It yields a callable with the
+        signature of generate() that submits under the same admission, connection
+        and absolute deadline.
+        """
+        return self._admitted(READINESS_TEXT)
+
+    def generate(self, prompt: str, schema: dict):
+        self._check_input(prompt, schema)  # Refuse the input before any connection.
+        with self._admitted() as submit:
+            return submit(prompt, schema)
+
+    def _submit(self, held, pool, prompt, schema):
+        from jsonschema import Draft202012Validator
+
+        self._check_input(prompt, schema)
+        manifest = self.manifest
+        try:
+            ids = self._prompt_tokens(pool, prompt)
+            receipt = held.create_marker(manifest.identity(), self._peer)
+        except WorkbenchError as exc:
+            # The length belongs to the job. Everything else concerns the server.
+            if exc.code == "GENERATION_CONTEXT_EXCEEDED":
+                raise
+            raise NotSubmittedError(exc.code) from None
+        except Exception:
+            raise NotSubmittedError("INFERENCE_UNAVAILABLE") from None
+        submitted = True
+        try:
+            result = self._request(
+                pool,
+                "/completion",
+                {
+                    "prompt": ids,
+                    "stream": False,
+                    "n_predict": manifest.max_output_tokens,
+                    "temperature": 0,
+                    "seed": 0,
+                    "cache_prompt": False,
+                    "json_schema": schema,
+                },
+            )
+            # A complete native response establishes request termination; it does not
+            # validate the generated schema or assertions.
+            if (
+                not isinstance(result, dict)
+                or result.get("model") != manifest.model_alias
+                or result.get("stop_type") not in {"eos", "word", "limit"}
+            ):
+                raise WorkbenchError("INFERENCE_PROTOCOL_ERROR")
+            held.remove_marker(receipt)
+            submitted = False
+            if result.get("truncated") is not False or result["stop_type"] == "limit":
+                raise WorkbenchError("GENERATION_INCOMPLETE")
+            content = result.get("content")
+            if not isinstance(content, str) or len(content) > 65536:
+                raise WorkbenchError("INVALID_MODEL_RESULT")
+            try:
+                decoded = json.loads(content)
+                Draft202012Validator(schema).validate(decoded)
+            except Exception:
+                raise WorkbenchError("INVALID_MODEL_RESULT") from None
+            return {
+                "output": decoded,
+                "response_sha256": digest(content.encode()),
+                "prompt_sha256": digest(
+                    (manifest.prompt_prefix + prompt + manifest.prompt_suffix).encode("utf-8")
+                ),
+                "generator_id": manifest.identity(),
+            }
+        except Exception as exc:
+            if submitted:
+                raise WorkbenchError("INFERENCE_OUTCOME_UNKNOWN") from None
+            if isinstance(exc, WorkbenchError):
+                raise
+            raise WorkbenchError("INFERENCE_UNAVAILABLE") from None
 
     def reconcile(self):
         with admission(allow_uncertain=True) as held, self._pool() as pool:

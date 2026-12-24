@@ -510,7 +510,9 @@ runner mounts `/run`.
 The optional `--operational-fixture` requires both fixture flags below and all
 disposable-runner guards. It provisions the explicit shared creation profile and
 separate worker/health accounts. It also runs the local-API enrichment unit
-against a synthetic loopback backend, without testing model quality. It proves
+against a synthetic loopback backend, without testing model quality. For that unit it
+requires that a server outage and an unresolved receipt fail the tick and leave queued
+jobs ready with unchanged attempts. It proves
 failed worker authentication leaves durable jobs untouched, successful chunking,
 idle restart without duplicate rows, new-object readability and
 write/configuration denial under the actual consumer units, lexical reader

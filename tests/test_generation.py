@@ -168,6 +168,9 @@ def fixture_server(tmp_path, monkeypatch):
         state = {
             "mode": "valid",
             "busy": False,
+            "refused": set(),
+            "tokens": lambda body: [1, 3, 4],
+            "content": '{"answer":"verified"}',
             "calls": [],
             "entered": threading.Event(),
             "release": threading.Event(),
@@ -188,6 +191,9 @@ def fixture_server(tmp_path, monkeypatch):
                     self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}"
                 )
                 state["calls"].append((self.path, body))
+                if self.path in state["refused"]:
+                    self.send_error(503)
+                    return
                 if self.path == "/props":
                     value = {
                         "model_path": str(model),
@@ -197,7 +203,7 @@ def fixture_server(tmp_path, monkeypatch):
                 elif self.path == "/slots":
                     value = [{"is_processing": state["busy"]}]
                 elif self.path == "/tokenize":
-                    value = {"tokens": [1, 3, 4]}
+                    value = {"tokens": state["tokens"](body)}
                 elif self.path == "/completion":
                     if state["mode"] == "hold":
                         state["entered"].set()
@@ -207,7 +213,7 @@ def fixture_server(tmp_path, monkeypatch):
                         return
                     value = {
                         "model": "synthetic",
-                        "content": '{"answer":"verified"}',
+                        "content": state["content"],
                         "stop_type": "eos",
                         "truncated": False,
                     }

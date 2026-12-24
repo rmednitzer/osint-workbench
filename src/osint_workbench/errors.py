@@ -9,6 +9,10 @@ class WorkbenchError(Exception):
         super().__init__(code)
 
 
+class NotSubmittedError(WorkbenchError):
+    """A backend or custody fault before a request was reserved: nothing was sent."""
+
+
 class SourceHTTPError(WorkbenchError):
     """Sanitized retry metadata; exception args/repr contain only a fixed code."""
 

@@ -141,6 +141,16 @@ competing records and reviewers, incomplete or failed checks, removals,
 credential separation, retirement, purge and checkpoint restore. Format-specific
 parsers, regulatory semantics and publication receipts stay open.
 
+### Readiness before a local enrichment claim
+
+[ADR-0069](../adr/0069-readiness-before-claim.md) maps to subsets of E25, E26 and
+E46. `tests/test_enrichment_admission.py` uses real HTTP and Unix-socket servers,
+worker processes that are killed and the actual worker login. It covers each shared
+fault before the claim, a fault that appears after it, refusals of the job itself and
+the job of a killed worker for both adapters. The service acceptance repeats a server
+outage and an unresolved receipt under the installed unit. Other crash points of E25,
+fairness between generators and the behaviour of real inference servers stay open.
+
 ## Test strata and proof limits
 
 Unit/property/parser tests establish narrow functional boundaries. Integration tests use real disposable PostgreSQL, evidence stores, job workers, actual installed adapters and HTTP fixtures. Full E2E installs built wheel/container artifacts, uses a real MCP client, real local generation/embedding/rerank models and the complete data-to-product path. Provider fixture E2E runs actual client code against a fake server; live-provider verification is separate and pending. GPU-specific claims need actual declared hardware; CPU evidence cannot prove GPU behaviour. Static/source assertions and schema success do not establish semantic quality.

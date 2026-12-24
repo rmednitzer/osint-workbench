@@ -1,6 +1,7 @@
 """Quote-located model proposals, explicit reviews and deterministic cited digests."""
 
 import json
+from contextlib import ExitStack
 from datetime import UTC, datetime
 from typing import Final, Literal
 
@@ -11,7 +12,7 @@ from pydantic import Field, ValidationError, model_validator
 from .cloud import GovernedGenerator
 from .contracts import Digest, Identifier, StrictModel
 from .database import Database
-from .errors import WorkbenchError
+from .errors import NotSubmittedError, WorkbenchError
 from .evidence import EvidenceStore
 from .jobs import Jobs
 from .lifecycle import assert_document_visible
@@ -84,18 +85,24 @@ def enqueue(
 
 
 def enrich_batch(db, store, generator, *, max_jobs=4):
-    """One bounded exact-generator tick; failure never dispatches another claim."""
+    """One bounded exact-generator tick.
+
+    It stops at the first failed job, and at a condition that would stop every job.
+    """
     if not isinstance(generator, LocalApiGenerator):
         raise WorkbenchError("LOCAL_API_BATCH_REQUIRED")
     if type(max_jobs) is not int or not 1 <= max_jobs <= 32:
         raise WorkbenchError("INVALID_WORK_LIMIT")
     counts = {"proposed": 0, "abstained": 0, "failed": 0, "superseded": 0}
-    idle = False
+    idle, blocked = False, None
     for _ in range(max_jobs):
         result = enrich_once(db, store, generator)
         status = result["status"]
         if status == "idle":
             idle = True
+            break
+        if status == "blocked":
+            blocked = result["error"]
             break
         counts[status] += 1
         if status == "failed":
@@ -108,16 +115,40 @@ def enrich_batch(db, store, generator, *, max_jobs=4):
         "idle_observed": idle,
         "limit_reached": attempted == max_jobs,
         "stopped_on_failure": bool(counts["failed"]),
+        "blocked": blocked,
     }
 
 
 def enrich_once(db: Database, store: EvidenceStore, generator: Generator):
-    jobs = Jobs(db)
-    job = jobs.claim(
-        kinds=[_kind(generator)], lease_seconds=min(3600, generator.manifest.timeout_seconds + 120)
-    )
-    if job is None:
-        return {"status": "idle"}
+    """Process one job, or report "idle" or "blocked" without claiming one."""
+    jobs, kinds = Jobs(db), [_kind(generator)]
+    with ExitStack() as held:
+        local = hasattr(generator, "ready")
+        generate = generator.generate
+        if local:
+            # A claim uses an attempt that the worker role cannot return. Check
+            # what would stop every job first, and hold it for the claimed one.
+            if not jobs.claimable(kinds=kinds):
+                return {"status": "idle"}
+            try:
+                store.require_readable()
+                generate = held.enter_context(generator.ready())
+            except WorkbenchError as exc:
+                return {"status": "blocked", "error": exc.code}
+        job = jobs.claim(
+            kinds=kinds, lease_seconds=min(3600, generator.manifest.timeout_seconds + 120)
+        )
+        if job is None:
+            return {"status": "idle"}
+        return _process(db, store, generator, jobs, job, generate, held, local=local)
+
+
+# Local work that lost a race with maintenance is safe to repeat. Remote dispatch
+# keeps its own terminal rules (see docs/cloud-routes.md).
+_LOCAL_RETRY = {"LIFECYCLE_BUSY", "EVIDENCE_STORE_BUSY"}
+
+
+def _process(db, store, generator, jobs, job, generate, held, *, local):
     try:
         payload = EnrichmentInput.model_validate(job["payload"])
         if payload.generator_id != generator.manifest.identity():
@@ -153,7 +184,8 @@ def enrich_once(db: Database, store: EvidenceStore, generator: Generator):
                     "task": "structured_extraction",
                     "data_class": payload.data_class,
                 }
-            result = generator.generate(prompt, Proposals.model_json_schema(), **arguments)
+            result = generate(prompt, Proposals.model_json_schema(), **arguments)
+        held.close()  # Release shared admission before the database work.
         proposals = Proposals.model_validate(result["output"])
         validated = []
         for proposal in proposals.claims:
@@ -233,6 +265,7 @@ def enrich_once(db: Database, store: EvidenceStore, generator: Generator):
             "proposals": len(validated),
         }
     except Exception as exc:
+        held.close()
         code = (
             exc.code
             if isinstance(exc, WorkbenchError)
@@ -249,8 +282,9 @@ def enrich_once(db: Database, store: EvidenceStore, generator: Generator):
                 job["job_id"],
                 job["fence"],
                 code,
-                retryable=code
-                in {"INFERENCE_BUSY", "INFERENCE_UNAVAILABLE", "ENRICHMENT_BACKEND_FAILURE"},
+                retryable=isinstance(exc, NotSubmittedError)
+                or code in {"INFERENCE_BUSY", "INFERENCE_UNAVAILABLE", "ENRICHMENT_BACKEND_FAILURE"}
+                or (local and code in _LOCAL_RETRY),
             )
         except WorkbenchError as stale:
             if stale.code != "STALE_JOB_LEASE":

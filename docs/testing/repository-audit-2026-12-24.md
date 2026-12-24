@@ -17,7 +17,7 @@ the [backlog](../implementation-backlog.md) carries each of them.
 - The baseline passes its required hosted verification on both supported platforms,
   and its signed artifacts can be reproduced byte for byte.
 - One code defect is rated high: a refused inference admission consumes the
-  enrichment queue ([INF-1](../implementation-backlog.md#inf-1-refused-admission-consumes-the-enrichment-queue)).
+  enrichment queue ([INF-1](../adr/0069-readiness-before-claim.md)).
 - Two runbook errors were rated high and are corrected. Operators following them
   would have given an unattended worker the wrong database role, or run enrichment
   commands that always fail.
@@ -302,3 +302,9 @@ Added after the audit. The text above is unchanged.
   the second one Ubuntu 24.04 had a `noexec` `/run`, which supports the inference above.
 - This closes OPS-9 and OPS-2. The [receipt](service-acceptance-2026-12-24.json) holds
   the facts.
+- [ADR-0069](../adr/0069-readiness-before-claim.md) closes INF-1 and INF-2. Local
+  enrichment now checks the lock, the receipt, the server and the evidence store before
+  it claims a job. The backlog sections of both items are gone, so the link of INF-1
+  under "Result" now leads to that decision. Nothing else above this note changed.
+- The same work found JOB-9. With an empty evidence directory, one tick of the chunk
+  worker failed all four queued jobs with `EVIDENCE_UNAVAILABLE`.

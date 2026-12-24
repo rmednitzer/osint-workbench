@@ -1700,7 +1700,7 @@ def local_api_service_acceptance(owned):
     with psycopg.connect(FIXTURE_ADMIN_DSN) as conn:
         document = conn.execute("SELECT document_id FROM ow.active_documents LIMIT 1").fetchone()[0]
     calls = []
-    mode = {"ambiguous": False}
+    mode = {"ambiguous": False, "unavailable": False}
     token = "synthetic-local-api-credential"
 
     class Handler(BaseHTTPRequestHandler):
@@ -1724,6 +1724,9 @@ def local_api_service_acceptance(owned):
         def do_GET(self):
             if not self.authorized() or self.path != "/v1/models":
                 self.send_error(403)
+                return
+            if mode["unavailable"]:
+                self.send_error(503)
                 return
             self.reply({"data": [{"id": "synthetic"}]})
 
@@ -1840,6 +1843,15 @@ def local_api_service_acceptance(owned):
                     return result
             raise Rejected("ENRICH_TICK_NOT_OBSERVED")
 
+        def held_back(result, code, job):
+            """The tick names the condition and the queued job keeps every attempt."""
+            with psycopg.connect(FIXTURE_ADMIN_DSN) as conn:
+                row = conn.execute(
+                    "SELECT status,attempt FROM ow.jobs WHERE job_id=%s", (job,)
+                ).fetchone()
+            observed = (result["blocked"], result["attempted"], result["failed"], row)
+            return observed == (code, 0, 0, ("ready", 0))
+
         for operation in ("service-one", "service-two", "service-three"):
             enqueue(operation)
         other = LocalApiGenerator(manifest.model_copy(update={"qualification_sha256": "c" * 64}))
@@ -1861,9 +1873,17 @@ def local_api_service_acceptance(owned):
         require(len(calls) == before, "ENRICH_MISSING_CREDENTIAL_DISPATCHED")
         write_private(credential, token)
         require(tick()["abstained"] == 1, "ENRICH_CREDENTIAL_RECOVERY_FAILED")
+        mode["unavailable"] = True
+        waiting = enqueue("outage-recovery")
+        require(
+            held_back(tick(failed=True), "LOCAL_API_HTTP_FAILURE", waiting),
+            "ENRICH_OUTAGE_USED_A_JOB",
+        )
+        mode["unavailable"] = False
+        require(tick()["abstained"] == 1, "ENRICH_OUTAGE_RECOVERY_FAILED")
         mode["ambiguous"] = True
         enqueue("uncertain-one")
-        enqueue("uncertain-two")
+        waiting = enqueue("uncertain-two")
         failed = tick(failed=True)
         require(
             failed["attempted"] == 1 and failed["stopped_on_failure"],
@@ -1871,9 +1891,10 @@ def local_api_service_acceptance(owned):
         )
         before = len(calls)
         restarted = tick(failed=True)
+        require(len(calls) == before, "ENRICH_RESTART_REDISPATCHED_UNCERTAINTY")
         require(
-            restarted["attempted"] == 1 and restarted["failed"] == 1 and len(calls) == before,
-            "ENRICH_RESTART_REDISPATCHED_UNCERTAINTY",
+            held_back(restarted, "INFERENCE_OUTCOME_UNKNOWN", waiting),
+            "ENRICH_RESTART_USED_A_JOB",
         )
         require(
             ENRICH_STATE.stat().st_uid == account.pw_uid
@@ -1885,6 +1906,7 @@ def local_api_service_acceptance(owned):
             "local_api_service_uid_and_credential": True,
             "local_api_batch_cap_and_identity": True,
             "local_api_credential_refusal_and_recovery": True,
+            "local_api_outage_leaves_jobs_unclaimed": True,
             "local_api_uncertainty_survives_service_restart": True,
             "local_api_model_quality_tested": False,
         }

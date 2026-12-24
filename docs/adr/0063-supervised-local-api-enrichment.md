@@ -52,3 +52,7 @@ not a writer login. It holds only `ow_local_enricher`, is passed as
 of class `local` for its exact `document.enrich/GENERATOR_SHA256` kind. The worker
 refuses a writer login. See
 [runtime capabilities](../operational-profile.md#runtime-capabilities-and-evidence-allocation).
+
+Since [ADR-0069](0069-readiness-before-claim.md) a tick checks the evidence root,
+admission and the server before it claims a job. A tick that finds one of them
+unusable claims nothing, names the cause in `blocked` and exits nonzero.

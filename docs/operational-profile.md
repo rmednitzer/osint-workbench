@@ -48,6 +48,13 @@ Explicit [chunk operations and receipts](workflows.md#explicit-chunk-recovery-an
 allow writer-requested recovery without resetting earlier jobs. `work-once`
 reports the downstream disposition; bounded `work` retains aggregate tick counts.
 
+The chunk worker claims a job before it opens the evidence store. If the store is
+unmounted or unreadable, each tick fails up to 32 jobs for good with
+`EVIDENCE_UNAVAILABLE`. Stop `osint-workbench-work.timer` before you unmount or move the
+store. To redo the work for a document, use
+[`chunk enqueue`](workflows.md#explicit-chunk-recovery-and-receipts) with a new
+`--operation-id`. Tracked as JOB-9 in the [backlog](implementation-backlog.md).
+
 `document.chunked` events remain queued for future consumers. Do not delete
 them or count them as processed merely to make a queue chart green. Health's
 pending threshold counts ready and running jobs of **all** kinds, so it rises by
@@ -208,7 +215,7 @@ report as a failure.
 | `HEALTH_SOURCE_STALE` | A source is marked stale or its success is older than the limit | As above; retain the last good evidence |
 | `HEALTH_SOURCE_ERROR` | A source has a recorded error, including `API_PARTIAL` | Inspect acquisition receipts and transport; retain the last good evidence |
 | `HEALTH_SOURCE_CLOCK_SKEW` | A recorded success is in the future | Reconcile the database clock and recorded state before trusting freshness |
-| `HEALTH_PENDING_JOBS_EXCEEDED` | Ready plus running jobs exceed the limit | Check job kinds, worker ticks and lease state |
+| `HEALTH_PENDING_JOBS_EXCEEDED` | Ready plus running jobs exceed the limit | Check job kinds, worker ticks and lease state. An enrichment tick that cannot use its server claims nothing and names the cause in `blocked` |
 | `HEALTH_FAILED_JOBS_EXCEEDED` | Failed jobs exceed the limit | See failed jobs below |
 | `HEALTH_RETRIEVAL_UNAVAILABLE` | Required retrieval is missing or incompatible | Inspect manifest and generation compatibility; use labelled lexical fallback if policy allows it |
 | `HEALTH_INDEX_NOT_CURRENT` | Heads changed since the generation or cannot be compared | Review build limits, then rebuild and activate |
@@ -270,6 +277,11 @@ not expand the core chunk worker, approve proposals, qualify a useful model or
 close the full enrichment/domain roadmap. Its persistent uncertainty and loaded
 credential custody require separate provisioning; the timer is never enabled by
 installation. Current revision-bound service evidence belongs in STATUS.
+
+An unreachable server, an unresolved receipt or an unreadable evidence store fails
+the unit and leaves the queue as it is. `failed_jobs` then stays the same and
+`pending_jobs` can grow, so monitor the state of the unit as well. The tick prints the
+code in `blocked` to the journal.
 
 
 ## Runtime capabilities and evidence allocation

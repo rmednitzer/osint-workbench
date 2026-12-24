@@ -87,7 +87,8 @@ osint-workbench enrich work-once --local-api-manifest /private/local-api.json
 The `OW_ENRICHMENT_DSN` login holds only `ow_local_enricher` and has an
 `ow.worker_kinds` row of class `local` for this generator, inserted by the
 database administrator ([runtime capabilities](operational-profile.md#runtime-capabilities-and-evidence-allocation)).
-`work-once` exits 0 after it records a failed job, so read `status` in the output.
+`work-once` also exits 0 after a failed job or when it is `blocked`, so read
+`status` in the output.
 Enrichment refuses a document over 16000 code points
 (`ENRICHMENT_DOCUMENT_LIMIT`), whatever the manifest input budget allows.
 
@@ -96,29 +97,41 @@ A local API manifest does not select a cloud fallback. Workers claim only jobs
 with its exact generator identity. Changing the endpoint, qualification, model,
 trust or budgets creates another identity; old jobs are not rerouted. Credential
 value/reference rotation alone does not select another identity. Unclassified
-or denied input makes no API request. Existing accepted-job deduplication is not
+or denied input is never sent to the API. Existing accepted-job deduplication is not
 a reset command. Enrichment enqueue reports `job_status`, `enqueue_effect` and
 `requeued=false` from the same SQL statement. `terminal_preserved` means the
 existing succeeded/failed/cancelled job was retained; `pending_or_running` reports
 nonterminal work, not a new-dispatch promise. Later transitions can change that
 state. Use a new intentional `--operation-id` to request a new operation.
 
-A worker claims the job before it contacts the backend. Most failures before
-submission therefore fail that job terminally although no prompt was sent.
-Examples are an unreachable server (`LOCAL_API_UNAVAILABLE`), a non-200 answer to
-the model probe (`LOCAL_API_HTTP_FAILURE`), a missing alias
-(`LOCAL_API_MODEL_UNAVAILABLE`), a denied data class, or an unusable credential or
-CA file. Among admission refusals only `INFERENCE_BUSY` returns the job to the
-queue, and each such claim uses one of its five attempts. The timer
-keeps firing during an outage, so the supervised service loses about one queued job
-every 30 seconds. Stop the timer before you restart or upgrade the model server.
-Re-enqueue a failed document with a new `--operation-id`. Tracked as INF-2 in the
-[backlog](implementation-backlog.md).
+When a job is due, a worker first checks what would stop every job. It claims a job
+only if all of these checks pass:
 
-The model-list probe checks the exact alias without submitting generation.
+| Check | Codes if it fails |
+| --- | --- |
+| The evidence store is readable and not empty | `EVIDENCE_UNAVAILABLE`, `EVIDENCE_STORE_BUSY` |
+| The credential and the CA file can be used | `CREDENTIAL_UNAVAILABLE`, `CREDENTIAL_UNSAFE`, `CREDENTIAL_INVALID`, `LOCAL_API_TRUST_INVALID` |
+| Admission is free and no receipt is unresolved | `INFERENCE_BUSY`, `INFERENCE_OUTCOME_UNKNOWN`, `INFERENCE_LOCK_UNSAFE` |
+| The server answers in time and lists the configured alias | `LOCAL_API_UNAVAILABLE`, `LOCAL_API_HTTP_FAILURE`, `LOCAL_API_MODEL_UNAVAILABLE` |
+
+If a check fails, `work-once` prints `{"status": "blocked", "error": "CODE"}`. No job
+is claimed and no attempt is used, so the queue continues when the cause is gone. An
+outage of the server therefore costs no queued job. Before planned work on the
+server, still stop the timer and let a running tick finish: a server that stops
+during a request leaves an uncertain outcome. The reasons are in
+[ADR-0069](adr/0069-readiness-before-claim.md).
+
+After the claim, a refusal that belongs to the job is terminal. Examples are a denied
+data class, a missing evidence object and an invalid answer. A fault between the claim
+and the request returns the job to the queue with a delay and uses one of its five
+attempts. To redo a failed job, enqueue its document with a new `--operation-id`.
+
+The model-list probe checks the exact alias without submitting generation. It runs
+before the claim and carries the credential but no job data.
 The POST uses non-streaming structured chat, a fixed system message and separate
-user input, bounded input/request/response bytes, an output-token request and one
-absolute network deadline. No tools/functions or automatic retries are sent.
+user input, bounded input/request/response bytes and an output-token request. One
+absolute deadline of `timeout_seconds` covers the probe, the claim, the evidence
+reads and the POST. No tools/functions or automatic retries are sent.
 Application byte bounds are not a server memory quota or context-fit proof.
 Complete output must have one matching-model choice and a recognized terminal
 reason. Truncation, refusal, tool calls and invalid schema accept no proposals.
@@ -138,18 +151,14 @@ blocked even after the worker dies. A terminal application validation/refusal
 error after a recognized completion releases admission. Job fencing still
 prevents obsolete/cancelled results from being accepted.
 
-**An unresolved receipt consumes the queue.** A worker claims a job before it
-checks the receipt. While the receipt exists, every `enrich work` tick and every
-`enrich work-once` claims one more queued job of its generator, sends nothing,
-and fails that job terminally with `INFERENCE_OUTCOME_UNKNOWN`. The timer keeps
-firing after a failed tick, so the supervised service loses about one queued job
-every 30 seconds. This applies to any generator that uses the same lock path.
-Stop dispatch first, then reconcile. Tracked as INF-1 in the
-[backlog](implementation-backlog.md).
+**An unresolved receipt stops all enrichment on this lock path until you resolve
+it.** Each tick with due work ends as `blocked` with `INFERENCE_OUTCOME_UNKNOWN` and
+the unit fails. Nothing is claimed or sent, so queued jobs stay as they are and you
+can take the time that the evidence needs. The job that was sent has failed with the
+same code. If its worker was killed, that job is still `running`.
 
-1. Stop the timer and every other worker that uses this lock path, including
-   manual `enrich work-once` loops. Wait until `systemctl is-active` prints
-   `inactive` or `failed`. It prints `activating` while a tick runs.
+1. Optional: stop the timer, so that no further failed tick is recorded. The queue
+   does not depend on it. `systemctl is-active` prints `activating` while a tick runs.
 
    ```sh
    sudo systemctl disable --now osint-workbench-enrich-local-api.timer
@@ -168,16 +177,14 @@ Stop dispatch first, then reconcile. Tracked as INF-1 in the
    `operation_id` and `generator_id` first. For manual runs, the receipt is
    `$OW_INFERENCE_LOCK.unknown` (by default
    `/tmp/ow-inference-<uid>.lock.unknown`). Run the same command without `sudo`,
-   with your lock path and manifest.
+   with your lock path and manifest. `INFERENCE_BUSY` means that another process
+   holds the lock at that moment. Repeat the command.
 
-   A job left `running` by a killed worker is claimed again after its lease (the
-   manifest timeout plus 120 seconds). If the receipt is resolved by then, the
-   worker sends it again. To prevent that, cancel it before you reconcile:
-   `osint-workbench job cancel JOB_ID` (`OW_WRITER_DSN`). For a local API request,
-   `JOB_ID` is the receipt's `operation_id`, and `job inspect JOB_ID` shows its
-   status. A cancelled job is not in the list of step 4. Before you cancel, note
-   its `document_id` with the step 4 query, using `status = 'running'` and no
-   `last_error` condition.
+   The resolution closes this operation: it is never sent again. If its job is still
+   `running`, the next tick after its lease (the manifest timeout plus 120 seconds)
+   claims it, fails it with `INFERENCE_OUTCOME_UNKNOWN` and exits 1. Later ticks
+   continue with the queue. To keep the job out of the failed-job count, cancel it
+   before you reconcile: `osint-workbench job cancel REQUEST_UUID` (`OW_WRITER_DSN`).
 
    For the supervised service:
 
@@ -191,33 +198,34 @@ Stop dispatch first, then reconcile. Tracked as INF-1 in the
      --termination-evidence-sha256 EVIDENCE_SHA256
    ```
 
-4. List the failed jobs. No CLI command lists jobs, so query the database with
-   the writer login (`OW_WRITER_DSN`). Keep its password in a password file, not
-   on the command line. `GENERATOR_SHA256` is the `generator_id` of the affected
-   worker. If several generators share the lock path, repeat the query for each.
+4. Find the document of the job. Its `job_id` equals `REQUEST_UUID`. No CLI command
+   shows the document of a job, so query the database with the writer login
+   (`OW_WRITER_DSN`). Keep its password in a password file, not on the command line.
 
    ```sh
    # OW_WRITER_DSN
-   psql "$OW_WRITER_DSN" -v kind=document.enrich/GENERATOR_SHA256 <<'SQL'
-   SELECT job_id, payload->>'document_id' AS document_id,
+   psql "$OW_WRITER_DSN" -v job=REQUEST_UUID <<'SQL'
+   SELECT status, last_error, payload->>'document_id' AS document_id,
           payload->>'data_class' AS data_class,
           payload->>'operation_id' AS operation_id
-   FROM ow.jobs
-   WHERE kind = :'kind' AND status = 'failed'
-     AND last_error = 'INFERENCE_OUTCOME_UNKNOWN'
-   ORDER BY updated_at;
+   FROM ow.jobs WHERE job_id = :'job';
    SQL
    ```
 
-   The job whose `job_id` equals `REQUEST_UUID` was submitted and its outcome is
-   unknown. Jobs that failed only because the receipt existed were never sent.
-   The list also includes jobs from earlier incidents.
+   Versions before [ADR-0069](adr/0069-readiness-before-claim.md) gave the same code
+   to queued jobs that were never sent. To list every job with this code, replace the
+   last line of the query. `GENERATOR_SHA256` is the `generator_id` of the worker:
 
-5. Re-enqueue each document you still want, with its data class and a new
-   `--operation-id` (letters, digits, `_` and `-`, starting with a letter or
+   ```sql
+   FROM ow.jobs WHERE kind = 'document.enrich/GENERATOR_SHA256'
+     AND status = 'failed' AND last_error = 'INFERENCE_OUTCOME_UNKNOWN';
+   ```
+
+5. If you still want the result, enqueue the document again with its data class and
+   a new `--operation-id` (letters, digits, `_` and `-`, starting with a letter or
    digit, at most 96 characters). Without a new ID the enqueue reports
-   `terminal_preserved` and nothing runs. One new ID per incident can serve all
-   documents. Use a manifest that yields the same `generator_id`.
+   `terminal_preserved` or `pending_or_running` and adds no job. Use a manifest that
+   yields the same `generator_id`.
 
    ```sh
    # OW_WRITER_DSN
@@ -225,10 +233,10 @@ Stop dispatch first, then reconcile. Tracked as INF-1 in the
      --document-id DOCUMENT_SHA256 --data-class public --operation-id after-incident-1
    ```
 
-6. Re-enable the timer with
+6. If you stopped the timer, enable it again with
    `sudo systemctl enable --now osint-workbench-enrich-local-api.timer`.
 
-Failed jobs stay failed after re-enqueueing and remain in the `failed_jobs` count
+The failed job stays failed after re-enqueueing and remains in the `failed_jobs` count
 of [aggregate health](operational-profile.md#aggregate-health). Expect
 `HEALTH_FAILED_JOBS_EXCEEDED` if the count exceeds `--max-failed-jobs`
 (`OW_HEALTH_MAX_FAILED_JOBS` in the health unit). Raising that limit is an
@@ -244,7 +252,9 @@ the identical evidence digest. Conflicting, unsafe or partial audit records stay
 blocked and require private operator recovery. Preserve audit records under the
 operator's retention/backup policy; they are not checkpointed or shared through
 MCP. A resolved marker does not reset/retry the failed job or authenticate an
-independent assertion reviewer.
+independent assertion reviewer. Keep the records in the lock directory: the worker
+reads them there before it reserves a request, and without its record the job of a
+killed worker would be sent again.
 
 [Native marker custody](inference-marker-safety.md) still assumes cooperating
 trusted processes sharing one stable lock path. It is not a same-UID sandbox or
@@ -258,11 +268,14 @@ and resolve API receipts using this version; older clients refuse the new format
 `enrich work --local-api-manifest /private/local-api.json --max-jobs 4` processes
 only already-enqueued jobs for that exact generator identity. The limit accepts
 1–32 claims and defaults to 4. Native/cloud batch selection is refused; their
-existing work-once commands remain separate. The tick stops on the first failed
-job and exits 1. Earlier accepted proposals/abstentions stay committed. Its JSON
-contains aggregate counts only. `idle_observed` is a bounded claim observation;
-`limit_reached` means the claim cap was reached, not that another job exists.
-Neither is an empty-queue guarantee. No tick enqueues, resets or approves work.
+existing work-once commands remain separate. The tick stops at the first failed job
+or [failed check before a claim](#enqueue-and-work) and then exits 1. Earlier accepted
+proposals/abstentions stay committed. Its JSON contains aggregate counts and
+`blocked`, which is null or the code of the failed check. Watch the state of the unit,
+because `failed_jobs` does not rise in an outage. `idle_observed` is a bounded
+observation of due work; `limit_reached` means the claim cap was reached, not that
+another job exists. Neither is an empty-queue guarantee. No tick enqueues, resets or
+approves work.
 
 The opt-in `osint-workbench-enrich-local-api.service` and matching timer require:
 

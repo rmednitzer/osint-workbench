@@ -17,8 +17,8 @@ authority: change this page together with any command, credential or default.
 
 | Exit status | Meaning |
 | --- | --- |
-| 0 | The command completed. Read the JSON before treating it as success: `work-once` and `enrich work-once` also exit 0 after recording a failed job, and `observation record` exits 0 after storing an ineligible observation |
-| 1 | An error code was printed, or the printed result itself reports failure: a failed source in `collect`, a failed job in `work` or `enrich work`, `health` not ready, `diagnose --check-reader` without a compatible reader, `evaluate local` not completed |
+| 0 | The command completed. Read the JSON before treating it as success: `work-once` and `enrich work-once` also exit 0 after recording a failed job, `enrich work-once` also when it is `blocked`, and `observation record` exits 0 after storing an ineligible observation |
+| 1 | An error code was printed, or the printed result itself reports failure: a failed source in `collect`, a failed job in `work` or `enrich work`, an `enrich work` tick that was `blocked`, `health` not ready, `diagnose --check-reader` without a compatible reader, `evaluate local` not completed |
 | 2 | `evaluate replay` or `evaluate local` missed the suite's targets. The argument parser also uses 2 for an unknown command or option |
 
 | Common code | First thing to check |
@@ -28,7 +28,7 @@ authority: change this page together with any command, credential or default.
 | `MODEL_CONFIGURATION_UNAVAILABLE`, `MODEL_CONFIGURATION_INVALID`, `MODEL_CONFIGURATION_TOO_LARGE` | A model manifest, `collect-api` source file or cloud policy file cannot be opened, is not a regular file, or exceeds 64 KiB. The error does not name the file |
 | `UNSAFE_READER_IDENTITY`, `UNSAFE_COLLECTOR_IDENTITY`, `UNSAFE_WORKER_IDENTITY`, `UNSAFE_REVIEWER_IDENTITY` | The login has the wrong group, an extra group or a broadened grant |
 | `LIFECYCLE_BUSY` | A migration, lifecycle change, purge or garbage collection holds the database admission lock |
-| `INFERENCE_BUSY`, `INFERENCE_OUTCOME_UNKNOWN` | Another process holds [host-local inference admission](inference-marker-safety.md), or an earlier local request has [no confirmed outcome](local-inference-api.md#ambiguous-outcome-and-explicit-resolution) |
+| `INFERENCE_BUSY`, `INFERENCE_OUTCOME_UNKNOWN` | Another process holds [host-local inference admission](inference-marker-safety.md), or an earlier local request has [no confirmed outcome](local-inference-api.md#ambiguous-outcome-and-explicit-resolution). Enrichment reports either code as `blocked` and claims no job |
 | `BACKEND_UNAVAILABLE` | Any unclassified failure, including an unreachable database, missing migration or missing grant. Inspect the database log privately |
 
 ## Database credentials
@@ -94,7 +94,7 @@ These commands open no database: `diagnose` without `--check-reader`, every
 | `index build` | Read | Embed current documents into a new [retrieval generation](local-retrieval.md) |
 | `index activate` | None | Make a complete generation current |
 | `enrich enqueue` | None | Queue extraction for one document under a [native](local-intelligence.md), [local API](local-inference-api.md) or [cloud](cloud-routes.md) generator |
-| `enrich work-once`, `enrich work` | Read | Run queued extraction. `work` accepts only a local API manifest and 1 to 32 claims, default 4 |
+| `enrich work-once`, `enrich work` | Read | Run queued extraction. `work` accepts only a local API manifest and 1 to 32 claims, default 4. A local worker claims a job only after [its checks](local-inference-api.md#enqueue-and-work) pass |
 | `enrich reconcile` | None | Resolve or report an [uncertain local request](inference-marker-safety.md) |
 | `review` | None | Accept or reject one [assertion](reviewer-authority.md) |
 | `briefing create`, `briefing show` | Read for `show` | Build or read a [cited digest](local-intelligence.md#briefing-coverage) |

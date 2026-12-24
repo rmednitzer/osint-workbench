@@ -16,6 +16,12 @@ Tokenizers 0.23.3 still requires the separate upstream notice.
 
 ## Evidence and verification
 
+The [readiness review](../testing/readiness-before-claim-wheel-2026-12-24.json)
+covers the application wheel of [ADR-0069](../adr/0069-readiness-before-claim.md). It
+compares all 70 members with the signed main build of `0dd3fa53`. Eight application
+modules and their RECORD entries changed. METADATA, licence text and the empty ELF set
+are unchanged.
+
 The [2026-12-24 documentation review](../testing/audit-documentation-wheel-2026-12-24.json)
 covers the next application wheel. It compares all 70 members with the signed main
 build of `e9482111`. Only the README inside METADATA and its RECORD entry changed.

@@ -1161,6 +1161,22 @@ the runner context and the owner; neither can recall a published address.
 | --- | --- | --- | --- |
 | U112 | CA9/P: treat matching template bytes or a `diagnose` report as deployment conformance, service health or qualification | H2,H5; C112 report fixed states only and keep file match, configuration presence, reader compatibility, health and qualification distinct | A drop-in outside the selected set, or the loaded manager state, changes behaviour while bytes match; `tests/test_deployment_templates.py`, `tests/test_diagnostics.py` |
 
+## Readiness before a local enrichment claim (ADR-0069)
+
+[ADR-0069](../adr/0069-readiness-before-claim.md) refines CA10 (claim a job) and CA11
+(admit work to a shared model) under SC6 and SC7 for the two local adapters. A claim
+has an effect that the worker cannot undo: it uses one attempt of the job.
+
+| UCA | Contextual unsafe control action | Hazard / constraint | Scenario and verification |
+| --- | --- | --- | --- |
+| U113 | CA10/P or T: claim a job while admission, an unresolved receipt, the server or the evidence store would stop every job | H6; C113 check these conditions before the claim and hold them for the claimed job; a fault before submission never ends a job at once | A receipt or an outage lasts for hours while the timer keeps ticking; `tests/test_enrichment_admission.py`: each shared fault leaves every job ready with unchanged attempts |
+| U114 | CA10/P: send the job of a killed worker again under the same operation after an operator attested the end of its first request | H9; C114 one attestation covers one request, so an operation with a resolution record is never reserved again; a native repeat needs termination that the server confirms | The repeated request ends uncertain again, its existing record cannot take new evidence and the lock stays blocked; same file: a killed worker for each adapter |
+| U115 | CA10/N: leave the queue alone during a fault without reporting it, so that a stopped pipeline looks idle | H2,H6; C115 name the cause in `blocked`, exit nonzero from the supervised tick and keep the jobs in the pending count | A monitor that reads only the failed-job count sees no change; same file and the service acceptance |
+
+The check is an observation, not a reservation of the server. A fault that starts after
+it still costs an attempt. The probe sends the credential to the one destination that the
+manifest fixes, before the data class of the job is known, and it carries no job data.
+
 ## AI and MCP threat list mapping (2026-12-24)
 
 This note maps existing analysis to [published list identifiers](../references.md#s9).

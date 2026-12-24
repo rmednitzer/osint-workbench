@@ -7,6 +7,8 @@ import ssl
 import stat
 import time
 import uuid
+from contextlib import contextmanager
+from importlib import import_module
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -15,7 +17,7 @@ from pydantic import ConfigDict, Field, field_validator, model_validator
 
 from .contracts import Digest, StrictModel
 from .credentials import CredentialRef, resolve_credential
-from .errors import WorkbenchError
+from .errors import NotSubmittedError, WorkbenchError
 from .fetch import _remaining, _Stream
 from .inference_state import admission
 from .text import digest
@@ -220,7 +222,8 @@ class LocalApiGenerator:
                 data.extend(block)
             return _json(data)
 
-    def generate(self, prompt, schema, *, operation):
+    def _body(self, prompt, schema, operation):
+        """Refuse or serialize the input of one job, without credential or network."""
         from jsonschema import Draft202012Validator
 
         manifest = self.manifest
@@ -272,10 +275,23 @@ class LocalApiGenerator:
             ).encode()
             if len(body) > MAX_REQUEST:
                 raise WorkbenchError("LOCAL_API_INPUT_LIMIT")
+            return body
         except WorkbenchError:
             raise
         except Exception:
             raise WorkbenchError("INVALID_GENERATION_INPUT") from None
+
+    @contextmanager
+    def ready(self):
+        """Check and hold what every job needs: credential, trust, lock and model.
+
+        The worker enters this before it claims a job. It yields a callable with the
+        signature of generate() that submits under the same admission, connection
+        and absolute deadline.
+        """
+        # Its first import takes about a second, which must not count against either.
+        import_module("jsonschema")
+        manifest = self.manifest
         credential = resolve_credential(manifest.credential) if manifest.credential else None
         headers = (
             []
@@ -285,12 +301,12 @@ class LocalApiGenerator:
         trust = _trust(manifest)
         part, _ = _endpoint(manifest.endpoint)
         origin = part.scheme + "://" + part.netloc
-        submitted = False
+        deadline = time.monotonic() + manifest.timeout_seconds
         with (
             admission() as held,
             httpcore.ConnectionPool(
                 ssl_context=trust,
-                network_backend=_Backend(manifest, time.monotonic() + manifest.timeout_seconds),
+                network_backend=_Backend(manifest, deadline),
                 max_connections=1,
                 max_keepalive_connections=1,
                 retries=0,
@@ -307,60 +323,90 @@ class LocalApiGenerator:
                     )
                 ):
                     raise WorkbenchError("LOCAL_API_MODEL_UNAVAILABLE")
-                receipt = held.create_api_marker(manifest.identity(), operation_id, digest(body))
-                submitted = True
-                result = self._request(pool, manifest.endpoint, headers, body)
-                # Only recognized complete terminal responses release admission.
-                if not isinstance(result, dict) or result.get("model") != manifest.model:
-                    raise ValueError
-                choices = result.get("choices")
-                if (
-                    not isinstance(choices, list)
-                    or len(choices) != 1
-                    or not isinstance(choices[0], dict)
-                ):
-                    raise ValueError
-                choice = choices[0]
-                finish = choice.get("finish_reason")
-                if finish not in {"stop", "length", "content_filter", "tool_calls"}:
-                    raise ValueError
-                held.remove_marker(receipt)
-                submitted = False
-                if finish == "length":
-                    raise WorkbenchError("GENERATION_INCOMPLETE")
-                message = choice.get("message")
-                if not isinstance(message, dict) or message.get("role") != "assistant":
-                    raise WorkbenchError("LOCAL_API_PROTOCOL_ERROR")
-                if finish == "content_filter" or message.get("refusal"):
-                    raise WorkbenchError("LOCAL_API_REFUSED")
-                if (
-                    finish == "tool_calls"
-                    or message.get("tool_calls")
-                    or message.get("function_call")
-                ):
-                    raise WorkbenchError("LOCAL_API_TOOLS_REFUSED")
-                text = message.get("content")
-                try:
-                    if not isinstance(text, str) or len(text.encode()) > 65536:
-                        raise ValueError
-                    output = _json(text)
-                    Draft202012Validator(schema).validate(output)
-                except Exception:
-                    raise WorkbenchError("INVALID_MODEL_RESULT") from None
-                if credential and _reflected(output, credential.get_secret_value()):
-                    raise WorkbenchError("LOCAL_API_CREDENTIAL_REFLECTED")
-                return {
-                    "output": output,
-                    "response_sha256": digest(text.encode()),
-                    "prompt_sha256": digest(prompt.encode()),
-                    "generator_id": manifest.identity(),
-                }
-            except Exception as exc:
-                if submitted:
-                    raise WorkbenchError("INFERENCE_OUTCOME_UNKNOWN") from None
-                if isinstance(exc, WorkbenchError):
-                    raise
+            except WorkbenchError:
+                raise
+            except Exception:
                 raise WorkbenchError("LOCAL_API_UNAVAILABLE") from None
+
+            def submit(prompt, schema, *, operation):
+                return self._submit(
+                    held, pool, headers, credential, deadline, prompt, schema, operation
+                )
+
+            yield submit
+
+    def generate(self, prompt, schema, *, operation):
+        self._body(prompt, schema, operation)  # Refuse the input before any connection.
+        with self.ready() as submit:
+            return submit(prompt, schema, operation=operation)
+
+    def _submit(self, held, pool, headers, credential, deadline, prompt, schema, operation):
+        from jsonschema import Draft202012Validator
+
+        manifest = self.manifest
+        body = self._body(prompt, schema, operation)
+        try:
+            # The worker reads the job between the probe and this point. Do not
+            # reserve a request that has no time left to be sent.
+            _remaining(deadline)
+            receipt = held.create_api_marker(
+                manifest.identity(), operation["operation_id"], digest(body)
+            )
+        except WorkbenchError as exc:
+            # Only an earlier request of this same operation has an unknown outcome.
+            if exc.code == "INFERENCE_OUTCOME_UNKNOWN":
+                raise
+            raise NotSubmittedError(exc.code) from None
+        submitted = True
+        try:
+            result = self._request(pool, manifest.endpoint, headers, body)
+            # Only recognized complete terminal responses release admission.
+            if not isinstance(result, dict) or result.get("model") != manifest.model:
+                raise ValueError
+            choices = result.get("choices")
+            if (
+                not isinstance(choices, list)
+                or len(choices) != 1
+                or not isinstance(choices[0], dict)
+            ):
+                raise ValueError
+            choice = choices[0]
+            finish = choice.get("finish_reason")
+            if finish not in {"stop", "length", "content_filter", "tool_calls"}:
+                raise ValueError
+            held.remove_marker(receipt)
+            submitted = False
+            if finish == "length":
+                raise WorkbenchError("GENERATION_INCOMPLETE")
+            message = choice.get("message")
+            if not isinstance(message, dict) or message.get("role") != "assistant":
+                raise WorkbenchError("LOCAL_API_PROTOCOL_ERROR")
+            if finish == "content_filter" or message.get("refusal"):
+                raise WorkbenchError("LOCAL_API_REFUSED")
+            if finish == "tool_calls" or message.get("tool_calls") or message.get("function_call"):
+                raise WorkbenchError("LOCAL_API_TOOLS_REFUSED")
+            text = message.get("content")
+            try:
+                if not isinstance(text, str) or len(text.encode()) > 65536:
+                    raise ValueError
+                output = _json(text)
+                Draft202012Validator(schema).validate(output)
+            except Exception:
+                raise WorkbenchError("INVALID_MODEL_RESULT") from None
+            if credential and _reflected(output, credential.get_secret_value()):
+                raise WorkbenchError("LOCAL_API_CREDENTIAL_REFLECTED")
+            return {
+                "output": output,
+                "response_sha256": digest(text.encode()),
+                "prompt_sha256": digest(prompt.encode()),
+                "generator_id": manifest.identity(),
+            }
+        except Exception as exc:
+            if submitted:
+                raise WorkbenchError("INFERENCE_OUTCOME_UNKNOWN") from None
+            if isinstance(exc, WorkbenchError):
+                raise
+            raise WorkbenchError("LOCAL_API_UNAVAILABLE") from None
 
     def reconcile(self, *, operation_id=None, evidence_sha256=None, confirmed=False):
         # No generic API offers reliable proof that a prior request has stopped.

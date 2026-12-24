@@ -77,10 +77,15 @@ def api_peer(
     entered=None,
     release=None,
     forward=None,
+    keep_alive=None,
 ):
     calls = []
 
     class Handler(BaseHTTPRequestHandler):
+        if keep_alive is not None:
+            # Persistent connections that the server closes after this idle time.
+            protocol_version, timeout = "HTTP/1.1", keep_alive
+
         def log_message(self, *args):
             pass
 
@@ -788,10 +793,22 @@ def test_local_api_batch_stops_after_uncertain_outcome_without_redispatch(
         result = intelligence.enrich_batch(writer, store, generator, max_jobs=4)
         assert result["attempted"] == result["failed"] == 1 and result["stopped_on_failure"]
         assert not result["limit_reached"] and not result["idle_observed"]
+        assert result["blocked"] is None
         before = len(calls)
         result = intelligence.enrich_batch(writer, store, generator, max_jobs=4)
-        assert result["attempted"] == result["failed"] == 1
+        # The receipt stops the tick, not the queue: nothing is claimed or sent.
+        assert result["attempted"] == result["failed"] == 0 and not result["idle_observed"]
+        assert result["blocked"] == "INFERENCE_OUTCOME_UNKNOWN"
         assert len(calls) == before
+        with writer.connect() as conn:
+            rows = conn.execute(
+                "SELECT status,attempt,last_error FROM ow.jobs WHERE kind=%s ORDER BY created_at",
+                (intelligence._kind(generator),),
+            ).fetchall()
+        assert [tuple(row.values()) for row in rows] == [
+            ("failed", 1, "INFERENCE_OUTCOME_UNKNOWN"),
+            ("ready", 0, None),
+        ]
         with pytest.raises(WorkbenchError, match="^INFERENCE_OUTCOME_UNKNOWN$"):
             with admission():
                 pass

@@ -70,10 +70,11 @@ a 1 MiB response bound. Generated text is bounded separately. No response except
 text, prompt, source body or server metadata is written to diagnostic errors.
 
 Every request first hashes the whole model file, at most 32 GiB, inside
-`timeout_seconds` (default 45, at most 120). If hashing takes longer, the job fails
-with `FETCH_DEADLINE` and is not retried, although nothing was generated and no
-receipt remains. Measure the hash time of your model file on the target host before
-you enqueue work. Tracked as INF-7 in the [backlog](implementation-backlog.md).
+`timeout_seconds` (default 45, at most 120). If hashing takes longer, every
+`enrich work-once` ends as `blocked` with `FETCH_DEADLINE` and no job can run. If it
+takes most of the time, little is left for the generation. Measure the hash time of
+your model file on the target host before you enqueue work. Tracked as INF-7 in the
+[backlog](implementation-backlog.md).
 
 Before dispatch, it fsyncs a private ownership receipt under the same admission lock used by
 encoders/rerankers. A response with the expected alias and recognized terminal stop type
@@ -89,24 +90,19 @@ delete a marker or switch lock paths merely to bypass a reservation.
 
 ### Recover from INFERENCE_OUTCOME_UNKNOWN
 
-While a receipt exists, every `enrich work-once` claims one more queued job of its
-generator, sends nothing, and fails it terminally with
-`INFERENCE_OUTCOME_UNKNOWN`. Stop every work loop that uses this lock path before
-anything else. This limit is tracked in the [backlog](implementation-backlog.md).
+While a receipt exists, `enrich work-once` prints
+`{"status": "blocked", "error": "INFERENCE_OUTCOME_UNKNOWN"}` as soon as a job is due.
+It claims and sends nothing, so queued jobs stay as they are.
 
-1. Stop the workers. Confirm that the server's request has finished. Native
-   reconcile needs the configured server running with an idle slot, so start it
-   again if you stopped it.
+1. Confirm that the server's request has finished. Native reconcile needs the
+   configured server running with an idle slot, so start it again if you stopped it.
 
-   A job left `running` by a killed worker is sent again after its lease (the
-   manifest timeout plus 120 seconds) once the receipt is cleared. To prevent
-   that, cancel it now with `osint-workbench job cancel JOB_ID`
-   (`OW_WRITER_DSN`). A native receipt's `operation_id` is not a job ID. Find the
-   job with the query of
-   [local API step 4](local-inference-api.md#ambiguous-outcome-and-explicit-resolution),
-   using `status = 'running'` and no `last_error` condition. The kind is
-   `document.enrich/` followed by the `generator_id` in the private receipt.
-   Note the `document_id` before you cancel, so that step 3 includes it.
+   If the worker was killed, its job is still `running`. It is sent again as its next
+   attempt once the receipt is cleared and its lease (the manifest timeout plus 120
+   seconds) has ended. This does not overlap with the earlier computation, because
+   step 2 verifies that it ended. If you do not want the repeat, cancel the job now
+   with `osint-workbench job cancel JOB_ID` (`OW_WRITER_DSN`). The query of step 3
+   finds it, with the `generator_id` from the private receipt.
 2. As the worker account, with the same `OW_INFERENCE_LOCK`, run
    `osint-workbench enrich reconcile --manifest /private/generator.json`. It
    needs no database credential. It returns `idle` when the slot is idle and any
@@ -114,13 +110,27 @@ anything else. This limit is tracked in the [backlog](implementation-backlog.md)
    is busy. A stopped server currently surfaces as
    `INVALID_CONFIGURATION_OR_INPUT` (no socket) or `BACKEND_UNAVAILABLE` (nothing
    listening). The receipt then stays.
-3. Find the failed jobs and re-enqueue them with a new `--operation-id`, as in the
-   [local API steps 4 and 5](local-inference-api.md#ambiguous-outcome-and-explicit-resolution),
-   using `--manifest`. The kind is `document.enrich/` followed by the
-   `generator_id` that step 2 printed. Omit `--data-class` if the job has none.
+3. Find the job of the request. A native receipt's `operation_id` is not a job ID, so
+   list the jobs of this generator as the writer login. The kind is
+   `document.enrich/` followed by the `generator_id` that step 2 printed. The list also
+   shows failed jobs of earlier incidents.
 
-Failed jobs stay counted by health after re-enqueueing; see
-[failed jobs](operational-profile.md#failed-jobs).
+   ```sh
+   # OW_WRITER_DSN
+   psql "$OW_WRITER_DSN" -v kind=document.enrich/GENERATOR_SHA256 <<'SQL'
+   SELECT job_id, status, attempt, updated_at, payload->>'document_id' AS document_id,
+          payload->>'data_class' AS data_class
+   FROM ow.jobs
+   WHERE kind = :'kind' AND (status = 'running'
+      OR (status = 'failed' AND last_error = 'INFERENCE_OUTCOME_UNKNOWN'))
+   ORDER BY updated_at;
+   SQL
+   ```
+
+   A failed job is not repeated. If you still want the result, enqueue its document
+   with `enrich enqueue --manifest FILE` and a new `--operation-id`. Omit
+   `--data-class` if the job has none. The failed job stays
+   [counted by health](operational-profile.md#failed-jobs).
 
 ### Tokenization and generator identity
 
@@ -172,12 +182,20 @@ Proposals and fenced job completion commit atomically. Cancellation
 or expired ownership prevents late acceptance. Errors retain bounded codes; malformed model text
 is not silently repaired or stored as accepted fact.
 
-The worker claims a job before it contacts the server. `INFERENCE_BUSY`, a
-transport failure before dispatch (`INFERENCE_UNAVAILABLE`) and an unclassified
-worker fault (`ENRICHMENT_BACKEND_FAILURE`) return the job to the queue with
-backoff, up to five attempts. Other failures before dispatch are
-terminal although nothing was generated, for example `INFERENCE_HTTP_FAILURE`,
-`INFERENCE_CAPABILITY_MISMATCH` or `INFERENCE_ARTIFACT_UNAVAILABLE`.
+When a job is due, a local worker checks what would stop every job before it claims
+one ([ADR-0069](adr/0069-readiness-before-claim.md)). For the native server these are
+the evidence store, admission, an unresolved receipt, the server process, the model
+file and alias and, with a short sample text, the tokenizer and prompt template. If
+a check fails, `enrich work-once` prints `{"status": "blocked", "error": "CODE"}` and
+exits 0. Codes include `EVIDENCE_UNAVAILABLE`, `INFERENCE_BUSY`,
+`INFERENCE_UNAVAILABLE`, `INFERENCE_HTTP_FAILURE`, `INFERENCE_ARTIFACT_UNAVAILABLE` and
+`INFERENCE_CAPABILITY_MISMATCH`. No job is claimed and no attempt is used.
+
+After the claim, a server fault before the request is reserved returns the job to the
+queue with a delay, up to five attempts. So do database or evidence store maintenance
+and an unclassified worker fault (`ENRICHMENT_BACKEND_FAILURE`). Refusals of the job
+itself are terminal, for example `GENERATION_CONTEXT_EXCEEDED` for a prompt that does
+not fit, `INVALID_MODEL_RESULT` and a missing evidence object.
 
 A matching quotation proves its location, not truth or semantic entailment. Model proposals stay
 pending until an operator appends an accept/reject review using a separate

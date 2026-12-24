@@ -585,7 +585,7 @@ def main():
                         max_jobs=args.max_jobs if args.max_jobs is not None else 4,
                     )
                     print(json.dumps(value))
-                    if value["failed"]:
+                    if value["failed"] or value["blocked"]:
                         raise SystemExit(1)
                     return
                 else:

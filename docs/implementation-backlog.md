@@ -40,58 +40,26 @@ behaviour, its observable consequence and a condition that can be checked.
 
 ## Next increments
 
-1. INF-1 with INF-2. Both lose queued jobs that were never sent. CLD-7 asks the same
-   question for the remote route.
-2. ACQ-1. One unstorable item can stop a source.
-3. ACQ-4, then RET-1 with RET-3. Identifier search returns wrong empty results today.
-4. EVD-1. One killed writer stops all new evidence.
-5. JOB-1 with JOB-6, and OPS-10. The health result becomes usable as a signal.
-6. REC-2, then the first step of REC-1.
+1. ACQ-1. One unstorable item can stop a source.
+2. ACQ-4, then RET-1 with RET-3. Identifier search returns wrong empty results today.
+3. EVD-1. One killed writer stops all new evidence.
+4. JOB-1 with JOB-6, and OPS-10. The health result becomes usable as a signal.
+5. REC-2, then the first step of REC-1.
+6. JOB-9 and CLD-7. The chunk worker and the remote route still claim a job before they
+   know that it can run. [ADR-0069](adr/0069-readiness-before-claim.md) settled this for
+   local enrichment.
 7. ACQ-2, ACQ-3 and ACQ-5 as one acquisition hardening change.
 8. OPS-1, SEC-2 and SEC-4. SEC-2 edits a workflow and needs its own approval.
 
 BRF-1 is an owner decision and can proceed in parallel. It blocks BRF-2, BRF-3,
 BRF-5, INF-4, RET-4 and RET-9.
 
-RET-1, RET-6, RET-8, ACQ-1, ACQ-7, JOB-1, JOB-6 to JOB-8, INF-2, CLD-2, CLD-7, REC-1
-and REC-7 are among the items that can need an additive migration. Combine
-compatible ones: every schema version needs its own recovery evidence, and existing
-checkpoints restore only into a compatible schema.
+RET-1, RET-6, RET-8, ACQ-1, ACQ-7, JOB-1, JOB-6 to JOB-8, CLD-2, CLD-7, REC-1 and
+REC-7 are among the items that can need an additive migration. Combine compatible
+ones: every schema version needs its own recovery evidence, and existing checkpoints
+restore only into a compatible schema.
 
 ## Priority 1
-
-### INF-1: Refused admission consumes the enrichment queue
-
-P1, M. `intelligence.enrich_once` claims a job before `inference_state.admission`
-can refuse it. While an uncertain-work receipt is unresolved, each timer tick or
-`enrich work-once` fails one more queued job with the terminal code
-`INFERENCE_OUTCOME_UNKNOWN`, although nothing was sent. `tests/test_local_api.py`
-and `scripts/test_reference_deployment.py` currently assert that second failure. A
-job left running by a killed worker is also sent again after its lease once the
-receipt is resolved.
-
-Done when: with an unresolved receipt a tick sends nothing and leaves every queued
-job ready with unchanged attempts, both assertions require that, and the behaviour
-of a reclaimed running job is decided and tested. Until then,
-[stop the timer](local-inference-api.md#ambiguous-outcome-and-explicit-resolution)
-when a tick reports the code.
-
-### INF-2: An inference outage consumes the enrichment queue
-
-P1, M. A worker claims the job before it contacts the backend. An unreachable local
-API, a failed model probe, a missing credential or CA file or an unsafe lock path
-then fails the job terminally. So do probe HTTP errors in the native adapter. A busy
-lock or an unreachable native server uses one of five attempts. The shipped timer
-starts a tick about 30 s after the last one ended, and a tick stops at its first
-failed job. An outage therefore costs about 100 queued jobs an hour, and no command
-requeues them (JOB-1).
-
-Done when: backend and configuration failures before submission leave the job ready
-with unchanged attempts, for both adapters, and end the tick. Refusals of the job
-itself, such as a denied data class, stay terminal. The worker trigger refuses to
-lower an attempt count, so this needs a check before the claim or an additive
-migration. Until then, [stop the timer](local-inference-api.md#enqueue-and-work)
-before you stop the inference server.
 
 ### ACQ-1: Text that PostgreSQL cannot store stalls its source
 
@@ -233,6 +201,7 @@ scenarios that a workstream owns.
 | JOB-5 | P3, M | Component roles see operational rows of other kinds. No quota limits one component's connections, WAL or temporary space. [Any login](deployment.md) can hold the lifecycle lock and stop new sessions | Each residual is either enforced and tested or recorded in the STPA with its operator control |
 | JOB-7 | P3, M | `ow_writer` still holds write grants on `ow.chunks`, `ow.enrichments`, `ow.assertions` and `ow.remote_operations`, although separate worker roles exist | An additive migration revokes unused grants with direct-SQL denial tests, or an ADR records why the operator role keeps them |
 | JOB-8 | P3, M | Import, observation recording, enqueue, index build and activation, and briefing creation share the one `ow_writer` role. A login issued for one of them can run them all. The [target architecture](architecture.md#structure-and-authority) splits these identities | Each producer has its own SQL role with denial tests, or an ADR records which commands share a role and why |
+| JOB-9 | P2, S | `worker.run_once` claims a job before it opens the evidence store. While the store is unmounted or unreadable, each tick of the chunk worker fails up to 32 jobs for good with `EVIDENCE_UNAVAILABLE`, although the documents are intact. `chunk enqueue` can redo each document, but the failed jobs stay counted (JOB-1) | With an unmounted, unreadable or empty store a tick exits 1 and leaves every job ready with unchanged attempts. One missing object still fails its own job. Native tests cover both |
 
 ### Acquisition and parsing
 
@@ -290,7 +259,7 @@ scenarios that a workstream owns.
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
 | INF-3 | P2, M | The native test fixture is pinned to llama.cpp `620d2225` (b11669), which published CVEs affect | Revision, archive digest, CI build, test constant and document links move together to a newer build, with passing native tests and a dated advisory review that lists each CVE still in range. Candidate: v1.2.0 (b13368). It stays in range of two CVEs in the RPC backend, which CI does not build, and no fixed build is established for CVE-2026-116467 |
-| INF-7 | P2, S | Encoder and reranker children hash and load the model inside a fixed 45 s deadline. The native generator hashes the model file on every call inside `timeout_seconds` (at most 120). A hash that outlasts it fails the job terminally with `FETCH_DEADLINE`. Larger artifacts have not been measured | Model verification has a measured and configurable budget for adopted sizes, and an expired budget reports an inference code |
+| INF-7 | P2, S | Encoder and reranker children hash and load the model inside a fixed 45 s deadline. The native generator hashes the model file on every call inside `timeout_seconds` (at most 120). A hash that outlasts it blocks every pass with `FETCH_DEADLINE`, so no job can run. Larger artifacts have not been measured | Model verification has a measured and configurable budget for adopted sizes, and an expired budget reports an inference code |
 | INF-4 | P2, L | No encoder, reranker or generator is adopted. One pinned Apache-2.0 encoder ran on the public diagnostic, where it tied with a token-overlap baseline and failed the abstention target. No reranker or generator has been measured. Tests use synthetic weights. Needs BRF-1 and BRF-2 | E23, E24, E34, E35, E41: pinned artifacts with licence and provenance, held-out CPU results against the declared targets, upgrade probes, a scoring rule if the chosen reranker returns several logits, no implicit download and no model-supplied code |
 | INF-5 | P3, S | `LocalGenerator.reconcile` lets socket errors escape as configuration or backend codes | Missing and dead sockets report `INFERENCE_UNAVAILABLE` |
 | INF-6 | P3, M | The native identity check reads `/proc/PID/exe`. The server must therefore share the worker's user and group, or the worker needs `CAP_SYS_PTRACE`, although the manifest offers a separate `peer_uid` | A separate server account works with a least-privilege check, or `peer_uid` must equal the worker's own |
@@ -407,7 +376,7 @@ scenarios that a workstream owns.
 | SEC-17 | P3, M | No SSDF 1.1 assessment exists practice by practice, and no control has independent verification | A dated assessment records each practice as met, partial, open or not applicable with a reason, and independent verification is done or declined |
 | SEC-18 | P3, M | The scheduled audit reads only the runtime and retrieval Python packages. No scheduled check covers the pinned container images, the development dependencies or bundled native libraries | Each set is checked on a schedule, or a dated exception records who reviews it and how often |
 | SEC-19 | P3, M | No property test or fuzzer covers the feed, HTML and API parsers or the source coordinate mapping, although the [secure development rules](security/secure-development.md) require one | Bounded property tests with fixed seeds cover these boundaries in CI, or an ADR records why example tests are enough |
-| SEC-21 | P3, S | `test_partial_ipc_frame_obeys_deadline_and_reaps_child_and_receiver` gives a spawned process 0.5 s to start. Under CPU load it failed 5 of 5 times on the 4-core audit VM, without load it passed 8 of 8 | The test separates the start of the process from the deadline that it checks, and passes 20 runs in a row under the same load |
+| SEC-21 | P3, S | `test_partial_ipc_frame_obeys_deadline_and_reaps_child_and_receiver` gives a spawned process 0.5 s to start. Under CPU load it failed 5 of 5 times on the 4-core audit VM. Without load it passed 8 of 8 times in one series and 4 of 15 in a later one | The test separates the start of the process from the deadline that it checks, and passes 20 runs in a row under the same load |
 
 ## Owner decisions
 

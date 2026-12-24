@@ -1,5 +1,10 @@
 # Native ELF evidence boundary
 
+The [readiness review](../testing/readiness-before-claim-wheel-2026-12-24.json) binds
+eight changed modules to a new application wheel. All 70 members were checked in both
+wheels and none is an ELF file. Third-party variants and native dependency limits are
+unchanged.
+
 The [2026-12-24 documentation review](../testing/audit-documentation-wheel-2026-12-24.json)
 binds the README of the documentation audit to a new application wheel. All 70
 members were checked in both wheels and none is an ELF file. Third-party variants

@@ -14,7 +14,7 @@ governs which question. Requirements, proposed ADRs and the
 ## Current contracts
 
 Core schema **14**, retrieval profile **5**, checkpoint format **2**.
-The programme contains 68 ADRs, 58 requirements and 51 full acceptance scenarios.
+The programme contains 69 ADRs, 58 requirements and 51 full acceptance scenarios.
 
 - Python: the package accepts `>=3.12,<3.15`. Required tests run on Ubuntu 24.04
   with Python 3.12 and on Ubuntu 26.04 with Python 3.14. See
@@ -41,7 +41,7 @@ runbook has the full contract.
 | [MCP and CLI reads](docs/mcp-read-contract.md) | Seven read-only stdio tools with strict schemas, a 64 KiB result limit, source and publication filters, a references view, exact document ranges and an exact reader-grant check | Live pages, no snapshot across calls. No rate limit. No remote transport. No assistant client has been tested |
 | [Lexical search](docs/mcp-read-contract.md#lexical-matching) | PostgreSQL full-text search with deterministic order | The `simple` configuration has no stemming, German compound splitting or folding. Identifier search can miss identifiers in long documents |
 | [Hybrid retrieval](docs/local-retrieval.md) | Local ONNX embeddings, token-aware chunks, exact pgvector ranking with rank fusion, optional pair reranking, generations with atomic activation, and rollback while the corpus is unchanged | Per generation at most 1,000 documents, 2,000,000 code points and 4,096 chunks. No approximate index, incremental build or persistent cache. No pretrained model is adopted |
-| [Local generation](docs/local-intelligence.md) and [local chat API](docs/local-inference-api.md) | llama.cpp over a Unix socket with literal source tokens, or an operator-qualified compatible chat server on loopback or a private address, one shared admission lock, receipts for uncertain work | Runtime, model and no-forwarding facts are operator declarations. No Ollama or vLLM deployment is qualified. One host, no GPU evidence. An unresolved receipt makes each tick fail one more queued job |
+| [Local generation](docs/local-intelligence.md) and [local chat API](docs/local-inference-api.md) | llama.cpp over a Unix socket with literal source tokens, or an operator-qualified compatible chat server on loopback or a private address, one shared admission lock, receipts for uncertain work, [checks before a claim](docs/adr/0069-readiness-before-claim.md) so that a refused lock, an unresolved receipt or an unusable server costs no queued job | Runtime, model and no-forwarding facts are operator declarations. No Ollama or vLLM deployment is qualified. One host, no GPU evidence. An unresolved receipt stops local enrichment until an operator resolves it |
 | [Extraction, review and digests](docs/local-intelligence.md) | Typed proposals with exact quotations, append-only review under a [separate credential](docs/reviewer-authority.md), current accepted assertions, cited digests with coverage | Documents up to 16,000 code points. A quotation does not prove the statement. A credential does not prove human independence. No entity merging or diversity |
 | [Quality diagnostics](docs/local-quality.md) | Offline replay, paired comparison of two rankings, and local lexical, encoder and reranker runs on frozen cases | Public authored cases only. The one pretrained diagnostic tied with a token-overlap baseline, which is not the PostgreSQL search, and did not abstain on either unsupported query. No model is qualified |
 | [Domain records](docs/domain-observations.md) | Offline observation history with separate acceptance, an [advisory envelope](docs/advisory-records.md) and an operator [KEV projection](docs/kev-advisory-projection.md) with verified evidence | No upstream vulnerability store, applicability or prioritization. No regulatory record model. Catalogue presence does not show exposure |
@@ -55,9 +55,9 @@ its exactly selected generator identity. Every other kind stays queued.
 
 ## Evidence for the current code
 
-Application code and SQL are those of commit `e9482111` (2026-12-24). Since then
-documentation changed, and in `d7215ab1` the service credential harness with one more
-test case.
+SQL is that of commit `e9482111` (2026-12-24). The application code adds the change of
+[ADR-0069](docs/adr/0069-readiness-before-claim.md), which the runs below do not cover
+yet. `d7215ab1` corrected the service credential harness.
 
 | Check | Commit | Run | Result |
 | --- | --- | --- | --- |
@@ -84,8 +84,6 @@ lower priority.
 
 | Backlog item | Effect |
 | --- | --- |
-| [INF-1](docs/implementation-backlog.md#inf-1-refused-admission-consumes-the-enrichment-queue) | While a local inference receipt is unresolved, every local enrichment tick fails one more queued job that was never sent |
-| [INF-2](docs/implementation-backlog.md#inf-2-an-inference-outage-consumes-the-enrichment-queue) | While the local API server is unreachable, every tick of the local API worker fails one queued job for good. An unreachable native server uses one of a job's five attempts on each tick |
 | [ACQ-1](docs/implementation-backlog.md#acq-1-text-that-postgresql-cannot-store-stalls-its-source) | One item that PostgreSQL cannot store blocks the items behind it in its feed. In an API source it blocks its whole page and every later page |
 | [ACQ-4](docs/implementation-backlog.md#acq-4-text-extraction-hides-identifiers-from-search) | Feed text joins words across table cells, most headings and definition lists, so search misses an identifier that follows another word there |
 | [RET-1](docs/implementation-backlog.md#ret-1-exact-identifier-search-misses-stored-identifiers) | Lexical search can miss an identifier that a long document contains |

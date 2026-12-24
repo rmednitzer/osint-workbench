@@ -138,6 +138,19 @@ def _receipt(data):
         raise _unsafe() from None
 
 
+def _resolution_name(operation_id):
+    # A bounded UUID basename is independent of operator-selected lock paths.
+    if (
+        not isinstance(operation_id, str)
+        or re.fullmatch(
+            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", operation_id
+        )
+        is None
+    ):
+        raise _unsafe()
+    return "ow-inference-resolution-" + operation_id + ".json"
+
+
 @dataclass(frozen=True)
 class Receipt:
     identity: tuple
@@ -215,6 +228,16 @@ class Admission:
         return self._create_marker(value)
 
     def create_api_marker(self, generator_id, operation_id, request_sha256):
+        # An operation has one resolution record. If it were sent again and ended
+        # uncertain again, new evidence could not resolve it.
+        try:
+            os.stat(_resolution_name(operation_id), dir_fd=self.directory, follow_symlinks=False)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            raise _unsafe() from None
+        else:
+            raise WorkbenchError("INFERENCE_OUTCOME_UNKNOWN")
         return self._create_marker(
             {
                 "format": "local-api-operation/1",
@@ -268,17 +291,7 @@ class Admission:
             "evidence_sha256": evidence_sha256,
         }
         data = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
-        # A bounded UUID basename is independent of operator-selected lock paths.
-        operation_id = expected.value.get("operation_id")
-        if (
-            not isinstance(operation_id, str)
-            or re.fullmatch(
-                r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", operation_id
-            )
-            is None
-        ):
-            raise _unsafe()
-        name = "ow-inference-resolution-" + operation_id + ".json"
+        name = _resolution_name(expected.value.get("operation_id"))
         fd = None
         try:
             self._current()

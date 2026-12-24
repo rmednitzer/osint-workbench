@@ -32,6 +32,13 @@ def _seconds(value):
     return value
 
 
+def _kinds(value):
+    if value is not None and (
+        not value or len(value) > 32 or any(not isinstance(k, str) or not k for k in value)
+    ):
+        raise WorkbenchError("INVALID_JOB_KINDS")
+
+
 class Jobs:
     def __init__(self, database: Database):
         self.database = database
@@ -59,12 +66,25 @@ class Jobs:
             raise WorkbenchError("STALE_JOB_LEASE")
         return row
 
+    def claimable(self, *, kinds: list[str] | None = None) -> bool:
+        """Report due work without taking it: no lease, attempt or event.
+
+        The condition is the one in claim(). This is an observation, not a
+        reservation: a claim can still find nothing.
+        """
+        _kinds(kinds)
+        with self.database.connect() as conn:
+            return conn.execute(
+                """SELECT EXISTS (SELECT 1 FROM ow.jobs WHERE
+                    ((status='ready' AND available_at<=clock_timestamp()) OR
+                     (status='running' AND lease_until<=clock_timestamp()))
+                    AND (%s::text[] IS NULL OR kind=ANY(%s::text[]))) AS due""",
+                (kinds, kinds),
+            ).fetchone()["due"]
+
     def claim(self, *, kinds: list[str] | None = None, lease_seconds: int = 30):
         _seconds(lease_seconds)
-        if kinds is not None and (
-            not kinds or len(kinds) > 32 or any(not isinstance(k, str) or not k for k in kinds)
-        ):
-            raise WorkbenchError("INVALID_JOB_KINDS")
+        _kinds(kinds)
         with self.database.connect() as conn:
             # Reap a bounded number of exhausted leases, then leave the rest for a later poll.
             for _ in range(64):

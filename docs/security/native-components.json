@@ -96,6 +96,11 @@
       "baseline_commit": "e9482111e0b4a7ecee80116f0f787a984bdd59bc",
       "receipt": "docs/testing/audit-documentation-wheel-2026-12-24.json",
       "note": "Verified both application wheels and RECORD inventories. Only the README inside METADATA and its RECORD entry changed. Metadata headers, licence text, empty ELF set and third-party evidence are unchanged."
+    },
+    {
+      "baseline_commit": "0dd3fa53b9253b50a79f5975857e28271144831f",
+      "receipt": "docs/testing/readiness-before-claim-wheel-2026-12-24.json",
+      "note": "Verified both application wheels and RECORD inventories. Only eight application modules and RECORD changed. Metadata, licence text, empty ELF set and third-party evidence are unchanged."
     }
   ],
   "distributions": [
@@ -1759,7 +1764,7 @@
       "variants": [
         {
           "wheel_filename": "osint_workbench-0.1.0.dev1-py3-none-any.whl",
-          "wheel_sha256": "44b9978d570bf8c29eafc043b308da35bc9f95cad17f7820f1a6f6ec5ee05adb",
+          "wheel_sha256": "c82c63019d15b8dd53d06b014b3b9753220c6291a024524e99e4d0661b891501",
           "files": []
         }
       ]

@@ -1,0 +1,40 @@
+{
+  "format": "osint-workbench-readiness-before-claim-wheel-review-v1",
+  "date": "2026-12-24",
+  "baseline_commit": "0dd3fa53b9253b50a79f5975857e28271144831f",
+  "baseline_wheel_sha256": "44b9978d570bf8c29eafc043b308da35bc9f95cad17f7820f1a6f6ec5ee05adb",
+  "candidate_wheel_sha256": "c82c63019d15b8dd53d06b014b3b9753220c6291a024524e99e4d0661b891501",
+  "candidate_readme_sha256": "30578b5ee82d69e50f6b5598733b7feefee5805bb682b1be664f8b4722b2679f",
+  "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
+  "baseline_archive_members": 70,
+  "archive_members": 70,
+  "added_members": [],
+  "removed_members": [],
+  "changed_members": [
+    "osint_workbench-0.1.0.dev1.dist-info/RECORD",
+    "osint_workbench/cli.py",
+    "osint_workbench/errors.py",
+    "osint_workbench/evidence.py",
+    "osint_workbench/inference_state.py",
+    "osint_workbench/intelligence.py",
+    "osint_workbench/jobs.py",
+    "osint_workbench/local_api.py",
+    "osint_workbench/local_generation.py"
+  ],
+  "metadata_bytes_unchanged": true,
+  "metadata_bytes": 13572,
+  "metadata_sha256": "69fc50b95409e404431c08099e9ade75d4fb4f07c89005355e643b3f60a700eb",
+  "licence_bytes_unchanged": true,
+  "licence_bytes": 11357,
+  "licence_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+  "dependency_and_python_bounds_unchanged": true,
+  "elf_members": 0,
+  "record_inventories_verified": true,
+  "legal_approval": false,
+  "limits": [
+    "Both wheels were built locally with the same hash-constrained backend. The baseline wheel has the digest of the signed main build of the stated commit.",
+    "Eight application modules and their RECORD entries changed. All other members are byte-identical.",
+    "This comparison covers the application archive. Third-party evidence, native dependency closure and redistribution obligations retain their previous dispositions.",
+    "The candidate is identified by its wheel digest. Hosted verification, signing and deployment need separate evidence."
+  ]
+}

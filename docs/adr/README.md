@@ -64,7 +64,7 @@ the exact relation.
 | [0049](0049-oauth-client-credentials.md) | OAuth client credentials limited to one acquisition tick | Accepted |  |
 | [0050](0050-required-lts-and-optional-python-profiles.md) | Require the two Ubuntu LTS profiles; other interpreters are optional | ACCEPTED |  |
 | [0051](0051-honest-assertion-label-bindings.md) | Name assertion label bindings without claiming source mentions | ACCEPTED | [0053](0053-reviewer-database-authority.md) |
-| [0052](0052-local-inference-chat-api.md) | Explicit operator-controlled local chat API profile | ACCEPTED | [0063](0063-supervised-local-api-enrichment.md), [0064](0064-security-scan-control-boundaries.md) |
+| [0052](0052-local-inference-chat-api.md) | Explicit operator-controlled local chat API profile | ACCEPTED | [0063](0063-supervised-local-api-enrichment.md), [0064](0064-security-scan-control-boundaries.md), [0069](0069-readiness-before-claim.md) |
 | [0053](0053-reviewer-database-authority.md) | Separate reviewer database credential for review acceptance | ACCEPTED for the bounded CLI/SQL profile; candidate verification is subject to the exact PR checks |  |
 | [0054](0054-explicit-chunk-operations.md) | Explicit chunk enqueue operations and reported dispositions | ACCEPTED for the bounded chunk/ingestion profile |  |
 | [0055](0055-frozen-reranker-diagnostics.md) | Frozen stand-alone local reranker diagnostics | ACCEPTED for bounded offline CPU diagnostics |  |
@@ -75,9 +75,10 @@ the exact relation.
 | [0060](0060-expiry-safe-hybrid-pagination.md) | Hydrate hybrid candidates in one visibility-checked statement | ACCEPTED for the bounded exact hybrid profile |  |
 | [0061](0061-isolated-compose-core-acceptance.md) | Opt-in disposable Compose test of the core profile | ACCEPTED for a disposable synthetic test profile | [0064](0064-security-scan-control-boundaries.md) |
 | [0062](0062-bounded-static-html-acquisition.md) | Opt-in bounded static HTML acquisition | ACCEPTED for the bounded static-text profile |  |
-| [0063](0063-supervised-local-api-enrichment.md) | Opt-in bounded supervised enrichment through the local API | ACCEPTED for opt-in supervised execution | [0064](0064-security-scan-control-boundaries.md) |
+| [0063](0063-supervised-local-api-enrichment.md) | Opt-in bounded supervised enrichment through the local API | ACCEPTED for opt-in supervised execution | [0064](0064-security-scan-control-boundaries.md), [0069](0069-readiness-before-claim.md) |
 | [0064](0064-security-scan-control-boundaries.md) | Artifact continuity, bounded evidence store and separate worker authority | implemented; hosted and operational qualification remain separate |  |
 | [0065](0065-paired-ranking-comparison.md) | Describe paired ranking changes without adopting a model | ACCEPTED for bounded offline comparison |  |
 | [0066](0066-scoped-evidence-reads.md) | Scope reads by source and publication time before ranking | not stated | [0067](0067-profile-readiness.md) |
 | [0067](0067-profile-readiness.md) | Report profile observations separately from readiness policy | not stated |  |
 | [0068](0068-domain-observation-history.md) | Keep domain observations separate from accepted state | ACCEPTED for bounded offline snapshots |  |
+| [0069](0069-readiness-before-claim.md) | Check shared readiness before claiming local enrichment | ACCEPTED for the two local enrichment adapters |  |
