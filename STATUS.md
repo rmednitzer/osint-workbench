@@ -64,8 +64,14 @@ semantic quality; controlled labels and a frozen acceptance protocol remain open
 for source attempts, successes, freshness, jobs and document-level index
 coverage. Operators can require a current nonempty generation with a vector
 for every visible head. The default format and thresholds are unchanged.
-Coverage measures vector presence. Deployment recovery, sustained service
-health and independent retrieval quality still need separate evidence.
+Coverage measures vector presence.
+
+The [disposable service check](docs/deployment.md#supervised-health-recovery)
+now tests format 2 under systemd with a missing reader socket and a later
+successful timer tick. It checks both journal messages and the queued jobs.
+Qualification requires the two hosted service results for the selected revision.
+Operational recovery, sustained service health and independent retrieval
+quality still need separate evidence.
 
 ## Scoped evidence reads
 

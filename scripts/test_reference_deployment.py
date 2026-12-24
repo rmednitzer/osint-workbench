@@ -14,10 +14,13 @@ import grp
 import json
 import os
 import pwd
+import re
 import shutil
 import subprocess
 import sys
 import time
+from collections import Counter
+from contextlib import contextmanager
 from pathlib import Path
 
 APP = Path("/opt/osint-workbench")
@@ -1891,16 +1894,127 @@ def local_api_service_acceptance(owned):
         thread.join(timeout=5)
 
 
+def verify_health_recovery(journal, uid, schema):
+    """Check both complete service messages without reporting journal content."""
+    rows = journal.splitlines()
+    require(len(rows) == 2, "HEALTH_TICK_COUNT_MISMATCH")
+    invocations = set()
+
+    def unique(pairs):
+        obj = dict(pairs)
+        require(len(obj) == len(pairs), "HEALTH_DUPLICATE_FIELD")
+        return obj
+
+    # The fixture has one fresh feed, one disabled source and three queued jobs.
+    counts = {
+        "schema_version": schema,
+        "sources": 2,
+        "enabled_sources": 1,
+        "attempted_sources": 1,
+        "successful_sources": 1,
+        "fresh_sources": 1,
+        "unobserved_sources": 0,
+        "unmatched_attempts": 0,
+        "future_source_attempts": 0,
+        "future_source_successes": 0,
+        "partial_sources": 0,
+        "retained_after_error_sources": 0,
+        "stale_sources": 0,
+        "error_sources": 0,
+        "pending_jobs": 3,
+        "ready_jobs": 3,
+        "running_jobs": 0,
+        "failed_jobs": 0,
+    }
+    for ready, line in zip((False, True), rows, strict=True):
+        try:
+            row = json.loads(line, object_pairs_hook=unique)
+            invocation = row["_SYSTEMD_INVOCATION_ID"]
+            require(
+                row["_UID"] == str(uid)
+                and isinstance(invocation, str)
+                and re.fullmatch("[0-9a-f]{32}", invocation)
+                and invocation != "0" * 32
+                and invocation not in invocations,
+                "HEALTH_INVOCATION_MISMATCH",
+            )
+            invocations.add(invocation)
+            actual = json.loads(row["MESSAGE"], object_pairs_hook=unique)
+        except (ValueError, KeyError, TypeError):
+            raise Rejected("HEALTH_JOURNAL_INVALID") from None
+
+        expected = {
+            "kind": "aggregate_health",
+            "format": 2,
+            "ready": ready,
+            "reasons": [] if ready else ["HEALTH_UNAVAILABLE"],
+            "thresholds": {
+                "max_source_age_seconds": 3600,
+                "max_pending_jobs": 8,
+                "max_failed_jobs": 0,
+                "require_retrieval": False,
+                "require_current_index": False,
+                "require_complete_index": False,
+            },
+            "profiles": {
+                "acquisition": "ready" if ready else "unavailable",
+                "jobs": "ready" if ready else "unavailable",
+                "retrieval": "unconfigured" if ready else "unavailable",
+            },
+            "facts": {
+                **(counts if ready else dict.fromkeys(counts)),
+                "retrieval": "lexical" if ready else "unavailable",
+                "retrieval_state": "not_configured" if ready else "unavailable",
+                "corpus_state": "unavailable",
+                "coverage_state": "unavailable",
+                "active_documents": None,
+                "indexed_documents": None,
+                "excluded_documents": None,
+            },
+        }
+        # Preserve the JSON distinction between true, 1 and 1.0.
+        require(
+            json.dumps(actual, sort_keys=True) == json.dumps(expected, sort_keys=True),
+            "HEALTH_REPORT_MISMATCH",
+        )
+
+
+def health_timer_tick(previous, *, failed):
+    """Observe a new trigger and the corresponding oneshot's terminal state."""
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline:
+        trigger = timer_last_trigger(HEALTH_TIMER)
+        if trigger > previous:
+            output = command(
+                [
+                    "systemctl",
+                    "show",
+                    HEALTH_SERVICE,
+                    "--property=ActiveState,Result,ExecMainStatus",
+                ]
+            )
+            state = dict(line.split("=", 1) for line in output.splitlines())
+            if state["ActiveState"] == ("failed" if failed else "inactive"):
+                require(
+                    state["Result"] == ("exit-code" if failed else "success")
+                    and state["ExecMainStatus"] == ("1" if failed else "0"),
+                    "HEALTH_TIMER_EXIT_MISMATCH",
+                )
+                return trigger
+        time.sleep(0.2)
+    raise Rejected("HEALTH_TIMER_FAILURE_MISSING" if failed else "HEALTH_TIMER_RECOVERY_MISSING")
+
+
 def operational_service_acceptance(worker, observer, owned):
     """Exercise separate non-root units only inside the guarded synthetic fixture."""
     import psycopg
     from psycopg.rows import dict_row
 
+    from osint_workbench.database import SCHEMA_VERSION
+
     def state():
         with psycopg.connect(FIXTURE_ADMIN_DSN, row_factory=dict_row) as conn:
-            jobs = conn.execute(
-                "SELECT kind,status,count(*) AS n FROM ow.jobs GROUP BY kind,status"
-            ).fetchall()
+            jobs = conn.execute("SELECT * FROM ow.jobs ORDER BY job_id").fetchall()
             chunks = conn.execute(
                 "SELECT c.body,c.start_offset,c.end_offset,c.text_sha256,d.body AS document_body "
                 "FROM ow.chunks c JOIN ow.documents d USING(document_id)"
@@ -1910,7 +2024,7 @@ def operational_service_acceptance(worker, observer, owned):
                 "USING(document_id) JOIN ow.snapshots s USING(snapshot_id) "
                 "WHERE d.title='One'"
             ).fetchone()["text_sha256"]
-        return {(r["kind"], r["status"]): r["n"] for r in jobs}, chunks, sha
+        return Counter((r["kind"], r["status"]) for r in jobs), chunks, sha, jobs
 
     def result(unit, since, account, predicate):
         command(["journalctl", "--sync"])
@@ -1945,25 +2059,83 @@ def operational_service_acceptance(worker, observer, owned):
         owned.remove(path)
         command(["systemctl", "daemon-reload"])
 
-    def health_environment(pending):
+    @contextmanager
+    def accelerated_timer(timer, service, interval=30):
+        path = override(
+            timer,
+            "[Timer]\nOnBootSec=\nOnUnitInactiveSec=\nOnActiveSec=2s\n"
+            f"OnUnitInactiveSec={interval}s\nRandomizedDelaySec=0\nAccuracySec=100ms\n",
+        )
+        try:
+            command(["systemctl", "reset-failed", service], allowed=(0, 1, 5))
+            started = str(time.time())
+            command(["systemctl", "start", timer])
+            yield started
+        finally:
+            command(["systemctl", "stop", timer, service], allowed=(0, 5), timeout=20)
+            for name in (timer, service):
+                require(
+                    command(["systemctl", "is-active", name], allowed=(0, 3, 4)).strip()
+                    in ("inactive", "failed", "unknown"),
+                    "OPERATIONAL_TIMER_STILL_ACTIVE",
+                )
+            restore(path)
+
+    def health_environment(pending, *, host="127.0.0.1"):
         return (
-            "OW_READER_DSN=" + reader_dsn + "\n"
+            f"OW_READER_DSN=host={host} port=5432 dbname=ow_test user=ow_reference_reader "
+            f"password={FIXTURE_PASSWORD} connect_timeout=5 sslmode=disable\n"
             "OW_HEALTH_MAX_SOURCE_AGE_SECONDS=3600\n"
             f"OW_HEALTH_MAX_PENDING_JOBS={pending}\nOW_HEALTH_MAX_FAILED_JOBS=0\n"
         )
 
     writer_dsn = FIXTURE_WRITER_DSN.replace("ow_reference_writer", "ow_reference_chunk")
-    reader_dsn = (
-        "host=127.0.0.1 port=5432 dbname=ow_test user=ow_reference_reader "
-        "password=ci-fixture-only connect_timeout=5 sslmode=disable"
-    )
     write_private(WORK_CONFIG / "runtime.env", "OW_CHUNK_DSN=" + writer_dsn + "\n")
-    write_private(HEALTH_CONFIG / "runtime.env", health_environment(8))
-    before, chunks, sha = state()
+    write_private(HEALTH_CONFIG / "runtime.env", health_environment(8, host=HEALTH_CONFIG))
+    before, chunks, sha, queued = state()
     require(
         before == {("document.accepted", "ready"): 3} and not chunks,
         "OPERATIONAL_INITIAL_QUEUE_MISMATCH",
     )
+    # Keep the reader, thresholds and command fixed for both timer activations.
+    # Only the disposable PostgreSQL socket becomes reachable between them.
+    socket = HEALTH_CONFIG / ".s.PGSQL.5432"
+    target = Path("/run/ow-reference-postgres/.s.PGSQL.5432")
+    require(target.is_socket() and not os.path.lexists(socket), "HEALTH_SOCKET_PRECONDITION")
+    starts = [
+        line
+        for line in (UNIT_ROOT / HEALTH_SERVICE).read_text().splitlines()
+        if line.startswith("ExecStart=")
+    ]
+    require(len(starts) == 1, "HEALTH_UNIT_COMMAND_MISMATCH")
+    profile = override(HEALTH_SERVICE, f"[Service]\nExecStart=\n{starts[0]} --profile-states\n")
+    try:
+        with accelerated_timer(HEALTH_TIMER, HEALTH_SERVICE, interval=6) as started:
+            failed_trigger = health_timer_tick(0, failed=True)
+            socket.symlink_to(target)
+            owned.append(socket)
+            health_timer_tick(failed_trigger, failed=False)
+        command(["journalctl", "--sync"])
+        journal = command(
+            [
+                "journalctl",
+                f"_SYSTEMD_UNIT={HEALTH_SERVICE}",
+                "_TRANSPORT=stdout",
+                f"--since=@{started}",
+                "--output=json",
+                "--lines=3",
+                "--no-pager",
+            ]
+        )
+        verify_health_recovery(journal, observer.pw_uid, SCHEMA_VERSION)
+        require(state() == (before, [], sha, queued), "HEALTH_RECOVERY_MUTATED_WORK")
+    finally:
+        if socket in owned:
+            socket.unlink()
+            owned.remove(socket)
+        restore(profile)
+        (HEALTH_CONFIG / "runtime.env").write_text(health_environment(8))
+
     # Actual authentication failure must not claim or discard durable work.
     (WORK_CONFIG / "runtime.env").write_text(
         "OW_CHUNK_DSN="
@@ -1988,7 +2160,7 @@ def operational_service_acceptance(worker, observer, owned):
             and v.get("failed") == 0
         ),
     )
-    jobs, chunks, _ = state()
+    jobs, chunks, _, _ = state()
     require(
         jobs == {("document.accepted", "succeeded"): 3, ("document.chunked", "ready"): 3}
         and len(chunks) == 3,
@@ -2107,15 +2279,7 @@ def operational_service_acceptance(worker, observer, owned):
     )
 
     def accelerated_tick(timer, service, account, predicate):
-        path = override(
-            timer,
-            "[Timer]\nOnBootSec=\nOnUnitInactiveSec=\nOnActiveSec=2s\n"
-            "OnUnitInactiveSec=30s\nRandomizedDelaySec=0\nAccuracySec=100ms\n",
-        )
-        try:
-            command(["systemctl", "reset-failed", service], allowed=(0, 1, 5))
-            started = str(time.time())
-            command(["systemctl", "start", timer])
+        with accelerated_timer(timer, service) as started:
             deadline = time.monotonic() + 15
             while time.monotonic() < deadline:
                 try:
@@ -2144,15 +2308,6 @@ def operational_service_acceptance(worker, observer, owned):
                 "OPERATIONAL_TIMER_SERVICE_FAILED",
             )
             require(timer_last_trigger(timer) > 0, "OPERATIONAL_TIMER_TRIGGER_NOT_OBSERVED")
-        finally:
-            command(["systemctl", "stop", timer, service], allowed=(0, 5), timeout=20)
-            for name in (timer, service):
-                require(
-                    command(["systemctl", "is-active", name], allowed=(0, 3, 4)).strip()
-                    in ("inactive", "failed", "unknown"),
-                    "OPERATIONAL_TIMER_STILL_ACTIVE",
-                )
-            restore(path)
 
     accelerated_tick(
         WORK_TIMER,
@@ -2181,6 +2336,9 @@ def operational_service_acceptance(worker, observer, owned):
         "separate_account_cas_read_only": True,
         "other_role_config_denied": True,
         "reader_lexical_service_read": True,
+        "health_reader_startup_failure": True,
+        "health_timer_socket_recovery": True,
+        "health_profile_journal_verified": True,
         "health_threshold_failure_recovery": True,
         "worker_timer_activation_tested": True,
         "health_timer_activation_tested": True,

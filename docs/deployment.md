@@ -389,6 +389,36 @@ units, lexical reader execution, failed and recovered health thresholds, and
 accelerated activation of both new timers. These are synthetic functional probes,
 not sustained capacity, representative recovery or operational deployment.
 
+### Supervised health recovery
+
+The operational fixture tests the first two scheduled starts of the installed
+health service before the worker claims any jobs. A temporary drop-in adds
+`--profile-states` to the reference command. The first tick has no database
+socket at the reader's configured path. The unit must fail with exit 1 and
+`HEALTH_UNAVAILABLE`. All three profiles must be unavailable and unmeasured
+counts must be null.
+
+The harness then links the disposable PostgreSQL socket into the root-owned
+health configuration directory. It leaves the reader, thresholds and running
+timer unchanged. A later timer trigger must produce a separate successful
+invocation with exit 0. Expect one fresh feed, one disabled source, three
+pending jobs and unconfigured retrieval. The harness compares the queued
+rows before and after the probe. It checks the service account, distinct
+invocations and both complete JSON messages without printing journal data.
+An extra output line fails the check. The temporary link and drop-ins are
+removed before the ordinary threshold and timer checks.
+
+Select only `reference-service` in the [manual workflow](../.github/workflows/public-encoder-diagnostic.yml).
+For each LTS runner, match the workflow head and installed wheel hash to the
+candidate. Require `health_reader_startup_failure`, `health_timer_socket_recovery`,
+`health_profile_journal_verified` and `owned_units_removed` in the accepted
+report. On failure, inspect the fixed diagnostic and discard the fixture.
+Repeat on a fresh runner after correction. The probe changes no production
+unit. It tests socket availability under accelerated scheduling. PostgreSQL
+keeps running and no external alert is sent.
+
+### Enabled HTTP source
+
 The optional `--enabled-http-fixture` requires `--database-fixture`. It creates
 the fixed owned `ow-reference` network namespace containing only loopback and a
 synthetic public-classified `93.184.216.34/32` address. It verifies the namespace

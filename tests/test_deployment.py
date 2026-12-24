@@ -136,3 +136,54 @@ def test_systemd_reference_units_native_verifier(tmp_path, invalid_directive, sh
     else:
         assert result.returncode == 0, result.stdout + result.stderr
         assert not result.stderr.strip(), result.stderr
+
+
+def test_health_timer_requires_distinct_scoped_fail_then_recover_records(capsys):
+    from osint_workbench.database import SCHEMA_VERSION
+    from osint_workbench.health import check
+    from tests.test_health import fixture
+
+    helper = load_deployment_helper()
+    service, _ = fixture(status={"ready_jobs": 3, "running_jobs": 0})
+    limits = dict(
+        max_source_age_seconds=3600,
+        max_pending_jobs=8,
+        max_failed_jobs=0,
+        profile_states=True,
+    )
+    failed = check(None, **limits)
+    recovered = check(service, **limits)
+
+    def entry(report, invocation):
+        return {
+            "_UID": "1234",
+            "_SYSTEMD_INVOCATION_ID": invocation * 32,
+            "MESSAGE": json.dumps(report),
+        }
+
+    def observe(*rows):
+        journal = "\n".join(json.dumps(row) for row in rows)
+        helper.verify_health_recovery(journal, 1234, SCHEMA_VERSION)
+
+    first = entry(failed, "a")
+    second = entry(recovered, "b")
+    observe(first, second)
+    leaked = "synthetic-private-output-canary"
+    for rows in (
+        (second,),
+        (second, first),
+        (first, entry(recovered, "a")),
+        (first, {**second, "_UID": "0"}),
+        (first, entry(recovered, "0")),
+        (first, {**second, "MESSAGE": '{"ready": false, ' + second["MESSAGE"][1:]}),
+        (first, entry({**recovered, "ready": 1}, "b")),
+        (first, {**second, "MESSAGE": leaked}),
+        (first, entry({**recovered, "extra": leaked}, "b")),
+        (first, {**first, "MESSAGE": leaked}, second),
+        (entry({**failed, "facts": {**failed["facts"], "pending_jobs": 0}}, "a"), second),
+        (first, entry({**recovered, "profiles": failed["profiles"]}, "b")),
+    ):
+        with pytest.raises(helper.Rejected) as rejected:
+            observe(*rows)
+        assert leaked not in str(rejected.value)
+    assert capsys.readouterr() == ("", "")
