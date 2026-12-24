@@ -99,6 +99,7 @@ def test_current_index_health_sees_ingest_after_profile_check(retrieval, monkeyp
 
     def commit_before_sample(conn):
         assert profile_current(conn)
+        monkeypatch.setattr(vector_index, "_profile_current", profile_current)
         _ingest(writer, store, "new-head", "storage")
         return True
 
@@ -107,6 +108,54 @@ def test_current_index_health_sees_ingest_after_profile_check(retrieval, monkeyp
     assert result["facts"]["retrieval_state"] == "ready"
     assert result["facts"]["corpus_state"] == "changed"
     assert not result["ready"] and result["reasons"] == ["HEALTH_INDEX_NOT_CURRENT"]
+    result = check(service, **limits, require_complete_index=True)
+    assert result["reasons"] == ["HEALTH_INDEX_NOT_CURRENT"]
+    assert result["facts"]["coverage_state"] == "unavailable"
+    assert result["facts"]["active_documents"] is None
+
+
+def test_coverage_counts_distinct_heads_only_in_the_current_generation(retrieval):
+    writer, reader, roles, store, encoder = retrieval
+    multi = _ingest(writer, store, "many-chunks", "storage " * 48)
+    with writer.connect() as conn:
+        conn.execute("UPDATE ow.sources SET enabled=true,last_success=clock_timestamp()")
+    index = VectorIndex(writer, encoder)
+    previous = index.build(store)
+    current = index.build(store)
+    index.activate(current["generation_id"])
+    service = ReadService(reader, EvidenceStore(store.root, read_only=True), encoder=encoder)
+    limits = {"max_source_age_seconds": 300, "max_pending_jobs": 10, "max_failed_jobs": 0}
+    assert "indexed_documents" not in service.status()
+    result = check(service, **limits, require_complete_index=True)
+    assert result["ready"] and result["profiles"]["retrieval"] == "ready"
+    assert result["facts"]["active_documents"] == result["facts"]["indexed_documents"] == 3
+    assert result["facts"]["coverage_state"] == "complete"
+    # Simulate vector loss for one head. Extra chunks and a second complete
+    # generation still exist. The active corpus digest and exclusions are intact.
+    with Database(roles["admin"]).connect() as conn:
+        assert (
+            conn.execute(
+                "SELECT count(*) AS n FROM ow.retrieval_vectors "
+                "WHERE generation_id=%s AND document_id=%s",
+                (current["generation_id"], multi),
+            ).fetchone()["n"]
+            > 1
+        )
+        conn.execute(
+            "DELETE FROM ow.retrieval_vectors WHERE generation_id=%s AND document_id=("
+            "SELECT document_id FROM ow.retrieval_vectors "
+            "WHERE generation_id=%s AND document_id<>%s ORDER BY document_id LIMIT 1)",
+            (current["generation_id"], current["generation_id"], multi),
+        )
+    result = check(service, **limits, profile_states=True, require_current_index=True)
+    assert result["ready"] and result["profiles"]["retrieval"] == "degraded"
+    assert result["facts"]["excluded_documents"] == 0
+    assert result["facts"]["indexed_documents"] == 2
+    assert result["facts"]["coverage_state"] == "partial"
+    strict = check(service, **limits, require_complete_index=True)
+    assert not strict["ready"] and strict["reasons"] == ["HEALTH_INDEX_INCOMPLETE"]
+    index.activate(previous["generation_id"])
+    assert check(service, **limits, require_complete_index=True)["ready"]
 
 
 def test_filters_precede_both_candidate_limits_and_reranking(retrieval, reranker_bundle):
@@ -306,6 +355,18 @@ def test_content_refusals_become_explicit_exclusions_not_build_failures(retrieva
     assert excluded["rrf_score"] == pytest.approx(1 / (60 + excluded["lexical_rank"]))
     assert service.document(long)["integrity"] == "verified"
     assert service.status()["excluded_documents"] == 2
+    with writer.connect() as conn:
+        conn.execute("UPDATE ow.sources SET enabled=true,last_success=clock_timestamp()")
+    result = check(
+        service,
+        max_source_age_seconds=300,
+        max_pending_jobs=10,
+        max_failed_jobs=0,
+        require_complete_index=True,
+    )
+    assert result["facts"]["corpus_state"] == "current"
+    assert result["facts"]["active_documents"] == 4 and result["facts"]["indexed_documents"] == 2
+    assert result["reasons"] == ["HEALTH_INDEX_INCOMPLETE"]
     # The reader sees exclusions only through the lifecycle-filtered view.
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         with psycopg.connect(roles["reader"]) as conn:

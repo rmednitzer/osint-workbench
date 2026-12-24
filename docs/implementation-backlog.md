@@ -22,6 +22,13 @@ private implementation. In particular, domain observations must distinguish stat
 content from occurrence/current authority, and publication receipts must bind the
 accepted product generation.
 
+[Profile readiness](adr/0067-profile-readiness.md) covers aggregate source
+attempts, retained successes, job limits and current-head vector coverage.
+The CLI cases exercise a missing database endpoint, refused reader authority
+and recovery with a scoped reader. Still open for E05/E14/E15/E46 are
+revision-bound supervised service startup and recovery, representative mixed
+workloads, additional profiles and verified alert delivery.
+
 The [2026-10-19 alignment review](testing/roadmap-alignment-2026-10-19.md)
 accounts for every requirement and full scenario. Its bounded code/test mapping
 does not close the workstreams below. The initial
