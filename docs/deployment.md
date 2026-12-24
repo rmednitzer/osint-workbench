@@ -398,13 +398,15 @@ socket at the reader's configured path. The unit must fail with exit 1 and
 `HEALTH_UNAVAILABLE`. All three profiles must be unavailable and unmeasured
 counts must be null.
 
-The harness then links the disposable PostgreSQL socket into the root-owned
-health configuration directory. It leaves the reader, thresholds and running
-timer unchanged. A later timer trigger must produce a separate successful
-invocation with exit 0. Expect one fresh feed, one disabled source, three
-pending jobs and unconfigured retrieval. The harness compares the queued
-rows before and after the probe. It checks the service account, distinct
-invocations and both complete JSON messages without printing journal data.
+The harness writes the reader settings once. A temporary environment file
+selects the socket directory with `PGHOST`. It contains no credentials. The
+harness then links the disposable PostgreSQL socket into that directory. It
+leaves the reader, thresholds and running timer unchanged. A later timer
+trigger must produce a separate successful invocation with exit 0. Expect
+one fresh feed, one disabled source, three pending jobs and unconfigured
+retrieval. The harness compares the queued rows before and after the probe.
+It checks the service account, distinct invocations and both complete JSON
+messages without printing journal data.
 An extra output line fails the check. The temporary link and drop-ins are
 removed before the ordinary threshold and timer checks.
 

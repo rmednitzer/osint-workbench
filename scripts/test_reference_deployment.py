@@ -2081,17 +2081,37 @@ def operational_service_acceptance(worker, observer, owned):
                 )
             restore(path)
 
-    def health_environment(pending, *, host="127.0.0.1"):
-        return (
-            f"OW_READER_DSN=host={host} port=5432 dbname=ow_test user=ow_reference_reader "
-            f"password={FIXTURE_PASSWORD} connect_timeout=5 sslmode=disable\n"
-            "OW_HEALTH_MAX_SOURCE_AGE_SECONDS=3600\n"
-            f"OW_HEALTH_MAX_PENDING_JOBS={pending}\nOW_HEALTH_MAX_FAILED_JOBS=0\n"
-        )
+    @contextmanager
+    def health_override(settings, extra=""):
+        # A later EnvironmentFile overrides only the probe's non-secret settings.
+        # The reader connection string stays in the original root-only file.
+        path = HEALTH_CONFIG / "probe.env"
+        write_private(path, settings)
+        owned.append(path)
+        try:
+            dropin = override(HEALTH_SERVICE, f"[Service]\nEnvironmentFile={path}\n{extra}")
+            try:
+                yield
+            finally:
+                restore(dropin)
+        finally:
+            path.unlink()
+            owned.remove(path)
 
     writer_dsn = FIXTURE_WRITER_DSN.replace("ow_reference_writer", "ow_reference_chunk")
+    # Leave host out of the DSN so libpq uses the fixture's explicit PGHOST.
+    reader_dsn = (
+        "port=5432 dbname=ow_test user=ow_reference_reader "
+        "password=ci-fixture-only connect_timeout=5 sslmode=disable"
+    )
     write_private(WORK_CONFIG / "runtime.env", "OW_CHUNK_DSN=" + writer_dsn + "\n")
-    write_private(HEALTH_CONFIG / "runtime.env", health_environment(8, host=HEALTH_CONFIG))
+    write_private(
+        HEALTH_CONFIG / "runtime.env",
+        f"OW_READER_DSN={reader_dsn}\n"
+        "PGHOST=127.0.0.1\n"
+        "OW_HEALTH_MAX_SOURCE_AGE_SECONDS=3600\n"
+        "OW_HEALTH_MAX_PENDING_JOBS=8\nOW_HEALTH_MAX_FAILED_JOBS=0\n",
+    )
     before, chunks, sha, queued = state()
     require(
         before == {("document.accepted", "ready"): 3} and not chunks,
@@ -2108,9 +2128,13 @@ def operational_service_acceptance(worker, observer, owned):
         if line.startswith("ExecStart=")
     ]
     require(len(starts) == 1, "HEALTH_UNIT_COMMAND_MISMATCH")
-    profile = override(HEALTH_SERVICE, f"[Service]\nExecStart=\n{starts[0]} --profile-states\n")
     try:
-        with accelerated_timer(HEALTH_TIMER, HEALTH_SERVICE, interval=6) as started:
+        with (
+            health_override(
+                f"PGHOST={HEALTH_CONFIG}\n", f"ExecStart=\n{starts[0]} --profile-states\n"
+            ),
+            accelerated_timer(HEALTH_TIMER, HEALTH_SERVICE, interval=6) as started,
+        ):
             failed_trigger = health_timer_tick(0, failed=True)
             socket.symlink_to(target)
             owned.append(socket)
@@ -2133,8 +2157,6 @@ def operational_service_acceptance(worker, observer, owned):
         if socket in owned:
             socket.unlink()
             owned.remove(socket)
-        restore(profile)
-        (HEALTH_CONFIG / "runtime.env").write_text(health_environment(8))
 
     # Actual authentication failure must not claim or discard durable work.
     (WORK_CONFIG / "runtime.env").write_text(
@@ -2248,21 +2270,20 @@ def operational_service_acceptance(worker, observer, owned):
     )
     restore(path)
     # Unsupported downstream jobs stay queued and must affect health thresholds.
-    (HEALTH_CONFIG / "runtime.env").write_text(health_environment(0))
-    started = str(time.time())
-    command(["systemctl", "start", HEALTH_SERVICE], allowed=(1,), timeout=20)
-    result(
-        HEALTH_SERVICE,
-        started,
-        observer,
-        lambda v: (
-            isinstance(v, dict)
-            and v.get("kind") == "aggregate_health"
-            and v.get("ready") is False
-            and v.get("reasons") == ["HEALTH_PENDING_JOBS_EXCEEDED"]
-        ),
-    )
-    (HEALTH_CONFIG / "runtime.env").write_text(health_environment(8))
+    with health_override("OW_HEALTH_MAX_PENDING_JOBS=0\n"):
+        started = str(time.time())
+        command(["systemctl", "start", HEALTH_SERVICE], allowed=(1,), timeout=20)
+        result(
+            HEALTH_SERVICE,
+            started,
+            observer,
+            lambda v: (
+                isinstance(v, dict)
+                and v.get("kind") == "aggregate_health"
+                and v.get("ready") is False
+                and v.get("reasons") == ["HEALTH_PENDING_JOBS_EXCEEDED"]
+            ),
+        )
     command(["systemctl", "reset-failed", HEALTH_SERVICE])
     started = str(time.time())
     command(["systemctl", "start", HEALTH_SERVICE], timeout=20)
