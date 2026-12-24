@@ -99,10 +99,19 @@ cover the author field of one temporary test object. Every branch commit
 still requires the exact approved identities. These checks cannot intercept
 independent web actions or recall previously published data.
 
+## Domain observation history
+
+[ADR-0068](docs/adr/0068-domain-observation-history.md) adds an optional
+[offline snapshot workflow](docs/domain-observations.md). A new visit can reuse
+retained content. The accepted generation advances only after separate review.
+Incomplete visits and failed source checks stay in history. Existing document
+heads retain their source semantics. No source adapter, structured regulatory
+promotion, compliance decision or additional MCP surface is included.
+
 ## Current contracts
 
-Core schema **13**, retrieval profile **5**, checkpoint format **2**.
-The programme contains 67 ADRs, 58 requirements and 51 full acceptance scenarios.
+Core schema **14**, retrieval profile **5**, checkpoint format **2**.
+The programme contains 68 ADRs, 58 requirements and 51 full acceptance scenarios.
 Native Ubuntu installs use the distro Python in a venv: 24.04/3.12 and
 26.04/3.14. Python 3.14 is not the global minimum; see
 [runtime support](docs/runtime-support.md#native-ubuntu-installation).
@@ -122,7 +131,7 @@ scope; passing foundation regressions does not close every scenario.
 | Retrieval | Index-owned validated encoder contract and registry checks on builds/activation/reads, local ONNX encoder, token-aware retrieval chunks, exact pgvector/RRF with expiry-filtered candidate pagination, service-owned ONNX pair reranking, atomic generation activation/rollback, explicit member exclusions and instance-local in-flight query sharing | Excluded members remain lexically searchable; majority-excluded builds fail; no ANN, persistent cache, automatic backfill, adopted pretrained quality or general workspace authorization |
 | Local inference | Opt-in [local compatible chat API](docs/local-inference-api.md) with managed credentials, classified requests and durable uncertainty/resolution records; synthetic ONNX/GGUF execution, Unix-socket generation, literal source/trusted-template token separation and tokenization-policy generator identity; shared cooperative admission, uncertain-work markers and encoder/reranker parent-death binding | API model/qualification and no-forwarding/unmetered facts are operator declarations; API profile lacks native token isolation/context preflight; actual Ollama/vLLM deployment remains unqualified. Automatic tokenizer suffixes/transformations unsupported; old enrichment kinds stay queued; single-account Linux controls, not a same-UID sandbox or cross-host/GPU scheduler; scheduling overlap and uncertainty remain explicit |
 | Enrichment and cited products | Typed extraction proposals, explicitly named quotation-bound label bindings (response v2), original-text evidence spans, append-only operator review, current accepted assertion reads and evidence-bound cited digests | Review requires a separate database principal; actor labels do not establish human independence; subject/object labels need not occur in the quote; no entailment, richer aliases/merges, diversity or semantic-quality acceptance |
-| Domain profiles | Strict offline advisory-observation envelope and [evidence-verified KEV operator projection](docs/kev-advisory-projection.md), with explicit source attribution, normalized UTF-8 evidence and unknown current membership | No upstream advisory persistence/applicability engine or implemented regulatory intelligence; catalogue presence does not establish exposure |
+| Domain profiles | Offline domain observation history, strict advisory-observation envelope and [evidence-verified KEV operator projection](docs/kev-advisory-projection.md), with explicit source attribution, normalized UTF-8 evidence and unknown current membership | No upstream advisory persistence/applicability engine or implemented regulatory intelligence; catalogue presence does not establish exposure |
 | Governed cloud | Explicitly routed/classified compatible chat-completions enrichment, declared provider facts, denial records, Decimal per-currency reservations and unresolved-attempt replay guard | Provider facts are operator declarations; no independent sovereignty verification, live-provider acceptance, native vendor adapters, streaming, batches or silent fallback |
 | Accounting | Immutable evidence-digest-bound operator settlement under separate accounting authority; database transition times and row-lock ordering; Read Committed reservation admission before the route lock | No invoice import, automatic reconciliation or settlement correction workflow; settlement asserts an amount, not verified invoice semantics; same terminal job is not requeued automatically |
 | Lifecycle and recovery | Retention/holds/logical retirement, filtered reads, current-policy restore reconciliation, bounded private checkpoint/empty-target restore, reviewed orphan GC and transactional retired-record SQL purge | Purge preserves remote ledger rows; CAS/shared feeds/WAL/backups/provider and published copies are not erased; independent policy custody, larger-corpus and full-host/PITR acceptance remain open |

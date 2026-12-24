@@ -13,7 +13,7 @@ from .errors import WorkbenchError
 from .evidence import EvidenceStore
 from .search import LEXICAL_CANDIDATES, NO_FILTERS, SearchFilters, validate_query
 
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 14
 LIFECYCLE_LOCK = 418287408
 MIGRATIONS = (
     "schema.sql",
@@ -29,6 +29,7 @@ MIGRATIONS = (
     "migrations/011_api_collection_state.sql",
     "migrations/012_reviewer_authority.sql",
     "migrations/013_worker_authority.sql",
+    "migrations/014_domain_observations.sql",
 )
 
 

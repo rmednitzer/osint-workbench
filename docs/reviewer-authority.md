@@ -30,6 +30,15 @@ privileges or substitute the writer DSN to make the error disappear. Direct SQL
 writer inserts are denied even if a review INSERT privilege is accidentally added.
 Database owners/superusers remain capable of changing the policy and data.
 
+## Domain acceptance from core 14
+
+The same separate reviewer can read lifecycle-filtered domain history and
+current metadata and insert a receipt-bound acceptance. Reviewers cannot
+edit observations or earlier decisions. Domain review also needs read-only
+evidence access. Follow [the snapshot procedure](domain-observations.md) and
+qualify that filesystem access separately. Readers and collectors receive no
+new SQL privileges.
+
 ## Upgrade core 11/profile 4
 
 1. Stop producing/reviewing processes and quiesce readers for the maintenance window.

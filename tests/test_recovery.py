@@ -221,6 +221,9 @@ def published_pair(payload, core, profile=None):
             del payload["migrations"][key]
     if profile < 4:
         payload["tables"].pop("retrieval_exclusions", None)
+    if core < 14:
+        for name in recovery.DOMAIN_TABLES:
+            assert not payload["tables"].pop(name)
     if core < 13:
         for row in payload["tables"].get("jobs", []):
             row.pop("claimed_by")
@@ -446,7 +449,7 @@ def test_non_regular_objects_and_oversize_bundles_fail_without_blocking(tmp_path
     ],
 )
 def test_legacy_checkpoint_history_requires_complete_exact_known_pair(version, profile):
-    current = {str(i): digest(f"published migration {i}".encode()) for i in range(1, 14)}
+    current = {str(i): digest(f"published migration {i}".encode()) for i in range(1, 15)}
     current.update({f"retrieval/{i}": str(i) * 64 for i in range(1, 6)})
     known = {
         key: value
@@ -458,6 +461,9 @@ def test_legacy_checkpoint_history_requires_complete_exact_known_pair(version, p
     assert not recovery._known_legacy_history({**known, "retrieval/2": "f" * 64}, current, version)
     missing_profile = {key: value for key, value in known.items() if key != "retrieval/2"}
     assert not recovery._known_legacy_history(missing_profile, current, version)
+    core_only = {k: v for k, v in current.items() if k.isdigit()}
+    # A missing retrieval profile on both sides cannot qualify as a published pair.
+    assert not recovery._known_legacy_history(missing_profile, core_only, version)
     # A profile newer than any that shipped with this core is a mixed history.
     newest = max(recovery.PUBLISHED_PAIRS[version])
     if newest < 5:
@@ -470,7 +476,7 @@ def test_legacy_checkpoint_history_requires_complete_exact_known_pair(version, p
     )
     assert not recovery._known_legacy_history(known, current, 3)
     # The current pair itself is not legacy; it takes the ordinary exact path.
-    assert not recovery._known_legacy_history(current, current, 13)
+    assert not recovery._known_legacy_history(current, current, 14)
 
 
 @pytest.mark.integration
@@ -534,7 +540,7 @@ def test_known_v5_checkpoint_restores_retained_data_with_current_policy(
             conn.execute("SELECT hold_id FROM ow.lifecycle_holds").fetchone()["hold_id"]
             == "hold-v5"
         )
-        assert conn.execute("SELECT max(version) AS v FROM ow.migrations").fetchone()["v"] == 13
+        assert conn.execute("SELECT max(version) AS v FROM ow.migrations").fetchone()["v"] == 14
         jobs = conn.execute(
             "SELECT status FROM ow.jobs WHERE job_id=ANY(%s::uuid[])", ([pending, leased],)
         ).fetchall()

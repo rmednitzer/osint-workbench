@@ -7,7 +7,7 @@ copies. It is separate from logical retirement and orphan-object GC.
 
 ## Authority and upgrade
 
-Use the current core v10 and, if configured, retrieval-profile v4 via the existing
+Use core v14 and, if configured, retrieval-profile v5 via the existing
 explicit migration commands. Core v7 introduced purge authority and the `purge`
 event; profile v3 scoped retrieval deletion, profile v4 adds exclusion deletion,
 and core v9/v10 make the retained accounting ledger readable to the purger.
@@ -90,15 +90,19 @@ assertions/reviews, linked jobs/events and whole immutable briefings that select
 or cite the target. Shared briefings containing any actively held neighbour veto
 the operation; they are never silently rewritten. Shared snapshots survive when
 any other document still references them. Sources, collection runs/state, lifecycle
-items, holds, tombstones and decision events remain.
+items, holds, tombstones and lifecycle decision events remain.
+
+Core 14 includes every domain acceptance and observation for the selected
+logical key, even when several occurrences share one document. Each table
+has a separate deletion count. Pre-14 receipts retain their original counts.
+Regenerate any outstanding plan after migration.
 
 Remote-attempt ledger rows (core v9, settlements from v10) are retained: they hold route, policy and
 packet digests with accounting, not document identifiers or content, and their
 exposure must survive purge. The purger may only read them for its exact
-authority checks. Purge refuses non-internal triggers and rules except the named
-ledger transition (per-row BEFORE UPDATE on `ow.remote_operations`) and review
-authentication (per-row BEFORE INSERT on `ow.assertion_reviews`). Neither fires
-on purge DELETE. Unexpected names, extra triggers and widened events remain refused.
+authority checks. Purge admits only the inventoried non-internal triggers on ledger,
+job, review, observation and domain acceptance writes. None fires on DELETE. Unexpected
+names, rules, extra triggers and widened events remain refused.
 
 For optional retrieval, only target vectors, exclusions and members are deleted.
 Purge events recorded under profile 4 carry a `retrieval_exclusions` count;

@@ -13,7 +13,7 @@ from pathlib import Path
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from . import lifecycle
+from . import lifecycle, observations
 from .database import Database
 from .errors import WorkbenchError
 from .evidence import EvidenceStore
@@ -23,6 +23,7 @@ MAX_BUNDLE = 128 * 1024 * 1024
 MAX_METADATA = 32 * 1024 * 1024
 MAX_OBJECT_BYTES = 64 * 1024 * 1024
 MAX_ROWS = 100_000
+DOMAIN_TABLES = ("domain_observations", "domain_acceptances")
 CORE = (
     "sources",
     "collection_state",
@@ -31,6 +32,7 @@ CORE = (
     "snapshots",
     "documents",
     "document_heads",
+    *DOMAIN_TABLES,
     "jobs",
     "job_events",
     "chunks",
@@ -85,6 +87,7 @@ def _history(conn):
         "migrations/011_api_collection_state.sql",
         "migrations/012_reviewer_authority.sql",
         "migrations/013_worker_authority.sql",
+        "migrations/014_domain_observations.sql",
     ]
     expected = {
         str(i): digest(files("osint_workbench").joinpath(p).read_bytes())
@@ -188,6 +191,7 @@ def _check_provenance(tables, objects):
     for row in tables["documents"]:
         if digest(row["body"].encode()) != snapshots[row["snapshot_id"]]["text_sha256"]:
             raise WorkbenchError("RECOVERY_PROVENANCE_MISMATCH")
+    observations.verify_history(tables, snapshots)
     for table in ("chunks", "assertions", "retrieval_vectors"):
         for row in tables.get(table, []):
             text = documents[row["document_id"]]
@@ -339,6 +343,7 @@ PUBLISHED_PAIRS = {
     10: (4,),
     11: (4,),
     12: (5,),
+    13: (5,),
 }
 
 
@@ -354,7 +359,9 @@ def _known_legacy_history(observed, current, version):
     for profile in PUBLISHED_PAIRS[version]:
         keys = {str(i) for i in range(1, version + 1)}
         keys |= {f"retrieval/{i}" for i in range(1, profile + 1)}
-        expected = {key: value for key, value in current.items() if key in keys}
+        if not keys.issubset(current):
+            continue
+        expected = {key: current[key] for key in keys}
         if observed == expected and observed != current:
             return True
     return False
@@ -405,6 +412,8 @@ def restore(
         absent = ({"remote_operations"} if core < 9 else set()) | (
             {"retrieval_exclusions"} if profile < 4 else set()
         )
+        if core < 14:
+            absent.update(DOMAIN_TABLES)
         legacy = set(names) - absent
         adopted = {
             version: _known_legacy_history(payload["migrations"], history, version)
@@ -412,14 +421,14 @@ def restore(
             for version in PUBLISHED_PAIRS
         }
         adopted_v4 = adopted[4]
-        # Core-only checkpoints shipped at 11 and 12 as well.
+        # Core-only checkpoints shipped at 11 through 13 as well.
         core_only_legacy = (
-            core in (11, 12)
+            core in (11, 12, 13)
             and profile == 0
             and "retrieval/1" not in history
             and payload["migrations"]
             == {k: v for k, v in history.items() if k.isdigit() and int(k) <= core}
-            and set(tables) == set(CORE)
+            and set(tables) == legacy
         )
         if core_only_legacy:
             adopted[core] = True
@@ -453,14 +462,15 @@ def restore(
                     if "authority" in row or "database_principal" in row:
                         raise WorkbenchError("RECOVERY_COLUMNS_MISMATCH")
                     row.update(authority="legacy_writer", database_principal=None)
-            for table, column in (
-                ("jobs", "claimed_by"),
-                ("remote_operations", "database_principal"),
-            ):
-                for row in tables[table]:
-                    if column in row:
-                        raise WorkbenchError("RECOVERY_COLUMNS_MISMATCH")
-                    row[column] = None
+            if core < 13:
+                for table, column in (
+                    ("jobs", "claimed_by"),
+                    ("remote_operations", "database_principal"),
+                ):
+                    for row in tables[table]:
+                        if column in row:
+                            raise WorkbenchError("RECOVERY_COLUMNS_MISMATCH")
+                        row[column] = None
         if adopted_v4:
             tables["collection_state"] = []
             if any("http_status" in row for row in tables["collection_runs"]):

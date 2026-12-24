@@ -17,6 +17,7 @@ from . import (
     intelligence,
     kev_projection,
     lifecycle,
+    observations,
     quality,
     record_purge,
     recovery,
@@ -85,6 +86,12 @@ def _operator_bytes(path, *, profile="model"):
             "INVALID_CONFIGURATION_OR_INPUT",
             "SOURCE_CONFIGURATION_TOO_LARGE",
             "INVALID_CONFIGURATION_OR_INPUT",
+        ),
+        "observation": (
+            observations.MAX_BYTES,
+            "INVALID_DOMAIN_SNAPSHOT",
+            "INVALID_DOMAIN_SNAPSHOT",
+            "INVALID_DOMAIN_SNAPSHOT",
         ),
         "text": (
             4_000_000,  # At most four UTF-8 bytes per permitted Unicode code point.
@@ -314,6 +321,23 @@ def main():
         default="excerpts",
         help="Use references for ordered document and snapshot IDs without text",
     )
+    observation = sub.add_parser("observation", help="Record and review offline domain snapshots")
+    actions = observation.add_subparsers(dest="action", required=True)
+    record = actions.add_parser("record")
+    record.add_argument("--file", type=Path, required=True)
+    record.add_argument("--after", required=True, help="Last observed operation UUID or first")
+    accept = actions.add_parser("accept")
+    accept.add_argument("--receipt-sha256", required=True)
+    accept.add_argument("--confirm-removals", action="store_true")
+    history = actions.add_parser("history")
+    history.add_argument("--limit", type=int, default=20)
+    history.add_argument("--before", type=int)
+    for action in (record, accept, history):
+        action.add_argument("--source-id", required=True)
+        action.add_argument("--target-id", required=True)
+    for action in (record, accept):
+        action.add_argument("--operation-id", required=True, help="Observation UUID")
+        action.add_argument("--canary", required=True, help="Independently expected source marker")
     advisory = sub.add_parser("advisory")
     advisory.add_argument("document_id")
     advisory.add_argument("--publisher-id", required=True)
@@ -384,6 +408,37 @@ def main():
             if not value["all_targets_met"]:
                 raise SystemExit(2)
             return
+        elif args.command == "observation":
+            if args.action == "record":
+                value = observations.record(
+                    Database(_dsn("OW_WRITER_DSN")),
+                    _writable_store(),
+                    _operator_bytes(args.file, profile="observation"),
+                    source_id=args.source_id,
+                    target_id=args.target_id,
+                    operation_id=args.operation_id,
+                    after=args.after,
+                    canary=args.canary,
+                )
+            elif args.action == "accept":
+                value = observations.accept(
+                    Database(_dsn("OW_REVIEWER_DSN")),
+                    EvidenceStore(Path(os.environ["OW_EVIDENCE_ROOT"]), read_only=True),
+                    args.operation_id,
+                    args.receipt_sha256,
+                    source_id=args.source_id,
+                    target_id=args.target_id,
+                    canary=args.canary,
+                    confirm_removals=args.confirm_removals,
+                )
+            else:
+                value = observations.history(
+                    Database(_dsn("OW_REVIEWER_DSN")),
+                    args.source_id,
+                    args.target_id,
+                    before=args.before,
+                    limit=args.limit,
+                )
         elif args.command == "advisory":
             value = kev_projection.project(
                 Database(_dsn("OW_READER_DSN")),

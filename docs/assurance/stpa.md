@@ -1116,3 +1116,12 @@ retry a collection, enable a profile or change the active generation.
 | A retained success or partial update appears fresh | C10/C106. Separate enabled-source attempts, successes, errors and freshness. | Fail, retain a success with a partial response, then succeed. Exclude disabled sources and recheck freshness. |
 | Extra chunks or inactive vectors conceal a missing current head | C91/C106. Count each visible head once in the active generation and reject empty, changed or partial coverage under the strict gate. | Remove a head's vectors while preserving the digest, extra chunks and a second generation. Verify refusal and a reviewed switch to complete coverage. |
 | Startup failure looks like an idle system or exposes private diagnostics | C2/C106. Withhold readiness and use fixed codes and null counts when observation fails. | Try an absent local socket and an unauthorized database role. Confirm recovery with the scoped reader and check both output streams. Check the [installed timer](../deployment.md#supervised-health-recovery) for a failed start and a distinct successful invocation with unchanged queued work. |
+
+## Domain observation authority (ADR-0068)
+
+| Unsafe action | Required control | Discriminating evidence |
+| --- | --- | --- |
+| Repeated state hides a return transition or a late decision rewinds current state | Preserve each operation and the observed and accepted predecessors. Serialize per target and enforce acceptance in the database. | Replay A after A/B/A/B, race competing records and duplicate decisions, and try a stale direct SQL insert. |
+| Partial evidence silently replaces an accepted document | Require independent marker comparison, declared coverage, exact removed keys and explicit reviewer confirmation. | Reject a changed marker, count mismatch, undeclared loss and unconfirmed empty map. Accept a reviewed complete removal. |
+| A writer self-approves or a failed commit leaves a partial promotion | Separate authenticated review and immutable decisions. Derive the current pointer from committed acceptances only. | Deny producer writes, fail a pending acceptance after a prior success and reject damaged evidence. |
+| Recovery invents authority or retirement leaves visible history | Check the chain and source evidence. Suppress and purge by logical key. | Remove an earlier decision in a rehashed checkpoint, restore a genuine pair and purge one target sharing bytes with another. |

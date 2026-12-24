@@ -27,6 +27,8 @@ KEYS = {
     "snapshots": ("snapshot_id",),
     "documents": ("document_id",),
     "document_heads": ("source_id", "external_key"),
+    "domain_observations": ("operation_id",),
+    "domain_acceptances": ("operation_id",),
     "jobs": ("job_id",),
     "job_events": ("event_id",),
     "chunks": ("chunk_id",),
@@ -55,6 +57,8 @@ DELETE_ORDER = (
     "retrieval_vectors",
     "retrieval_exclusions",
     "retrieval_members",
+    "domain_acceptances",
+    "domain_observations",
     "document_heads",
     "documents",
     "snapshots",
@@ -70,6 +74,11 @@ COLUMNS = {
     "documents": "document_id source_id external_key snapshot_id title body "
     "published_at search_vector",
     "document_heads": "source_id external_key document_id",
+    "domain_observations": "operation_id source_id external_key generation previous_operation "
+    "previous_accepted document_id state_sha256 canary_sha256 outcome removed_count "
+    "receipt_sha256 observed_at",
+    "domain_acceptances": "operation_id receipt_sha256 confirm_removals database_principal "
+    "accepted_at",
     "jobs": "job_id kind dedup_key payload status attempt fence lease_until result available_at "
     "max_attempts last_error created_at updated_at claimed_by",
     "job_events": "event_id job_id attempt fence event code recorded_at",
@@ -274,6 +283,10 @@ def _state(conn):
           OR (c.relname='remote_operations' AND t.tgname='guard_remote_owner' AND t.tgtype=23)
           OR (c.relname='jobs' AND t.tgname='guard_worker_job' AND t.tgtype=23)
           OR (c.relname='job_events' AND t.tgname='guard_worker_event' AND t.tgtype=7)
+          OR (c.relname='domain_observations' AND t.tgname='guard_domain_observation'
+            AND t.tgtype=7)
+          OR (c.relname='domain_acceptances' AND t.tgname='guard_domain_acceptance'
+            AND t.tgtype=7)
           OR (c.relname='assertion_reviews' AND t.tgname='authenticate_review'
             AND t.tgtype=7)) UNION ALL
         SELECT 1 FROM pg_rewrite w JOIN pg_class c ON c.oid=w.ev_class
@@ -335,6 +348,15 @@ def _closure(tables, request):
     chosen = {n: [] for n in DELETE_ORDER if n in tables}
     chosen["documents"] = [d for d in tables["documents"] if key(d) == logical]
     documents = {d["document_id"] for d in chosen["documents"]}
+    for row in tables["domain_observations"]:
+        if (row["document_id"] in documents) != (key(row) == logical):
+            raise WorkbenchError("PURGE_UNSUPPORTED_DEPENDENCY")
+        if key(row) == logical:
+            chosen["domain_observations"].append(row)
+    operations = {o["operation_id"] for o in chosen["domain_observations"]}
+    chosen["domain_acceptances"] = [
+        a for a in tables["domain_acceptances"] if a["operation_id"] in operations
+    ]
     chosen["enrichments"] = [e for e in tables["enrichments"] if e["document_id"] in documents]
     enrichments = {e["enrichment_id"] for e in chosen["enrichments"]}
     for a in tables["assertions"]:

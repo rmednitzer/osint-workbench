@@ -62,6 +62,19 @@ def validate_connection(conn):
         ("assertion_reviews", column, "INSERT")
         for column in "assertion_id decision actor rationale".split()
     }
+    for view in ("domain_history", "domain_current"):
+        allowed.update(
+            (view, column, "SELECT")
+            for column in (
+                "operation_id source_id external_key generation previous_operation "
+                "previous_accepted document_id state_sha256 canary_sha256 outcome "
+                "removed_count receipt_sha256 observed_at raw_sha256 accepted_at"
+            ).split()
+        )
+    allowed.update(
+        ("domain_acceptances", column, "INSERT")
+        for column in ("operation_id", "receipt_sha256", "confirm_removals")
+    )
     rows = conn.execute("""SELECT c.relname,a.attname,p.privilege,
         has_column_privilege(current_user,c.oid,a.attnum,
           p.privilege || ' WITH GRANT OPTION') AS delegated
@@ -74,7 +87,8 @@ def validate_connection(conn):
         {(r["relname"], r["attname"], r["privilege"]) for r in rows} != allowed
         or any(r["delegated"] for r in rows)
         or conn.execute("""SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-          WHERE n.nspname='ow' AND c.relname IN ('assertions','assertion_reviews')
+          WHERE n.nspname='ow' AND c.relname IN
+            ('assertions','assertion_reviews','domain_observations','domain_acceptances')
             AND (c.relrowsecurity OR c.relforcerowsecurity) LIMIT 1""").fetchone()
     ):
         raise WorkbenchError("UNSAFE_REVIEWER_IDENTITY")
