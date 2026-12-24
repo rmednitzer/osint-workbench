@@ -1,0 +1,352 @@
+{
+ "format": "osint-workbench-service-acceptance-v1",
+ "date": "2026-12-24",
+ "purpose": "Disposable service acceptance on core schema 14, and the correction of the credential harness fault that the backlog listed as OPS-9.",
+ "method": "The run and leg facts come from read-only GitHub REST requests for each run, its jobs, its job logs and the attestations of the wheel. A script copied them; no value was entered by hand. The boot image fact comes from the published Ubuntu package.",
+ "profile": "reference-service",
+ "core_schema": 14,
+ "runs": [
+  {
+   "run_id": 51589714117,
+   "commit": "c296cc728577a7955d05aa4d219466e68cf448fe",
+   "ref": "main",
+   "attempt": 1,
+   "created_at": "2026-12-24T12:57:22Z",
+   "conclusion": "failure",
+   "legs": [
+    {
+     "ubuntu": "24.04",
+     "job_id": 159451808718,
+     "conclusion": "failure",
+     "started_at": "2026-12-24T12:57:26Z",
+     "completed_at": "2026-12-24T12:58:56Z",
+     "runner": "ubuntu-24.04 20261129.29.1 AWS",
+     "python": "3.12.3",
+     "wheel_sha256": "44b9978d570bf8c29eafc043b308da35bc9f95cad17f7820f1a6f6ec5ee05adb",
+     "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
+     "deployment_accepted": true,
+     "credential_error": "DELIVERY_PROBE_IMPORT_UNEXPECTED"
+    },
+    {
+     "ubuntu": "26.04",
+     "job_id": 159451809349,
+     "conclusion": "success",
+     "started_at": "2026-12-24T12:57:29Z",
+     "completed_at": "2026-12-24T12:59:10Z",
+     "runner": "ubuntu-26.04 20261214.36.1 Azure",
+     "python": "3.14.4",
+     "wheel_sha256": "44b9978d570bf8c29eafc043b308da35bc9f95cad17f7820f1a6f6ec5ee05adb",
+     "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
+     "deployment_accepted": true,
+     "credential_report": {
+      "accepted": true,
+      "credential_delivery": true,
+      "missing_delivery_denied": true,
+      "missing_name_denied": true,
+      "source_file_isolation": true,
+      "live_cross_unit_isolation": true,
+      "owned_units_stopped": true,
+      "installed_wheel": true,
+      "external_requests": false
+     }
+    }
+   ]
+  },
+  {
+   "run_id": 51593406405,
+   "commit": "d7215ab14f87b6bff442338f1227617bea779fca",
+   "ref": "branch",
+   "attempt": 1,
+   "created_at": "2026-12-24T13:19:52Z",
+   "conclusion": "success",
+   "legs": [
+    {
+     "ubuntu": "24.04",
+     "job_id": 159464085286,
+     "conclusion": "success",
+     "started_at": "2026-12-24T13:19:57Z",
+     "completed_at": "2026-12-24T13:21:45Z",
+     "runner": "ubuntu-24.04 20261129.29.1 Azure",
+     "python": "3.12.3",
+     "wheel_sha256": "44b9978d570bf8c29eafc043b308da35bc9f95cad17f7820f1a6f6ec5ee05adb",
+     "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
+     "deployment_accepted": true,
+     "credential_report": {
+      "accepted": true,
+      "credential_delivery": true,
+      "missing_delivery_denied": true,
+      "missing_name_denied": true,
+      "source_file_isolation": true,
+      "live_cross_unit_isolation": true,
+      "owned_units_stopped": true,
+      "installed_wheel": true,
+      "external_requests": false,
+      "run_mount_noexec": false
+     }
+    },
+    {
+     "ubuntu": "26.04",
+     "job_id": 159464084735,
+     "conclusion": "success",
+     "started_at": "2026-12-24T13:20:01Z",
+     "completed_at": "2026-12-24T13:21:49Z",
+     "runner": "ubuntu-26.04 20261214.36.1 Azure",
+     "python": "3.14.4",
+     "wheel_sha256": "44b9978d570bf8c29eafc043b308da35bc9f95cad17f7820f1a6f6ec5ee05adb",
+     "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
+     "deployment_accepted": true,
+     "credential_report": {
+      "accepted": true,
+      "credential_delivery": true,
+      "missing_delivery_denied": true,
+      "missing_name_denied": true,
+      "source_file_isolation": true,
+      "live_cross_unit_isolation": true,
+      "owned_units_stopped": true,
+      "installed_wheel": true,
+      "external_requests": false,
+      "run_mount_noexec": false
+     }
+    }
+   ]
+  },
+  {
+   "run_id": 51593852367,
+   "commit": "d7215ab14f87b6bff442338f1227617bea779fca",
+   "ref": "branch",
+   "attempt": 1,
+   "created_at": "2026-12-24T13:22:32Z",
+   "conclusion": "success",
+   "legs": [
+    {
+     "ubuntu": "24.04",
+     "job_id": 159465549856,
+     "conclusion": "success",
+     "started_at": "2026-12-24T13:22:36Z",
+     "completed_at": "2026-12-24T13:24:07Z",
+     "runner": "ubuntu-24.04 20261129.29.1 AWS",
+     "python": "3.12.3",
+     "wheel_sha256": "44b9978d570bf8c29eafc043b308da35bc9f95cad17f7820f1a6f6ec5ee05adb",
+     "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
+     "deployment_accepted": true,
+     "credential_report": {
+      "accepted": true,
+      "credential_delivery": true,
+      "missing_delivery_denied": true,
+      "missing_name_denied": true,
+      "source_file_isolation": true,
+      "live_cross_unit_isolation": true,
+      "owned_units_stopped": true,
+      "installed_wheel": true,
+      "external_requests": false,
+      "run_mount_noexec": true
+     }
+    },
+    {
+     "ubuntu": "26.04",
+     "job_id": 159465550108,
+     "conclusion": "success",
+     "started_at": "2026-12-24T13:22:41Z",
+     "completed_at": "2026-12-24T13:24:28Z",
+     "runner": "ubuntu-26.04 20261214.36.1 Azure",
+     "python": "3.14.4",
+     "wheel_sha256": "44b9978d570bf8c29eafc043b308da35bc9f95cad17f7820f1a6f6ec5ee05adb",
+     "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
+     "deployment_accepted": true,
+     "credential_report": {
+      "accepted": true,
+      "credential_delivery": true,
+      "missing_delivery_denied": true,
+      "missing_name_denied": true,
+      "source_file_isolation": true,
+      "live_cross_unit_isolation": true,
+      "owned_units_stopped": true,
+      "installed_wheel": true,
+      "external_requests": false,
+      "run_mount_noexec": false
+     }
+    }
+   ]
+  }
+ ],
+ "deployment_report": {
+  "scope": "Identical in all 6 legs above",
+  "report": {
+   "accepted": true,
+   "empty_config_tick": true,
+   "journal_service_uid": true,
+   "state_write": true,
+   "capabilities_zero": true,
+   "code_mount_read_only": true,
+   "writable_executable_denied": true,
+   "supervisor_timeout": true,
+   "timeout_child_stopped": true,
+   "synthetic_database_tick": true,
+   "collector_scope_validated": true,
+   "disabled_source_persisted": true,
+   "disabled_source_no_work": true,
+   "database_journal_service_uid": true,
+   "writer_identity_refused": true,
+   "admin_identity_refused": true,
+   "unsafe_identity_no_source_or_evidence_writes": true,
+   "operational_fixture_tested": true,
+   "worker_auth_failure_no_claim": true,
+   "worker_jobs_and_chunks_verified": true,
+   "worker_restart_no_duplicates": true,
+   "separate_account_cas_read_only": true,
+   "other_role_config_denied": true,
+   "reader_lexical_service_read": true,
+   "health_reader_startup_failure": true,
+   "health_timer_socket_recovery": true,
+   "health_profile_journal_verified": true,
+   "health_threshold_failure_recovery": true,
+   "worker_timer_activation_tested": true,
+   "health_timer_activation_tested": true,
+   "html_service_collector_uid_tested": true,
+   "html_conditional_reuse_versions_tested": true,
+   "html_parser_failure_recovery_tested": true,
+   "html_raw_text_extractor_identity_tested": true,
+   "html_worker_reader_tested": true,
+   "enabled_http_tick": true,
+   "conditional_304_no_duplicates": true,
+   "http_failure_backoff": true,
+   "retry_after_seconds_persisted": true,
+   "not_due_no_http": true,
+   "changed_feed_immutable_versions": true,
+   "job_and_cas_evidence_verified": true,
+   "accelerated_timer_triggered": true,
+   "enabled_http_journal_service_uid": true,
+   "disconnected_namespace_fixture": true,
+   "unix_socket_scram_verified": true,
+   "api_https_service_tested": true,
+   "api_loaded_credential_tested": true,
+   "api_partial_terminal_evidence_tested": true,
+   "api_timer_activation_tested": true,
+   "api_auth_failure_rotation_tested": true,
+   "api_missing_credential_no_dispatch": true,
+   "api_backoff_recovery_no_duplicates": true,
+   "api_worker_reader_tested": true,
+   "api_external_provider_tested": false,
+   "kev_format_service_worker_reader_tested": true,
+   "kev_replay_schema_refusal_tested": true,
+   "oauth_loaded_secret_token_resource_tested": true,
+   "oauth_denial_backoff_recovery_tested": true,
+   "oauth_token_nonretention_tested": true,
+   "local_api_service_uid_and_credential": true,
+   "local_api_batch_cap_and_identity": true,
+   "local_api_credential_refusal_and_recovery": true,
+   "local_api_uncertainty_survives_service_restart": true,
+   "local_api_model_quality_tested": false,
+   "external_sources_tested": false,
+   "synthetic_database_tested": true,
+   "timer_activation_tested": true,
+   "production_timer_durations_tested": false,
+   "https_tls_tested": false,
+   "owned_units_removed": true
+  }
+ },
+ "source": {
+  "commit": "d7215ab14f87b6bff442338f1227617bea779fca",
+  "wheel_attested_by_main_builds": [
+   {
+    "commit": "3a181fd49acd7c60b7986a28afb85b7fc81037f6",
+    "run_id": 51578221713
+   },
+   {
+    "commit": "c296cc728577a7955d05aa4d219466e68cf448fe",
+    "run_id": 51585466996
+   }
+  ],
+  "tree": "41b5839e6848abaea7a5466d8f6ed588cfc077b8",
+  "changed_since_first_run": [
+   "scripts/test_service_credentials.py",
+   "tests/test_service_credentials.py"
+  ],
+  "files_sha256": {
+   "config/systemd/osint-workbench-api-credential.conf": "e1f9a5f704ebdcad04a63ad05874b9753dcdb097eb5cdce55bfcbb2b0d4a9ac7",
+   "config/systemd/osint-workbench-collect-api.service": "d3bfa23164f4871a5566e89d0e9657232743f91fc02de09c080ffe18d95bfb1e",
+   "config/systemd/osint-workbench-collect-api.timer": "64630ec709e11d6369d65d24b210baa47416da8d330b5443c57a3a9be1eb8172",
+   "config/systemd/osint-workbench-collect-shared.conf": "7229f9f310c774fda9631ce23af6e246d77f4f398e61ce828ff4153a2bfd6fc9",
+   "config/systemd/osint-workbench-collect.service": "e01ae2fd79a9631b660b8fc1db1af9f5bb4effce3d08cb54f71dc5efc9ef879d",
+   "config/systemd/osint-workbench-collect.timer": "73b1bac0f9a0857d83ef8336485be7cd03efc9a833bc6d9ec10ba8b315955abf",
+   "config/systemd/osint-workbench-enrich-local-api.service": "c0a6a9dd1f6672bd057d58c8b6bf516b72a4dd7d6c65227f7ea94b1071e54a83",
+   "config/systemd/osint-workbench-enrich-local-api.timer": "94e1f400dd7ef166ffb3307906ddcdb79035c6f9a92d2840a68107a9ea82ec60",
+   "config/systemd/osint-workbench-health.service": "0348e5feb353de58e3507959595bc33f95f0c97d7404ce766842da2eb04868d9",
+   "config/systemd/osint-workbench-health.timer": "fcbf5080aa9bd1e217cb499fa5e1a2a4881aa35e6d77653bac6f3aeef596bfb2",
+   "config/systemd/osint-workbench-work.service": "4f767bb67879a64c83fe564b67cc5f82ba31588b553f6ad721762c549f00ed40",
+   "config/systemd/osint-workbench-work.timer": "9f825abc092a208c16fdd4c9aff15d36c04dffaf8345d266df0f196366bdd56b",
+   "scripts/reference_network.py": "35659b069e62b066628efd3b0b4f261d40e5c3211a5c769b5897dbfa301032e7",
+   "scripts/test_reference_deployment.py": "db61a02dbefc59f30fd14ba3c9a64449fcc5e91b574473251246766f4e0e0cbf",
+   "scripts/test_service_credentials.py": "e105bb381ee4d5a2092d3531f842c045c9abff1b2d83b8c7c4af1f461b9c36a9",
+   "src/osint_workbench/credentials.py": "9b0eedf9f524b1b9508bd9f07e03e0a5fb2c7805b49237ea8c3c908401eaa4dd",
+   "pyproject.toml": "c927d05a3ab9c242440575a7b0515af94e1dcea4b314ec0bcf2776d25f2b999d",
+   "uv.lock": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d"
+  }
+ },
+ "harness_fault": {
+  "error": "DELIVERY_PROBE_IMPORT_UNEXPECTED",
+  "cause": "The harness copied its Python runtime to /run. Native extensions cannot be mapped from a mount with noexec, so the probe stopped at its imports.",
+  "boot_image": "The init script of initramfs-tools-core 0.142ubuntu25.8 (Ubuntu 24.04) mounts /run with nodev, noexec and nosuid.",
+  "hosted_legs": {
+   "scope": "All 69 service legs of this workflow that GitHub still held, from 2026-10-17 up to and including the first run above. A leg that a rerun lists again counts once. The counts are results of the credential check. not_run covers legs from before the check existed and legs that stopped in the deployment check.",
+   "by_runner": {
+    "ubuntu-24.04 AWS": {
+     "passed": 0,
+     "import_error": 2,
+     "other_error": 0,
+     "not_run": 0
+    },
+    "ubuntu-24.04 Azure": {
+     "passed": 21,
+     "import_error": 0,
+     "other_error": 4,
+     "not_run": 8
+    },
+    "ubuntu-26.04 AWS": {
+     "passed": 1,
+     "import_error": 0,
+     "other_error": 0,
+     "not_run": 0
+    },
+    "ubuntu-26.04 Azure": {
+     "passed": 21,
+     "import_error": 0,
+     "other_error": 4,
+     "not_run": 8
+    }
+   }
+  },
+  "local_comparison": {
+   "method": "The acceptance function of each harness version ran in a private mount namespace with the boot image mount options or without noexec. Small stand-ins replaced systemd-run and systemctl; no unit was started.",
+   "results": [
+    {
+     "harness_commit": "c296cc72",
+     "run_mount": "noexec",
+     "accepted": false,
+     "error": "DELIVERY_PROBE_IMPORT_UNEXPECTED"
+    },
+    {
+     "harness_commit": "c296cc72",
+     "run_mount": "executable",
+     "accepted": true
+    },
+    {
+     "harness_commit": "d7215ab1",
+     "run_mount": "noexec",
+     "accepted": true
+    },
+    {
+     "harness_commit": "d7215ab1",
+     "run_mount": "executable",
+     "accepted": true
+    }
+   ]
+  },
+  "correction": "The runtime is copied to an owned directory in /opt. The harness refuses a noexec /opt with EXECUTABLE_RUNTIME_MOUNT_REQUIRED before it changes anything, and reports the /run mount as run_mount_noexec."
+ },
+ "limits": [
+  "Disposable GitHub-hosted x86_64 runners with synthetic peers. No operational host, live provider, model quality or sustained load.",
+  "One hosted leg of the corrected harness had a noexec /run and passed. Which runners mount /run that way is not under the control of this workflow.",
+  "The harness did not record mount options before the correction. That the failed runners had a noexec /run is inferred from the error, the boot image, the local comparison and the later leg on the same runner image."
+ ]
+}

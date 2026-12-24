@@ -55,18 +55,20 @@ its exactly selected generator identity. Every other kind stays queued.
 
 ## Evidence for the current code
 
-Application code, SQL and tests are those of commit `e9482111` (2026-12-24).
+Application code and SQL are those of commit `e9482111` (2026-12-24). Since then
+documentation changed, and in `d7215ab1` the service credential harness with one more
+test case.
 
 | Check | Commit | Run | Result |
 | --- | --- | --- | --- |
 | Foundation: installed-wheel suite, Compose core, dependency audit, signing and download check | `e9482111` | 51549889920 | Passed on the first attempt. 1,994 tests passed on each required platform, none skipped |
 | CodeQL default setup | `e9482111` | 51549887283 | Completed for Python and workflows |
-| Disposable service acceptance under systemd | `ab73c240`, core schema 13 | 51531270915 | Both platforms passed. The Ubuntu 24.04 leg first failed in the harness's credential probe ([OPS-9](docs/implementation-backlog.md#deployment-and-operations)) and passed on its second attempt |
+| Disposable service acceptance under systemd | `d7215ab1`, core schema 14 | 51593406405, 51593852367 | Both runs passed on both platforms. In the second one Ubuntu 24.04 had `/run` mounted `noexec`, which the credential harness could not handle before |
 
-**No service run covers core schema 14.** The code difference is the domain
-observation increment, which adds no service. The
-[run export](docs/testing/workflow-runs-2026-12-24.json) holds the facts of these
-runs, because GitHub deletes the originals after its retention period.
+The [service receipt](docs/testing/service-acceptance-2026-12-24.json) holds both
+service runs, the failed run on `main` before them and the correction of the harness.
+The [run export](docs/testing/workflow-runs-2026-12-24.json) holds the facts of the
+other two runs. GitHub deletes the originals after its retention period.
 
 The [audit of 2026-12-24](docs/testing/repository-audit-2026-12-24.md) reviewed code,
 tests, SQL, CI, deployment files and documentation at `e9482111`. It rebuilt the

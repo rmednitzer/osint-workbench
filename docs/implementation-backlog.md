@@ -48,8 +48,7 @@ behaviour, its observable consequence and a condition that can be checked.
 5. JOB-1 with JOB-6, and OPS-10. The health result becomes usable as a signal.
 6. REC-2, then the first step of REC-1.
 7. ACQ-2, ACQ-3 and ACQ-5 as one acquisition hardening change.
-8. OPS-1, OPS-9, SEC-2 and SEC-4. SEC-2 edits a workflow and needs its own
-   approval.
+8. OPS-1, SEC-2 and SEC-4. SEC-2 edits a workflow and needs its own approval.
 
 BRF-1 is an owner decision and can proceed in parallel. It blocks BRF-2, BRF-3,
 BRF-5, INF-4, RET-4 and RET-9.
@@ -375,8 +374,6 @@ scenarios that a workstream owns.
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
 | OPS-1 | P2, S | Removing a sandbox line from a systemd unit passes every required check. Only the manual service workflow exercises confinement | A required test asserts user, sandbox, writable paths, timeouts and timers for each unit |
-| OPS-2 | P2, S | Service acceptance last ran on core schema 13. Core schema 14 has none | A manual two-LTS service run on the current revision, with its facts in a dated receipt |
-| OPS-9 | P2, S | `scripts/test_service_credentials.py` copies its runtime to `/run`. Where `/run` is mounted `noexec`, native extensions cannot load and the probe reports `DELIVERY_PROBE_IMPORT_UNEXPECTED` | The runtime lives on a verified executable path, or a fixed code names the mount option |
 | OPS-10 | P2, S | A source first created by `import-text` or `observation record` is enabled but has no collector. `health` counts it as unobserved until an operator lists it as disabled, and an installation that only imports then reports `HEALTH_UNCONFIGURED` | A source without a collector no longer counts as unobserved, and an import-only installation has a documented health state, with native tests |
 | OPS-3 | P3, S | No command checks the PostgreSQL 18.7 and pgvector 0.8.2 floors | `migrate` or `diagnose --check-reader` refuses or reports an older PostgreSQL server, and `migrate-retrieval` or `diagnose --check-reader` does the same for pgvector, with tests |
 | OPS-4 | P3, M | Units set no `SystemCallFilter`, `SystemCallArchitectures`, `ProtectProc`, `ProcSubset` or `RemoveIPC`. Worker and health units do not hide the enrichment configuration, and the collector units hide no other identity's configuration | Each directive and each missing path mask is adopted or rejected with a reason after both service legs |
@@ -416,7 +413,7 @@ scenarios that a workstream owns.
 
 | Decision | Recommendation and reason |
 | --- | --- |
-| Content of the first release | Import, collection, lexical search, stdio MCP, health and recovery. These have native tests and container or service runs, but no service run covers core schema 14 yet (OPS-2). Mark inference, cloud and domain profiles experimental, and apply R13 per profile |
+| Content of the first release | Import, collection, lexical search, stdio MCP, health and recovery. These have native tests and container or service runs on core schema 14. Mark inference, cloud and domain profiles experimental, and apply R13 per profile |
 | Quality targets (BRF-1) | One encoder diagnostic on public cases has already run. Decide before the next candidate runs, and measure on held-out cases that no candidate has seen, because targets chosen after a result prove nothing |
 | Dependency time frames (SEC-8) | Proposal: 7 days for a known-exploited or critical reachable flaw, 30 days for high, otherwise the next maintenance cycle |
 | Vulnerability report response time | SECURITY.md states that no response time is committed. State a time frame, or keep that text and record OSPS control VM-01.01 as not met. Reporters otherwise cannot plan disclosure |

@@ -497,6 +497,14 @@ identities must be refused before source or evidence writes. Administrative
 credentials remain in guarded setup and negative probes, never as a runtime
 fallback.
 
+The job then runs `scripts/test_service_credentials.py`. It checks credential
+delivery, refusal without a credential and isolation between transient units. It
+copies the installed runtime to an owned directory in `/opt`, because a host can
+mount `/run` with `noexec` and native extensions cannot be loaded from there. If
+`/opt` does not permit execution either, it stops with
+`EXECUTABLE_RUNTIME_MOUNT_REQUIRED`. `run_mount_noexec` in its report states how the
+runner mounts `/run`.
+
 ## Isolated enabled-source fixture
 
 The optional `--operational-fixture` requires both fixture flags below and all

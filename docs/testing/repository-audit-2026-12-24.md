@@ -289,3 +289,16 @@ Read through the GitHub API on 2026-12-24:
 - Facts about CVEs, packages and law were correct on the date above and will age.
 - The scan of the complete public history still reports the older findings listed
   in the [backlog](../implementation-backlog.md#privacy-and-acceptance-limits).
+
+## Successor note (2026-12-24)
+
+Added after the audit. The text above is unchanged.
+
+- Run 51589714117 on `main` at `c296cc72` was the first service run on core schema 14.
+  Its Ubuntu 24.04 leg failed with the same `DELIVERY_PROBE_IMPORT_UNEXPECTED`. The
+  deployment check of that leg and the whole 26.04 leg passed.
+- Commit `d7215ab1` moves the harness runtime from `/run` to `/opt` and reports how
+  `/run` is mounted. Runs 51593406405 and 51593852367 then passed on both platforms. In
+  the second one Ubuntu 24.04 had a `noexec` `/run`, which supports the inference above.
+- This closes OPS-9 and OPS-2. The [receipt](service-acceptance-2026-12-24.json) holds
+  the facts.

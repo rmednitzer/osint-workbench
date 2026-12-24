@@ -52,6 +52,8 @@ core schema version.
 | `42b61dfb` | 12 | 39554107050 | Run export | Local API enrichment: identity, batch cap, credential recovery, and uncertainty that survives a restart |
 | `72da7b60` | 13 | 39988687211 | Run export | The same checks with separate worker credentials |
 | `ab73c240` | 13 | 51531270915 | Run export | Format 2 health report, missing reader socket and timer recovery. One leg passed on its second attempt |
+| `c296cc72` | 14 | 51589714117 | [Service acceptance](service-acceptance-2026-12-24.json) | First run on core schema 14. The credential harness failed on Ubuntu 24.04, every other check passed |
+| `d7215ab1` | 14 | 51593406405, 51593852367 | [Service acceptance](service-acceptance-2026-12-24.json) | Corrected credential harness. Both runs passed, the second one with a `noexec` `/run` on Ubuntu 24.04 |
 
 ## Foundation and profile records
 

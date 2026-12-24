@@ -205,3 +205,10 @@ system interpreters report 3.12.3 on 24.04 and 3.14.4 on 26.04. Its wheel,
 updated dependency lock and harness hashes are bound separately from full
 foundation CI. These native service passes preserve the 3.12 minimum; they do
 not require replacing the interpreter on either LTS release.
+
+The [2026-12-24 service receipt](testing/service-acceptance-2026-12-24.json) records
+two passing runs on both LTS defaults at core schema 14 and source
+`d7215ab14f87b6bff442338f1227617bea779fca`, with the same interpreter versions. It
+also records why the credential harness failed on Ubuntu 24.04 before: it could not
+load its runtime from a `/run` mounted with `noexec`. Only the harness changed for
+that, not the application or its units.
