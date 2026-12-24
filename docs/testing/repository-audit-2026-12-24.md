@@ -302,9 +302,10 @@ Added after the audit. The text above is unchanged.
   the second one Ubuntu 24.04 had a `noexec` `/run`, which supports the inference above.
 - This closes OPS-9 and OPS-2. The [receipt](service-acceptance-2026-12-24.json) holds
   the facts.
-- [ADR-0069](../adr/0069-readiness-before-claim.md) closes INF-1 and INF-2. Local
-  enrichment now checks the lock, the receipt, the server and the evidence store before
-  it claims a job. The backlog sections of both items are gone, so the link of INF-1
-  under "Result" now leads to that decision. Nothing else above this note changed.
+- [ADR-0069](../adr/0069-readiness-before-claim.md) closes INF-1 and INF-2 with
+  `de1ecbab`. Its [receipt](readiness-acceptance-2026-12-24.json) holds the hosted runs.
+  Local enrichment now checks the lock, the receipt, the server and the evidence store
+  before it claims a job. The backlog sections of both items are gone, so the link of
+  INF-1 under "Result" now leads to that decision. Nothing else above this note changed.
 - The same work found JOB-9. With an empty evidence directory, one tick of the chunk
   worker failed all four queued jobs with `EVIDENCE_UNAVAILABLE`.

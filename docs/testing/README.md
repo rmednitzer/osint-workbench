@@ -54,6 +54,7 @@ core schema version.
 | `ab73c240` | 13 | 51531270915 | Run export | Format 2 health report, missing reader socket and timer recovery. One leg passed on its second attempt |
 | `c296cc72` | 14 | 51589714117 | [Service acceptance](service-acceptance-2026-12-24.json) | First run on core schema 14. The credential harness failed on Ubuntu 24.04, every other check passed |
 | `d7215ab1` | 14 | 51593406405, 51593852367 | [Service acceptance](service-acceptance-2026-12-24.json) | Corrected credential harness. Both runs passed, the second one with a `noexec` `/run` on Ubuntu 24.04 |
+| `de1ecbab` | 14 | 51666892207 | [Readiness acceptance](readiness-acceptance-2026-12-24.json) | Local API enrichment leaves queued jobs unclaimed during a server outage and an unresolved receipt. The record also holds the foundation run of the same commit |
 
 ## Foundation and profile records
 

@@ -55,20 +55,20 @@ its exactly selected generator identity. Every other kind stays queued.
 
 ## Evidence for the current code
 
-SQL is that of commit `e9482111` (2026-12-24). The application code adds the change of
-[ADR-0069](docs/adr/0069-readiness-before-claim.md), which the runs below do not cover
-yet. `d7215ab1` corrected the service credential harness.
+Application code and SQL are those of commit `de1ecbab` (2026-12-24). Since then only
+documentation changed.
 
 | Check | Commit | Run | Result |
 | --- | --- | --- | --- |
-| Foundation: installed-wheel suite, Compose core, dependency audit, signing and download check | `e9482111` | 51549889920 | Passed on the first attempt. 1,994 tests passed on each required platform, none skipped |
-| CodeQL default setup | `e9482111` | 51549887283 | Completed for Python and workflows |
-| Disposable service acceptance under systemd | `d7215ab1`, core schema 14 | 51593406405, 51593852367 | Both runs passed on both platforms. In the second one Ubuntu 24.04 had `/run` mounted `noexec`, which the credential harness could not handle before |
+| Foundation: installed-wheel suite, Compose core and dependency audit | `de1ecbab` | 51666895651 | Passed on the first attempt. 2,045 tests passed on each required platform, none skipped |
+| Disposable service acceptance under systemd | `de1ecbab`, core schema 14 | 51666892207 | Passed on both platforms on the first attempt. A server outage and an unresolved receipt left queued enrichment jobs unclaimed |
+| Signing, download check and CodeQL default setup | `0dd3fa53` | 51640033034, 51640031215 | Passed on `main`. They cover the code before [ADR-0069](docs/adr/0069-readiness-before-claim.md), which changed eight modules |
 
-The [service receipt](docs/testing/service-acceptance-2026-12-24.json) holds both
-service runs, the failed run on `main` before them and the correction of the harness.
-The [run export](docs/testing/workflow-runs-2026-12-24.json) holds the facts of the
-other two runs. GitHub deletes the originals after its retention period.
+The [receipt](docs/testing/readiness-acceptance-2026-12-24.json) holds the facts of
+these runs. The first two were started by hand on the development branch. An earlier
+[service receipt](docs/testing/service-acceptance-2026-12-24.json) covers the credential
+harness on a runner with a `noexec` `/run`. GitHub deletes the originals after its
+retention period.
 
 The [audit of 2026-12-24](docs/testing/repository-audit-2026-12-24.md) reviewed code,
 tests, SQL, CI, deployment files and documentation at `e9482111`. It rebuilt the
