@@ -19,6 +19,7 @@ Confirm public files/artifacts contain synthetic examples and no private source
 catalogs, configuration, identifiers or operational logs.
 Keep agent session/conversation links and tool attribution out of this description
 and Git metadata. Use only the approved commit identities.
-Preflight the planned PR title and body, and later the exact merge message, with
-the publication scanner's `--message-file` option. The CI scan of PR text ignores
-links. Use an explicit reviewed merge subject/body.
+Preflight the planned PR title and body with the publication scanner's
+`--message-file` option. The CI scan of PR text ignores links. Do not use the merge
+button: `main` is fast-forwarded to the reviewed head, as the maintenance policy
+describes.

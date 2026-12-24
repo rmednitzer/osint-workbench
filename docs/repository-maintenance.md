@@ -47,8 +47,9 @@ dependency dashboard is distinct from a mergeable update PR.
   promise of exact execution time or an embargo on manual security updates.
 - Require dependency-dashboard approval for major updates. Renovate configuration
   disables bot-requested automerge; every accepted update requires current checks
-  and maintainer review. GitHub auto-merge availability is a separate setting: a
-  maintainer can explicitly queue an individual reviewed PR.
+  and maintainer review. GitHub auto-merge availability is a separate setting. Do
+  not queue a PR with it: accepted updates are
+  [fast-forwarded](#integrate-by-fast-forward) like every other PR.
 - Do not automatically rewrite Python support bounds, the runner generation or
   the build-system requirement. Those are tested compatibility/closure decisions.
   Revisit exclusions during dependency review; they are not permanent freezes.
@@ -205,20 +206,64 @@ main gain would be the commit-reachability check. Lockfiles do not pin reusable
 workflow calls. Revisit if a composite action is added. Adoption must keep the
 full-SHA check in `scripts/check_repository.py` passing.
 
+## Integrate by fast-forward
+
+Move `main` to the reviewed PR head. This is the selected method. It creates no
+commit, so `main` receives exactly the identities, messages and files that were
+checked on the branch. PRs have been integrated this way since
+[PR 90](https://github.com/rmednitzer/osint-workbench/pull/90) (2026-12-23). Almost
+all earlier ones used GitHub merge commits.
+
+| Alternative | Why it is not selected |
+| --- | --- |
+| Merge button or auto-merge | After the checks, GitHub creates a commit with an address from the account and a message that no branch check has read |
+| Squash | As above. The commits that receipts name are also missing from the history of `main` |
+| Rebase | Disabled. Every commit gets a new ID, so receipts no longer match |
+| GitHub's branch update | By default, adds a GitHub merge commit to the branch. CI refuses that commit unless its address is approved |
+
+1. Confirm that the PR targets `main`, that its review conversations are resolved,
+   and that the required checks and CodeQL passed on the current head. Set `PR_HEAD`
+   to the full ID of that commit.
+2. Obtain the owner's approval for that commit. This page does not grant it.
+3. Push from a clone with the
+   [publication hooks](publication-privacy.md#protect-a-new-clone):
+
+   ```sh
+   git fetch origin main
+   git merge-base --is-ancestor origin/main "$PR_HEAD" && git push origin "$PR_HEAD:refs/heads/main"
+   ```
+
+4. Confirm that `git ls-remote origin refs/heads/main` prints `PR_HEAD` and that the
+   `Verify foundation` run on `main` succeeds. Only this run signs builds, and it is
+   the first one on the commit itself: the PR run tests GitHub's test merge, which
+   has another ID but the same files while the branch contains `main`.
+
+GitHub [refuses the push](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks)
+while a required check has not passed. It marks the PR as merged as soon as `main`
+contains its head,
+[even if the PR did not meet its rules](https://docs.github.com/en/pull-requests/reference/pull-request-merges#indirect-merges).
+That mark is therefore no evidence of passed checks.
+
+If `main` has moved, the ancestor check fails and nothing is pushed. Merge
+`origin/main` into the branch locally, with the approved identity and a reviewed
+message, push the branch and wait for new checks. GitHub then creates a new test
+merge, which can need a
+[new address review](publication-privacy.md#review-a-single-test-merge). To undo an
+integrated change, revert it through a new PR. Never move `main` back.
+
 ## Repository settings and recovery
 
 The selected policy requires PR integration, current named checks, resolved review
 conversations, no force push/deletion of main and enforcement for administrators.
 It intentionally requires zero additional approving reviewers for a solo
 maintainer; this does not remove the maintainer's review responsibility. Signed
-commits and a second reviewer are not claimed. Merge commits preserve tested
-source ancestry and remain the selected integration method. The dated settings
-receipts are observations, not permanent enforcement claims: the 2026-10-19
-read-back found squash and GitHub auto-merge available, unlike the original
-2026-10-17 state. This repair leaves their availability unchanged; it does not
-select squash or grant automatic approval. Rebase remains disabled. Merged
-branches can be deleted automatically while main remains protected. Branch updates
-are enabled.
+commits and a second reviewer are not claimed. The selected integration method is a
+[fast-forward](#integrate-by-fast-forward). The dated settings receipts are
+observations, not permanent enforcement claims: the 2026-10-19 read-back found
+squash and GitHub auto-merge available, unlike the original 2026-10-17 state. This
+repair leaves their availability unchanged; it does not select squash or grant
+automatic approval. Rebase remains disabled. Merged branches can be deleted
+automatically while main remains protected. Branch updates are enabled but not used.
 
 Allowed actions are checkout, upload-artifact, download-artifact, attest and setup-uv
 at full SHAs; no other

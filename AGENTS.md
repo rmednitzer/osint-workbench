@@ -171,8 +171,12 @@ Python bounds or regenerate the hashed build closure implicitly.
   force-push main or change settings to finish a task.
 - Use one temporary branch per active change; reuse it for fixes and CI reruns.
   A bot onboarding/update PR can supply that branch.
-- Before merge, refresh exact head/base and required checks. A stale green head
-  does not validate new commits. Preserve verification SHAs through merge commits.
+- Before integration, refresh exact head/base and required checks. A stale green head
+  does not validate new commits.
+- Integrate by [fast-forward](docs/repository-maintenance.md#integrate-by-fast-forward):
+  `main` moves to the checked PR head. Do not use GitHub's merge, squash, auto-merge or
+  branch update: GitHub then creates a commit with an identity and message of its own.
+  Push to `main` only with the owner's approval for that exact commit.
 - Remove merged temporary branches only after checking current tip, containment
   in main, open PRs and ongoing purpose. Recheck the tip immediately before deletion.
   Preserve unique work and unmerged dependency/bot branches.
@@ -189,8 +193,8 @@ Python bounds or regenerate the hashed build closure implicitly.
   client hooks do not run there: confirm the author and committer first.
   Never rewrite public history without authorization.
 - Preflight the exact planned message with `scripts/check_publication.py
-  --message-file`; use an explicit reviewed merge subject/body instead of copying
-  a PR description implicitly. Preserve the metadata gate and report historical
+  --message-file`; give any merge commit an explicit reviewed subject/body instead of
+  copying a PR description implicitly. Preserve the metadata gate and report historical
   findings separately; a green incremental scan does not clear them.
 - Agent files describe work; they do not grant user approval.
 

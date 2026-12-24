@@ -256,8 +256,10 @@ Use the [PR template](.github/pull_request_template.md). Require current
 The `installed-artifact` aggregate requires every native matrix leg to succeed.
 A separate ruleset on `main` also requires
 [CodeQL results](docs/repository-maintenance.md#hosted-security-analysis).
-Use merge commits to retain tested source SHAs and their evidence ancestry. A solo
-maintainer does not need a fictitious second-person approval, but remains
+Integrate by [fast-forward](docs/repository-maintenance.md#integrate-by-fast-forward),
+not with GitHub's merge button: `main` moves to the checked PR head. This retains
+tested source SHAs and their evidence ancestry and creates no new commit or message.
+A solo maintainer does not need a fictitious second-person approval, but remains
 responsible for reviewing code, dependencies and failure evidence. Do not bypass
 protection or weaken checks when they fail.
 

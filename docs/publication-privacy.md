@@ -231,6 +231,16 @@ publication. The following review happens after GitHub creates the object.
    A different object requires a fresh review. Recheck the live ref and all
    required results before integrating the approved branch head.
 
+Add the line with the owner's own GitHub login, in the browser or with GitHub CLI.
+It must be the last line of the description, and the edit must change nothing else.
+A cloud agent session can be unable to do this. In
+[PR 96](https://github.com/rmednitzer/osint-workbench/pull/96) (2026-12-24) the GitHub
+access of such a session put its own footer at the end of every description it
+wrote, also behind the review line, and the check failed with `metadata-email`. Do
+not enter the line from such a session. A line that the description already contains
+does not count, so the owner then needs two edits: one that removes it and one that
+adds it again. A footer above the line does no harm.
+
 The digest identifies the object. Authorization depends on the trusted
 [Actions event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)
 and the owner's inspection. Local environment variables cannot establish
@@ -300,7 +310,9 @@ The external private denylist applies. Optional email trailers must use the
 approved author identities. Base identities grant no exceptions. Public documentation URLs still
 follow the existing host policy; this is not a ban on all reference links.
 
-Pass an explicit reviewed subject and body when merging. Scan the title and body
+[Fast-forward integration](repository-maintenance.md#integrate-by-fast-forward)
+creates no merge message. If you create a merge commit, for example to bring `main`
+into a branch, pass an explicit reviewed subject and body. Scan the title and body
 together, then use those exact bytes for publication; scanner success does not
 bind a later file edit or a server-generated message. Preserve custody of the
 file through use. Recheck the resulting merge metadata and main-push CI.
