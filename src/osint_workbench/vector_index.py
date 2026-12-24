@@ -73,6 +73,14 @@ MAX_CORPUS_DOCUMENTS = 1000
 _HEAD_IDS = SQL(
     "ARRAY(SELECT document_id FROM ow.active_documents ORDER BY document_id LIMIT %s) AS head_ids"
 )
+# Check each sampled head once. A second chunk, a vector from an older
+# generation or a vector for an explicitly excluded member cannot fill a gap.
+_COVERAGE = SQL(""", (SELECT count(*) FROM unnest(heads.head_ids) AS h(document_id)
+    WHERE EXISTS (SELECT 1 FROM ow.visible_retrieval_vectors v
+                  WHERE v.generation_id=g.generation_id AND v.document_id=h.document_id)
+      AND NOT EXISTS (SELECT 1 FROM ow.visible_retrieval_exclusions e
+                      WHERE e.generation_id=g.generation_id AND e.document_id=h.document_id)
+    ) AS indexed_documents""")
 
 
 def _corpus_digest(document_ids):
@@ -352,7 +360,7 @@ class VectorIndex:
             )
         return {"generation_id": str(identifier), "status": "active"}
 
-    def status(self):
+    def status(self, *, include_coverage=False):
         with self.db.connect() as conn:
             conn.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED READ ONLY")
             status = {"retrieval": "hybrid-exact", "corpus_state": "unavailable"}
@@ -369,11 +377,15 @@ class VectorIndex:
                 SQL("""SELECT g.space_id,g.generation_id,g.status,g.dimensions,
                        g.corpus_sha256,s.manifest,
                        (SELECT count(*) FROM ow.visible_retrieval_exclusions e
-                        WHERE e.generation_id=g.generation_id) AS excluded_documents, {}
+                        WHERE e.generation_id=g.generation_id) AS excluded_documents,
+                       heads.head_ids {}
                        FROM ow.retrieval_active a
                        JOIN ow.retrieval_generations g USING(generation_id)
+                       CROSS JOIN (SELECT {}) AS heads
                        LEFT JOIN ow.embedding_spaces s ON s.space_id=g.space_id
-                         AND s.dimensions=g.dimensions AND s.space_id=%s""").format(_HEAD_IDS),
+                         AND s.dimensions=g.dimensions AND s.space_id=%s""").format(
+                    _COVERAGE if include_coverage else SQL(""), _HEAD_IDS
+                ),
                 (MAX_CORPUS_DOCUMENTS + 1, self.space_id),
             ).fetchone()
             if not row:
@@ -395,6 +407,11 @@ class VectorIndex:
             ):
                 status["retrieval_state"] = "ready"
                 status["corpus_state"] = _corpus_state(row["head_ids"], row["corpus_sha256"])
+                if include_coverage and status["corpus_state"] == "current":
+                    status.update(
+                        active_documents=len(row["head_ids"]),
+                        indexed_documents=row["indexed_documents"],
+                    )
             return status
 
     def search(

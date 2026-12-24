@@ -115,10 +115,10 @@ class ReadService:
             "results": ranked[offset : offset + limit],
         }
 
-    def status(self):
+    def status(self, *, include_coverage=False):
         value = self.db.status()
         if self.index is not None:
-            value.update(self.index.status())
+            value.update(self.index.status(include_coverage=include_coverage))
         return value
 
     def assertions(self, document_id=None, subject=None, limit=20, offset=0):

@@ -1104,3 +1104,15 @@ enforce selection. Neither a model nor a client-supplied label sets authority.
 
 The checks do not revoke prior responses, establish independent corroboration
 or lock application and Git state against later changes.
+
+## Profile readiness (ADR-0067)
+
+[ADR-0067](../adr/0067-profile-readiness.md) refines the existing operator
+feedback under SC1, SC2 and SC6. The read-only probe has no authority to
+retry a collection, enable a profile or change the active generation.
+
+| Unsafe feedback | Constraint | Discriminating check and recovery |
+| --- | --- | --- |
+| A retained success or partial update appears fresh | C10/C106. Separate enabled-source attempts, successes, errors and freshness. | Fail, retain a success with a partial response, then succeed. Exclude disabled sources and recheck freshness. |
+| Extra chunks or inactive vectors conceal a missing current head | C91/C106. Count each visible head once in the active generation and reject empty, changed or partial coverage under the strict gate. | Remove a head's vectors while preserving the digest, extra chunks and a second generation. Verify refusal and a reviewed switch to complete coverage. |
+| Startup failure looks like an idle system or exposes private diagnostics | C2/C106. Withhold readiness and use fixed codes and null counts when observation fails. | Try an absent local socket and an unauthorized database role. Confirm recovery with the scoped reader and check both output streams. |

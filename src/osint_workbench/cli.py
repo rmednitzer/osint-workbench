@@ -138,6 +138,19 @@ def _encoder(path):
     return LocalEncoder(_manifest(path, EncoderManifest))
 
 
+def _read_service():
+    return ReadService(
+        Database(_dsn("OW_READER_DSN")),
+        EvidenceStore(Path(os.environ["OW_EVIDENCE_ROOT"]), read_only=True),
+        encoder=_encoder(os.environ["OW_ENCODER_MANIFEST"])
+        if os.environ.get("OW_ENCODER_MANIFEST")
+        else None,
+        reranker=LocalReranker(_manifest(os.environ["OW_RERANKER_MANIFEST"], RerankerManifest))
+        if os.environ.get("OW_RERANKER_MANIFEST")
+        else None,
+    )
+
+
 def _evaluation_input(path):
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as stream:
@@ -277,6 +290,16 @@ def main():
         "--require-current-index",
         action="store_true",
         help="Require a compatible generation matching the current document heads",
+    )
+    probe.add_argument(
+        "--profile-states",
+        action="store_true",
+        help="Report acquisition, jobs and retrieval states with coverage counts (format 2)",
+    )
+    probe.add_argument(
+        "--require-complete-index",
+        action="store_true",
+        help="Require a current nonempty index with a vector for every head (format 2)",
     )
     search = sub.add_parser("search", help="Search current documents within optional filters")
     search.add_argument("query")
@@ -672,20 +695,31 @@ def main():
                 if any(row["status"] == "failed" for row in value):
                     print(json.dumps(value, ensure_ascii=False))
                     raise SystemExit(1)
-        else:
-            db = Database(_dsn("OW_READER_DSN"))
-            service = ReadService(
-                db,
-                EvidenceStore(Path(os.environ["OW_EVIDENCE_ROOT"]), read_only=True),
-                encoder=_encoder(os.environ["OW_ENCODER_MANIFEST"])
-                if os.environ.get("OW_ENCODER_MANIFEST")
-                else None,
-                reranker=LocalReranker(
-                    _manifest(os.environ["OW_RERANKER_MANIFEST"], RerankerManifest)
-                )
-                if os.environ.get("OW_RERANKER_MANIFEST")
-                else None,
+        elif args.command == "health":
+            try:
+                service = _read_service()
+            except Exception:
+                if not (args.profile_states or args.require_complete_index):
+                    raise
+                # Format 2 covers reader startup failure with the same fixed
+                # projection as a failed query. Never forward a backend error.
+                service = None
+            value = health.check(
+                service,
+                max_source_age_seconds=args.max_source_age_seconds,
+                max_pending_jobs=args.max_pending_jobs,
+                max_failed_jobs=args.max_failed_jobs,
+                require_retrieval=args.require_retrieval,
+                require_current_index=args.require_current_index,
+                profile_states=args.profile_states,
+                require_complete_index=args.require_complete_index,
             )
+            print(json.dumps(value))
+            if not value["ready"]:
+                raise SystemExit(1)
+            return
+        else:
+            service = _read_service()
             if args.command == "briefing":
                 value = service.briefing(args.briefing_id)
                 print(json.dumps(value, ensure_ascii=False))
@@ -694,19 +728,6 @@ def main():
                 from .mcp_server import serve
 
                 asyncio.run(serve(service))
-                return
-            if args.command == "health":
-                value = health.check(
-                    service,
-                    max_source_age_seconds=args.max_source_age_seconds,
-                    max_pending_jobs=args.max_pending_jobs,
-                    max_failed_jobs=args.max_failed_jobs,
-                    require_retrieval=args.require_retrieval,
-                    require_current_index=args.require_current_index,
-                )
-                print(json.dumps(value))
-                if not value["ready"]:
-                    raise SystemExit(1)
                 return
             if args.command == "search":
                 value = service.search(

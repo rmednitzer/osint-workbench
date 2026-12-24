@@ -2,7 +2,11 @@
 
 import copy
 import json
+import os
+import subprocess
+import sys
 from contextlib import nullcontext
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -28,6 +32,12 @@ def fixture(*, status=None, sources=None):
         "stale_sources": 0,
         "error_sources": 0,
         "future_source_successes": 0,
+        "attempted_sources": 1,
+        "unmatched_attempts": 0,
+        "future_source_attempts": 0,
+        "fresh_sources": 1,
+        "partial_sources": 0,
+        "retained_after_error_sources": 0,
     }
     counts.update(sources or {})
     value = {
@@ -46,7 +56,7 @@ def fixture(*, status=None, sources=None):
         return SimpleNamespace(fetchone=lambda: counts)
 
     service = SimpleNamespace(
-        status=lambda: copy.deepcopy(value),
+        status=lambda *, include_coverage=False: copy.deepcopy(value),
         db=SimpleNamespace(connect=lambda: nullcontext(SimpleNamespace(execute=execute))),
     )
     return service, calls
@@ -56,6 +66,8 @@ def test_explicit_threshold_equality_and_fixed_safe_facts():
     service, calls = fixture()
     result = check(service, **LIMITS)
     assert result["ready"] and result["reasons"] == []
+    assert result["format"] == 1 and "profiles" not in result
+    assert "attempted_sources" not in result["facts"] and "coverage_state" not in result["facts"]
     assert result["thresholds"] == {
         **LIMITS,
         "require_retrieval": False,
@@ -133,6 +145,78 @@ def test_current_and_complete_are_separate_and_index_policy_is_opt_in():
     assert result["reasons"] == ["HEALTH_RETRIEVAL_UNAVAILABLE"]
 
 
+def test_optional_profiles_distinguish_degradation_from_operator_policy():
+    service, _ = fixture(sources={"unmatched_attempts": 1})
+    result = check(service, **LIMITS, profile_states=True)
+    assert result["format"] == 2 and result["ready"] and not result["reasons"]
+    assert result["profiles"] == {
+        "acquisition": "degraded",
+        "jobs": "ready",
+        "retrieval": "unconfigured",
+    }
+    assert result["facts"]["coverage_state"] == "unavailable"
+    assert result["facts"]["indexed_documents"] is None
+    assert "private" not in json.dumps(result)
+    result = check(service, **LIMITS, require_complete_index=True)
+    assert result["format"] == 2 and not result["ready"]
+    assert result["thresholds"]["require_current_index"]
+    assert result["thresholds"]["require_retrieval"]
+    assert result["reasons"] == ["HEALTH_RETRIEVAL_UNAVAILABLE"]
+
+
+def test_unknown_schema_skips_source_aggregates_and_reports_no_ready_components():
+    service, calls = fixture(status={"schema_version": SCHEMA_VERSION - 1})
+    result = check(service, **LIMITS, profile_states=True)
+    assert not calls and not result["ready"]
+    assert result["reasons"] == ["HEALTH_SCHEMA_MISMATCH"]
+    assert result["facts"]["schema_version"] == SCHEMA_VERSION - 1
+    assert set(result["profiles"].values()) == {"unavailable"}
+
+
+def test_strict_coverage_refuses_empty_or_untrustworthy_counts():
+    status = {
+        "retrieval": "hybrid-exact",
+        "retrieval_state": "ready",
+        "corpus_state": "current",
+        "active_documents": 0,
+        "indexed_documents": 0,
+        "excluded_documents": 0,
+    }
+    service, _ = fixture(status=status)
+    result = check(service, **LIMITS, require_complete_index=True)
+    assert result["facts"]["coverage_state"] == "empty"
+    assert not result["ready"] and result["reasons"] == ["HEALTH_INDEX_INCOMPLETE"]
+    for changes in (
+        {"indexed_documents": False},
+        {"active_documents": 1001, "indexed_documents": 1001},
+        {"active_documents": 1, "indexed_documents": 1, "excluded_documents": 1},
+        {"excluded_documents": None},
+        {"corpus_state": "changed"},
+    ):
+        service, _ = fixture(status={**status, **changes})
+        result = check(service, **LIMITS, require_complete_index=True)
+        assert not result["ready"] and result["reasons"] == ["HEALTH_INVALID_STATUS"]
+        assert result["facts"]["coverage_state"] == "unavailable"
+
+
+@pytest.mark.parametrize(
+    "sources",
+    [
+        {"attempted_sources": "private-canary"},
+        {"fresh_sources": 2},
+        {"attempted_sources": 0, "unmatched_attempts": 1},
+        {"partial_sources": 1},
+        {"retained_after_error_sources": 1, "error_sources": 1},
+    ],
+)
+def test_profile_counts_fail_closed_without_echoing_malformed_values(sources):
+    service, _ = fixture(sources=sources)
+    result = check(service, **LIMITS, profile_states=True)
+    assert not result["ready"] and result["reasons"] == ["HEALTH_INVALID_STATUS"]
+    assert set(result["profiles"].values()) == {"unavailable"}
+    assert result["facts"]["attempted_sources"] is None and "canary" not in json.dumps(result)
+
+
 @pytest.mark.parametrize(
     "status,sources",
     [
@@ -193,6 +277,8 @@ def test_missing_or_non_object_status_is_a_fixed_failure(value, phase):
         {"max_failed_jobs": False},
         {"require_retrieval": 1},
         {"require_current_index": 1},
+        {"profile_states": 1},
+        {"require_complete_index": 1},
     ],
 )
 def test_threshold_configuration_fails_before_any_backend_access(changes):
@@ -257,3 +343,91 @@ def test_native_reader_aggregates_disabled_sources_freshness_and_job_thresholds(
     with writer.connect() as conn:
         conn.execute("UPDATE ow.sources SET enabled=false")
     assert check(service, **{**LIMITS, "max_failed_jobs": 1})["reasons"] == ["HEALTH_UNCONFIGURED"]
+
+
+@pytest.mark.integration
+def test_source_attempts_retained_success_partial_and_recovery(databases, tmp_path):
+    writer, reader, _ = databases
+    service = ReadService(reader, EvidenceStore(tmp_path, read_only=True))
+
+    def sample():
+        return check(service, **LIMITS, profile_states=True)
+
+    assert sample()["profiles"]["acquisition"] == "unconfigured"
+    with writer.connect() as conn:
+        conn.execute("""INSERT INTO ow.sources(source_id, enabled, last_attempt, last_error)
+            VALUES ('new', true, NULL, NULL),
+                   ('disabled', false, clock_timestamp(), 'API_PARTIAL')""")
+    assert sample()["profiles"]["acquisition"] == "unobserved"
+    with writer.connect() as conn:
+        conn.execute("""UPDATE ow.sources SET last_attempt=clock_timestamp(),
+            last_error='private-canary' WHERE enabled""")
+    failed = sample()
+    assert failed["profiles"]["acquisition"] == "unavailable"
+    assert failed["facts"]["attempted_sources"] == 1
+    assert failed["facts"]["successful_sources"] == failed["facts"]["partial_sources"] == 0
+    assert "canary" not in json.dumps(failed)
+    with writer.connect() as conn:
+        conn.execute("""UPDATE ow.sources SET last_success=clock_timestamp()-interval '10 seconds',
+            last_error='API_PARTIAL' WHERE enabled""")
+    partial = sample()
+    assert partial["profiles"]["acquisition"] == "degraded"
+    assert partial["reasons"] == ["HEALTH_SOURCE_ERROR"]
+    facts = partial["facts"]
+    assert facts["partial_sources"] == facts["retained_after_error_sources"] == 1
+    assert facts["unmatched_attempts"] == facts["successful_sources"] == 1
+    assert facts["fresh_sources"] == 0
+    with writer.connect() as conn:
+        conn.execute("UPDATE ow.sources SET last_success=clock_timestamp(),last_error=NULL")
+    writer.enqueue("synthetic-profile", "synthetic-profile", {})
+    result = check(service, **{**LIMITS, "max_pending_jobs": 0}, profile_states=True)
+    assert result["profiles"]["acquisition"] == "ready"
+    assert result["facts"]["fresh_sources"] == 1 and result["facts"]["unmatched_attempts"] == 0
+    assert result["profiles"]["jobs"] == "degraded"
+    assert result["facts"]["ready_jobs"] == 1 and result["facts"]["running_jobs"] == 0
+    assert result["reasons"] == ["HEALTH_PENDING_JOBS_EXCEEDED"]
+
+
+@pytest.mark.integration
+def test_profile_cli_reports_reader_startup_failure_and_recovery(databases, tmp_path):
+    writer, _, roles = databases
+    with writer.connect() as conn:
+        conn.execute("""INSERT INTO ow.sources(source_id, enabled, last_attempt, last_success)
+            VALUES ('private-canary', true, statement_timestamp(), statement_timestamp())""")
+    root = tmp_path / "private-canary"
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("OW_", "PG"))}
+
+    def probe(dsn, option="--profile-states"):
+        process = subprocess.run(
+            [
+                Path(sys.executable).with_name("osint-workbench"),
+                "health",
+                "--max-source-age-seconds",
+                "300",
+                "--max-pending-jobs",
+                "2",
+                "--max-failed-jobs",
+                "0",
+                option,
+            ],
+            env={**env, "OW_READER_DSN": dsn, "OW_EVIDENCE_ROOT": str(root)},
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        assert not process.stderr
+        assert not any(private in process.stdout for private in ("canary", dsn))
+        assert not root.exists()
+        return process.returncode, json.loads(process.stdout)
+
+    # Missing local socket, then reachable PostgreSQL with the wrong authority.
+    for dsn in (f"host={root} dbname=ow_test", roles["writer"]):
+        code, result = probe(dsn)
+        assert code == 1 and result["format"] == 2 and not result["ready"]
+        assert result["reasons"] == ["HEALTH_UNAVAILABLE"]
+        assert set(result["profiles"].values()) == {"unavailable"}
+        assert result["facts"]["attempted_sources"] is None
+    code, result = probe(roles["reader"])
+    assert code == 0 and result["ready"] and result["profiles"]["acquisition"] == "ready"
+    code, result = probe(roles["reader"], "--require-complete-index")
+    assert code == 1 and result["reasons"] == ["HEALTH_RETRIEVAL_UNAVAILABLE"]
