@@ -9,6 +9,24 @@ Reviewed orphan-object cleanup preserves every retained reference;
 see [its separate contract](garbage-collection.md). No legal compliance or
 global-erasure claim follows from these controls.
 
+## Personal data in collected content
+
+Collected documents can contain personal data. The workbench does not decide
+whether or how you may process it. These decisions stay with the operator:
+
+- purpose and lawful basis;
+- how data subjects are informed, including about the source;
+- retention periods and processing records;
+- how objections and erasure requests are handled.
+
+By default an item is `manual` with no expiry. Set `retain_until` where a limit
+applies. Logical retirement and SQL purge do not erase evidence files, backups,
+exports or copies already returned. Do not assume that an exemption for household,
+journalistic or research use applies; each has its own conditions. Relevant texts
+include Regulation (EU) 2016/679 (Articles 5, 6, 14 and 30) and EDPB Guidelines
+1/2024 (version 2.0) on processing based on Article 6(1)(f). This note is not a
+legal assessment.
+
 ## State and authority
 
 The lifecycle identity is `(source_id, SHA256(external_id))`, shared by every
@@ -29,6 +47,11 @@ retirement is refused while any hold is active. Releasing a hold never makes
 expired content visible. All held records and their evidence references remain retained. Orphan cleanup
 preserves those references; the separate SQL purge enforces holds before
 removing any record or derivative.
+
+**Place any preservation hold before retirement.** A retired record cannot be held:
+`hold` and `retention` then return `DOCUMENT_RETIRED`, and there is no unretire.
+To preserve a record that is already retired, do not run `purge apply` for it, and
+discard its outstanding purge plans. Expiry alone does not prevent a hold.
 
 Retirement appends a permanent tombstone for the logical identity, cancels its
 ready/running document jobs and revokes their fences in the same transaction.
@@ -90,13 +113,15 @@ paths deliberately; these examples contain no operational configuration.
 
 ```sh
 osint-workbench lifecycle inspect --document-id DOCUMENT_SHA256
-osint-workbench lifecycle retention --document-id DOCUMENT_SHA256 --operation-id retention-1 --actor operator --rationale 'Selected retention policy' --retention-class short-lived --retain-until 2027-01-01T00:00:00Z
+osint-workbench lifecycle retention --document-id DOCUMENT_SHA256 --operation-id retention-1 --actor operator --rationale 'Selected retention policy' --retention-class short-lived --retain-until "$RETAIN_UNTIL"
 osint-workbench lifecycle hold --document-id DOCUMENT_SHA256 --operation-id hold-1 --actor operator --rationale 'Preserve for review' --hold-id review-1
 osint-workbench lifecycle release --document-id DOCUMENT_SHA256 --operation-id release-1 --actor operator --rationale 'Review completed' --hold-id review-1
 osint-workbench lifecycle retire --document-id DOCUMENT_SHA256 --operation-id retire-1 --actor operator --rationale 'Approved logical retirement'
 osint-workbench lifecycle export-policy --file /private-storage/current.owpolicy
 ```
 
+Set `RETAIN_UNTIL` to a future timestamp with a UTC offset, for example in the form
+`YYYY-MM-DDTHH:MM:SSZ`.
 Retirement is permanent through the supported API; inspect holds and scope first.
 To select indefinite retention, supply the class and omit `--retain-until`. A past
 deadline hides the item immediately and cancels unfinished document work. A future
@@ -117,16 +142,28 @@ Git ignore rule is a backstop, not a disclosure policy.
 The policy receipt hashes the sorted-key JSON payload, excluding the outer
 envelope, just like checkpoint receipts. A raw-file checksum is a separate value.
 
+Policy export is limited to 32 MiB, 100,000 policy rows and revision 100,000.
+Rows count every logical item, hold, tombstone and lifecycle event, so ingestion
+adds rows as well as lifecycle changes. Neither is refused at these limits and
+there is no compaction. Past any of them `export-policy` fails, so no policy
+covering the current state can be exported for a restore. Command receipts and
+`lifecycle inspect` report the revision, not the row count. `checkpoint` and purge
+planning have their own, lower dataset limits; see
+[recovery](recovery.md#capture-contract) and
+[SQL purge](retired-record-purge.md#authority-and-upgrade).
+
 ## Recovery policy and compatibility
 
-The current compatibility pair is core schema v12 and retrieval-profile v5, with
-checkpoint format 2 and lifecycle-policy format 1. Core v5 introduced collection
+See [current contracts](../STATUS.md#current-contracts) for the schema pair and
+checkpoint format. The lifecycle-policy format is 1. Core v5 introduced collection
 scheduling; core v6/v7/v8 add collector/purge authority and item-reuse grants;
 core v9/v10 add remote accounting and settlement; core v11 adds private API
 progress that restore clears before reconciliation. Core v12 separates reviewer
-credentials and preserves legacy reviews as inactive history. Retrieval v3/v4 add scoped
-purge authority and explicit exclusions; v5 narrows writer UPDATE grants. Published earlier migration bytes remain
-unchanged. Provision the lifecycle login separately and
+credentials and preserves legacy reviews as inactive history. Core v13 records job
+claim and remote-operation ownership; core v14 adds domain observations and
+reviewer acceptances. Retrieval v3/v4 add scoped purge authority and explicit
+exclusions; v5 narrows writer UPDATE grants. Published earlier migration bytes
+remain unchanged. Provision the lifecycle login separately and
 run `migrate-retrieval` when that optional profile is installed. Core-only migration
 does not claim an old optional profile is upgraded. An unsafe reader configuration
 fails closed until the profile's grant migration completes.
@@ -154,8 +191,9 @@ lifecycle policy of an existing dataset. Automated legacy adoption/reconciliatio
 is not implemented. If current format-2 recovery is unavailable, preserve the
 legacy pair and resolve dataset/policy lineage explicitly before serving it.
 
-Exact supported core-v4 through core-v9 format-2 history adoption is validated by
-the current recovery command against its listed core/profile pairs. Missing
+Exact supported core-v4 through core-v13 format-2 history adoption is validated by
+the current recovery command against its listed core/profile pairs. Core-only
+histories are adopted only from core v11 through v13. Missing
 scheduling or later profile/ledger state adopts empty values, and core-v4
 collection receipts adopt unknown HTTP status, where permitted. The dataset UUID
 and mandatory current policy reconciliation remain required. See the exact schema/profile and purge

@@ -50,8 +50,11 @@ reports the downstream disposition; bounded `work` retains aggregate tick counts
 
 `document.chunked` events remain queued for future consumers. Do not delete
 them or count them as processed merely to make a queue chart green. Health's
-pending threshold counts ready and running jobs of **all** kinds; this growing
-downstream backlog is a remaining workflow integration limit.
+pending threshold counts ready and running jobs of **all** kinds, so it rises by
+one for every processed document. Such a job ends only when an operator cancels it,
+retires its document or sets a retention deadline that has already passed. `work`
+prints no job ID, so find the ID for `job cancel` in `ow.jobs`. A restore turns the
+job into a failed one. Tracked as JOB-6 in the [backlog](implementation-backlog.md).
 
 ## Readiness and response
 
@@ -87,7 +90,9 @@ Run `osint-workbench health --max-source-age-seconds AGE --max-pending-jobs PEND
 --max-failed-jobs FAILED`, replacing every uppercase token with an explicit
 operator-approved integer. Source age accepts 1–31,536,000 seconds; job limits
 accept 0–1,000,000. These are configuration bounds, not recommended thresholds.
-The command uses `OW_READER_DSN`; configure `OW_EVIDENCE_ROOT` as for other reads.
+The command needs `OW_READER_DSN` and `OW_EVIDENCE_ROOT`, as other reads do.
+`osint-workbench status` with the same two variables prints the aggregate that the
+`pipeline_status` tool returns, without applying any limit.
 Add `--require-retrieval` only with an explicitly configured encoder manifest and
 an accepted retrieval profile. No model or provider is selected automatically.
 
@@ -162,7 +167,15 @@ Exit 0 means this metadata sample met all supplied limits. Exit 1 means failed
 readiness or a sanitized configuration/backend failure. Disabled sources do not
 fail freshness, but no enabled sources fails readiness. An enabled source with
 no successful observation, stale success, recorded error or future success time
-also fails. Source freshness uses database time and its configured freshness
+also fails. A source first created by `import-text` or `observation record` is
+enabled and has no successful observation, so health reports
+`HEALTH_SOURCE_UNOBSERVED` for it. If no collector serves that source, list its
+`source_id` with `"enabled": false` and a placeholder `url` in a
+[source file](scheduled-acquisition.md) and run `collect` with it once. If no
+enabled source remains, health reports `HEALTH_UNCONFIGURED`. Tracked as OPS-10 in
+the [backlog](implementation-backlog.md).
+
+Source freshness uses database time and its configured freshness
 state in addition to the supplied maximum age. Equality with a job limit passes.
 
 The JSON contains fixed reason codes and aggregate counts. It excludes source
@@ -171,13 +184,50 @@ evidence object, run a search, execute a model, check a backup, test notificatio
 delivery or prove sustained availability. Status and source aggregates are sampled
 in separate transactions; a concurrent update can change the next observation.
 
-| Failed condition | Operator response |
-| --- | --- |
-| Unavailable/schema/identity failure | Inspect private local service/dependency state; verify matching binary/schema and scoped login; restore access without broadening runtime grants |
-| Unconfigured/unobserved/stale/source error | Verify approved configuration, due scheduling, acquisition receipts and transport; retain last good evidence |
-| Pending/failed job threshold | Inspect private job status/kinds, worker ticks and lease state; terminal dedup is not an automatic retry command |
-| Future source success | Reconcile database clock and recorded state before trusting freshness |
-| Retrieval unavailable | Inspect manifest/generation compatibility; use explicitly labelled lexical fallback if its policy allows it |
+The report has `format`, `kind` (`aggregate_health`), `ready`, `reasons`,
+`thresholds` and `facts`. Format 1 `facts` are `schema_version`, `sources`,
+`enabled_sources`, `unobserved_sources`, `stale_sources`, `error_sources`,
+`future_source_successes`, `pending_jobs`, `failed_jobs`, `retrieval`,
+`retrieval_state`, `corpus_state` and `excluded_documents`. An unmeasured count is
+null.
+
+Without `--profile-states` or `--require-complete-index`, a reader that cannot be
+set up produces no report. The command prints `{"error": "CODE"}` on standard
+error, for example `DATABASE_CONFIGURATION_REQUIRED`, `UNSAFE_READER_IDENTITY`
+or `BACKEND_UNAVAILABLE`. An out-of-range limit prints
+`INVALID_HEALTH_THRESHOLDS` the same way. A monitor must treat exit 1 without a
+report as a failure.
+
+| Reason code | Failed condition | Operator response |
+| --- | --- | --- |
+| `HEALTH_UNAVAILABLE` | The reader query failed; in format 2 also reader setup | Inspect private local service and dependency state; restore the scoped login without broadening runtime grants |
+| `HEALTH_INVALID_STATUS` | Aggregate values are malformed or inconsistent | Verify that binary and schema match; inspect private database state |
+| `HEALTH_SCHEMA_MISMATCH` | Core schema differs from the installed binary | Install the matching binary or follow [the upgrade order](deployment.md#stop-upgrade-and-rollback) |
+| `HEALTH_UNCONFIGURED` | No enabled source | Verify the approved source configuration and that collection has run |
+| `HEALTH_SOURCE_UNOBSERVED` | An enabled source has no recorded success | Verify due scheduling, acquisition receipts and transport |
+| `HEALTH_SOURCE_STALE` | A source is marked stale or its success is older than the limit | As above; retain the last good evidence |
+| `HEALTH_SOURCE_ERROR` | A source has a recorded error, including `API_PARTIAL` | Inspect acquisition receipts and transport; retain the last good evidence |
+| `HEALTH_SOURCE_CLOCK_SKEW` | A recorded success is in the future | Reconcile the database clock and recorded state before trusting freshness |
+| `HEALTH_PENDING_JOBS_EXCEEDED` | Ready plus running jobs exceed the limit | Check job kinds, worker ticks and lease state |
+| `HEALTH_FAILED_JOBS_EXCEEDED` | Failed jobs exceed the limit | See failed jobs below |
+| `HEALTH_RETRIEVAL_UNAVAILABLE` | Required retrieval is missing or incompatible | Inspect manifest and generation compatibility; use labelled lexical fallback if policy allows it |
+| `HEALTH_INDEX_NOT_CURRENT` | Heads changed since the generation or cannot be compared | Review build limits, then rebuild and activate |
+| `HEALTH_INDEX_INCOMPLETE` | Current generation lacks vectors for some heads, or there are none | Check exclusions and the active generation |
+
+### Failed jobs
+
+No command lists, requeues or acknowledges a failed job. `job cancel` applies only
+to ready or running jobs, and terminal deduplication is not a retry. `job inspect
+JOB_ID` (with `OW_WRITER_DSN`) needs a job ID. `import-text`, `chunk enqueue`,
+`enrich enqueue` and `work-once` print one. `enrich work-once` does not. For other
+jobs, such as those of collected documents, query `ow.jobs` for
+`status = 'failed'` with the writer login. To redo the work, create a new job with
+`chunk enqueue` or `enrich enqueue`
+and a new `--operation-id`. The failed job stays counted. The count falls only
+when the owning document is retired and purged, which deletes data. Do not purge
+to clear an alert. Choose `--max-failed-jobs` knowing that accepted failures stay
+counted, and record each one privately so that new failures remain visible.
+This gap is tracked in the [backlog](implementation-backlog.md).
 
 Install service templates only after the account/storage procedure in
 [deployment](deployment.md). A failed health unit is observable locally through
@@ -234,16 +284,26 @@ The database administrator registers the selected enrichment login in
 `ow.worker_kinds` with its exact `document.enrich/GENERATOR_SHA256` kind and
 `local` or `remote` execution class. Use the generator identity from the selected
 validated manifest; changing that manifest requires an explicit assignment update.
-The worker cannot register itself. Queue reads remain shared; mutations are
+The worker cannot register itself. A dispatcher login needs the same kind of row
+with class `remote`. A login without a matching row passes the startup check and
+reports idle while nothing matches. Once matching work is queued, the claim fails
+with `BACKEND_UNAVAILABLE`. Check the assignment before suspecting the database,
+and update it after any manifest change. Queue reads remain shared; mutations are
 restricted by component, kind, terminal state and authenticated lease ownership.
 
 Select `OW_EVIDENCE_MAX_BYTES` consistently for every writer sharing a CAS root.
 The default is a finite 1 GiB library safety bound, not an operational capacity
 recommendation. A store also admits at most 100000 objects. Exact deduplication
-continues at the limit; new bytes fail with `EVIDENCE_BUDGET_EXHAUSTED`. Inspect
-retention and capacity; never delete referenced evidence merely to clear the
-alarm. Unknown files or abandoned staging cause `EVIDENCE_BUDGET_UNAVAILABLE`
-and require explicit custody/integrity investigation. The private
+continues at either limit. New bytes that exceed the byte budget fail with
+`EVIDENCE_BUDGET_EXHAUSTED`. A store that already holds 100000 objects refuses
+new bytes with `EVIDENCE_BUDGET_UNAVAILABLE`. Unknown files or
+[abandoned staging files](garbage-collection.md#abandoned-staging-files) cause the
+same code, so count the objects before starting a custody or integrity
+investigation. Inspect retention and capacity; never delete referenced evidence
+merely to clear the alarm. Orphan collection cannot plan a store with more than
+10000 directory entries, so it does not help near the object limit. Each new object
+also lists the whole store under one lock. In a synthetic probe on four cores that
+took about 34 ms at 10000 objects and 160 ms at 50000. The private
 `.allocation-lock` is part of the writer protocol; do not replace it while writers
 are active. External filesystem, database/WAL and backup quotas remain required.
 

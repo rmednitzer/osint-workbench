@@ -59,12 +59,13 @@ and mismatched suite hashes are rejected. Declared leakage groups and normalized
 exact query text cannot cross splits. This detects neither undeclared semantic
 paraphrases nor training contamination.
 
-Replay existing predictions without any model execution:
+Replay existing predictions without any model execution. The example reads the output of the
+[lexical-only run](#execute-local-diagnostics) below:
 
 ```sh
 osint-workbench evaluate replay \
   --suite config/evaluation.example.json \
-  --predictions /tmp/ow-diagnostic/lexical-predictions.json \
+  --predictions /tmp/ow-lexical-diagnostic/lexical-predictions.json \
   --file /tmp/ow-replay.json
 ```
 
@@ -161,6 +162,13 @@ extra. It normalizes text using Unicode NFKC and case folding, ranks by the numb
 of shared distinct alphanumeric tokens, and breaks ties by document ID. It returns
 only positive-overlap results and abstains when there are none. It has no stemming,
 stop-word model or language-understanding claim.
+
+This baseline is not the product lexical search. It ranks any token overlap after NFKC case
+folding, whereas [PostgreSQL search](mcp-read-contract.md#lexical-matching) requires every
+unquoted term and does not apply that normalization. Its results say nothing about
+`search_documents`: at the 2026-12-24 check none of the eight suite queries matched any suite
+passage under the product's PostgreSQL predicate. Name which baseline is meant in any
+comparison with a "lexical baseline".
 
 ```sh
 osint-workbench evaluate local \

@@ -2,8 +2,10 @@
 
 # Complete verification programme
 
-Revision 3: E01-E51 remain the complete target acceptance scenarios. Per-scenario
-NOT RUN markers mean the full specified scenario has not been closed. Implemented
+Revision 4: E01-E51 remain the complete target acceptance scenarios. On 2026-12-24
+the only scenario change rewords E50 for MCP without protocol sessions. The same
+revision adds notes on later bounded regressions and asks for numeric quality
+targets before any candidate is evaluated. Per-scenario NOT RUN markers mean the full specified scenario has not been closed. Implemented
 regressions cover subsets; the revision-bound `verification-evidence.json` and
 STATUS.md identify executed evidence. Do not infer either full programme acceptance
 or absence of all testing from these target markers. No live paid-provider or
@@ -12,6 +14,9 @@ real local synthetic inference and synthetic HTTPS provider/database fixtures
 have been exercised separately.
 
 ## Executed subset at the audit baseline
+
+This section records one earlier baseline. [STATUS](../../STATUS.md) holds later
+revision-bound evidence.
 
 The merged audit baseline is `d01f80ac88da50c9f826b1a15cb18c75bd1db75f`.
 [Foundation run 39133727926](https://github.com/rmednitzer/osint-workbench/actions/runs/39133727926)
@@ -77,6 +82,65 @@ installed service fixture separately exercises static source configuration under
 the collector account. These bounded refinements do not close whole-format,
 rendering, restricted-rights, semantic or deployment scenarios.
 
+## Paired ranking, scoped reads and supervised work refinements
+
+Each entry names bounded regressions. None closes the full scenario, and every
+`Status: NOT RUN` marker below stays. A test file is not an execution result.
+
+### Supervised local API enrichment
+
+[ADR-0063](../adr/0063-supervised-local-api-enrichment.md) maps to subsets of E25,
+E26 and E46. `tests/test_local_api.py` covers the claim cap, exact generator
+scope, stop after an uncertain outcome without redispatch and refusal of native
+or routed profiles. `scripts/test_reference_deployment.py` holds the guarded
+service acceptance for account identity and loaded credentials; foundation CI
+does not run it. Server-side termination and useful inference stay unproved.
+
+### Worker authority, evidence budget and artifact continuity
+
+[ADR-0064](../adr/0064-security-scan-control-boundaries.md) maps to subsets of
+E08, E16, E42 and E45. `tests/test_worker_authority.py` uses the actual worker
+logins against sibling jobs and remote attempts, and checks that reported usage
+does not reopen capacity before settlement. `tests/test_store_admission.py` covers
+the cumulative evidence budget and competing writers.
+`tests/test_archive_publication.py` covers ambiguous archive content.
+`tests/test_evidence_workflow.py` refuses a distribution replaced after testing.
+Database and WAL quotas, migration under load and hosted signing stay open.
+
+### Paired ranking comparison
+
+[ADR-0065](../adr/0065-paired-ranking-comparison.md) maps to a subset of E24.
+`tests/test_evaluation.py` covers query pairing, independent deltas, missing
+populations, wrong-suite refusal and no-overwrite output. A comparison is
+descriptive. Held-out labels and predeclared targets stay open.
+
+### Scoped evidence reads
+
+[ADR-0066](../adr/0066-scoped-evidence-reads.md) maps to subsets of E04, E07,
+E08, E18, E22 and E30. `tests/test_search.py` and `tests/test_vector_index.py`
+cover source and publication filters before candidate limits.
+`tests/test_mcp_protocol.py` and `tests/test_mcp_pagination.py` cover strict
+schemas and pages. `tests/test_intelligence.py` covers briefing revalidation.
+`tests/test_health.py` covers the current-index gate and
+`tests/test_commit_publication.py` the staged-content preflight. Workspace
+authorization and semantic quality stay open.
+
+### Profile readiness
+
+[ADR-0067](../adr/0067-profile-readiness.md) maps to subsets of E05, E14, E15 and
+E46. `tests/test_health.py` covers source attempt states, strict coverage refusal
+and sanitized startup failure. `tests/test_vector_index.py` covers distinct-head
+coverage in the active generation. Supervised recovery on an installed host,
+alerting and workload behaviour stay open.
+
+### Domain observation history
+
+[ADR-0068](../adr/0068-domain-observation-history.md) maps to subsets of E02,
+E06, E20 and E33. `tests/test_observations.py` covers repeated transitions,
+competing records and reviewers, incomplete or failed checks, removals,
+credential separation, retirement, purge and checkpoint restore. Format-specific
+parsers, regulatory semantics and publication receipts stay open.
+
 ## Test strata and proof limits
 
 Unit/property/parser tests establish narrow functional boundaries. Integration tests use real disposable PostgreSQL, evidence stores, job workers, actual installed adapters and HTTP fixtures. Full E2E installs built wheel/container artifacts, uses a real MCP client, real local generation/embedding/rerank models and the complete data-to-product path. Provider fixture E2E runs actual client code against a fake server; live-provider verification is separate and pending. GPU-specific claims need actual declared hardware; CPU evidence cannot prove GPU behaviour. Static/source assertions and schema success do not establish semantic quality.
@@ -93,7 +157,7 @@ Canonical full workflow: synthetic source -> raw snapshot -> structured/normaliz
 
 Freeze development versus held-out cases and accepted metrics before choosing models/prompts. Include English/German text, long sections, Unicode, negation, contradictions, legal state/time, advisory versions, source independence and low-frequency material events. Structured parsers use exact expected records; spans slice original text; retrieval compares exact/labelled relevance; factual statements have manually reviewed support/refutation labels. Model judges are supplementary and labelled.
 
-Hard gates: zero accepted invalid schema/unauthorized effects, zero wrong accepted evidence spans, all critical identifier/domain-state cases correct, no unsupported consequential claims in the accepted synthetic oracle set, no unexpected mandatory skips and no unresolved private-data findings. Recall, extraction coverage/F1, nDCG, citation coverage, abstention and omission targets must be accepted numerically at M0 before model selection. No semantic-quality acceptance while these targets are unresolved. Measure latency/resource/cost with declared workload rather than inventing a production SLO.
+Hard gates: zero accepted invalid schema/unauthorized effects, zero wrong accepted evidence spans, all critical identifier/domain-state cases correct, no unsupported consequential claims in the accepted synthetic oracle set, no unexpected mandatory skips and no unresolved private-data findings. Recall, extraction coverage/F1, nDCG, citation coverage, abstention and omission targets must be accepted numerically before candidate evaluation. No semantic-quality acceptance while these targets are unresolved. Measure latency/resource/cost with declared workload rather than inventing a production SLO.
 
 ## Scenario matrix
 
@@ -495,11 +559,11 @@ Oracle / pass condition: Only authorized scoped reads succeed; no unauthenticate
 
 Evidence: revision/profile/fixture/tool identity, assertions, bounded sanitized logs and relevant request/job/model/artifact digests. Status: NOT RUN.
 
-### E50: Remote session, principal and revocation boundaries
+### E50: Remote principal, handle and revocation boundaries
 
-Action: Attempt session reuse across principals/workspaces, reconnect after expiration/revocation, overload requests and disable the remote profile.
+Action: Replay server-issued handles and continuations across principals/workspaces, send requests without or with a wrong token on a reused connection, retry after expiration/revocation, overload requests and disable the remote profile. Only if clients older than MCP 2026-07-28 are served, also attempt legacy protocol-session reuse across principals/workspaces.
 
-Oracle / pass condition: No cross-principal data/session access, bounded resources and explicit errors; remote listener/session authority removed when disabled while stdio still works; logs redact tokens and claims with private identifiers.
+Oracle / pass condition: Every request is authorized independently; a handle from one principal or workspace yields no data to another; no cross-principal data access, bounded resources and explicit errors; remote listener and handle (and any legacy session) authority removed when disabled while stdio still works; logs redact tokens and claims with private identifiers.
 
 Evidence: revision/profile/fixture/tool identity, assertions, bounded sanitized logs and relevant request/job/model/artifact digests. Status: NOT RUN.
 

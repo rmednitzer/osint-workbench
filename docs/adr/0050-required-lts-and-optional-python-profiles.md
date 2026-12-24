@@ -70,3 +70,12 @@ protected PR restoring the previous required matrix and exact signer set togethe
 do not restore only one half. Historical three-profile results remain historical.
 
 Primary pattern: [GitHub reusable workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows).
+
+## Successor context (2026-12-24)
+
+Since 2026-10-20 the locked-dependency advisory audit, including its 3.13 leg, is
+required on pull requests through the `acceptance` check, which main-push signing
+also needs. This replaces the statement above that the audit is outside the per-PR
+required checks. The separate 3.13 installed/native compatibility workflow and
+the 3.15 probe remain optional. See
+[repository maintenance](../repository-maintenance.md#ci-and-advisory-auditing).

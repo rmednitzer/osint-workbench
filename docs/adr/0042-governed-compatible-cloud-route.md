@@ -122,3 +122,22 @@ This narrows unsafe output acceptance under the existing disclosure/accounting
 contract; it adds no route, authority or automatic replay. It is not general DLP
 or detection of arbitrary secret encodings. Candidate native fixture results
 must be revision-bound; prior receipts do not inherit this correction.
+
+## Successor context (2026-12-24)
+
+Three statements above are no longer current. The first two changed with
+[ADR-0064](0064-security-scan-control-boundaries.md); managed credential
+references were added separately.
+
+- Exposure: a settled attempt counts at its settled amount, a denied or released
+  attempt at zero, and every other attempt at its full reservation, including a
+  completed attempt with reported usage. Usage and estimated cost are recorded
+  but no longer lower exposure.
+- Identity: routed `work-once` requires `OW_DISPATCH_DSN`, a login holding only
+  `ow_dispatcher`, with a `remote` row in `ow.worker_kinds`. Enqueue remains an
+  `ow_writer` command. `ow_writer` keeps its ledger grants. No dispatcher service
+  unit or separate egress boundary exists.
+- Credentials: a route selects either a managed `credential` reference or the
+  deprecated `credential_env` variable. Use references for new routes.
+
+See [cloud routes](../cloud-routes.md).

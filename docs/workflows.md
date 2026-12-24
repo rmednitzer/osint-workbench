@@ -13,10 +13,26 @@ Cancellation acquires the job row lock, sets a terminal state and revokes its fe
 It prevents later acceptance by the supplied worker. It does not prove process or
 external execution stopped. A completion that wins the same lock before cancellation
 remains succeeded. Failed/succeeded/cancelled jobs are not automatically restarted.
-A new explicitly versioned operation is required. Explicitly routed enrichment can
-call the governed compatible cloud adapter. Its reservation, dispatch, unknown
+A new explicitly versioned operation is required. To cancel a job, run
+`osint-workbench job cancel <job-id>` with `OW_WRITER_DSN`. Explicitly routed
+enrichment can call the governed compatible cloud adapter. Its reservation, dispatch, unknown
 outcome and separate accounting-settlement rules are described in
 [cloud routes](cloud-routes.md); job fencing cannot undo a provider request or charge.
+
+Each command reads one credential variable and never falls back to another.
+
+| Commands | Variable | Login |
+| --- | --- | --- |
+| `chunk enqueue`, `enrich enqueue`, `job inspect`, `job cancel` | `OW_WRITER_DSN` | `ow_writer` |
+| `work`, `work-once` | `OW_CHUNK_DSN` | Only `ow_chunk_worker` |
+| `enrich work-once` with a native or local API manifest, `enrich work` | `OW_ENRICHMENT_DSN` | Only `ow_local_enricher` |
+| `enrich work-once --route` | `OW_DISPATCH_DSN` | Only `ow_dispatcher` |
+
+The workers also read `OW_EVIDENCE_ROOT`. Enrichment logins additionally need an
+`ow.worker_kinds` assignment. See the
+[command and credential reference](command-reference.md#database-credentials).
+`osint-workbench status` (`OW_READER_DSN`, `OW_EVIDENCE_ROOT`) prints the same
+aggregate as the MCP `pipeline_status` tool.
 
 `work-once` claims only `document.accepted`. It verifies raw/text objects and document
 provenance, derives deterministic character chunks, then locks/rechecks the live job.
@@ -51,8 +67,8 @@ chunking of a retained visible document with an intentional operation ID:
 osint-workbench chunk enqueue --document-id <document-digest> --operation-id repair-1
 ```
 
-Use `job inspect <job-id>` to inspect the returned job, then run the
-normal chunk worker. Reusing `repair-1` for that document/algorithm preserves the
+Use `osint-workbench job inspect <job-id>` to inspect the returned job, then run
+the normal chunk worker. Reusing `repair-1` for that document/algorithm preserves the
 same job even when failed, cancelled or succeeded. A different ID creates a new
 operation with its own retry budget; it never resets the original. Neither enqueue
 nor chunking runs enrichment, inference, cloud work or downstream consumers.
@@ -79,6 +95,14 @@ keeps its default document-ID return; `describe=True` opts into this envelope.
 Internal current-item reconciliation can report `current_item_reused` without
 an enqueue. Collectors need no downstream read/update grants, and their aggregate
 accepted-document counts are not processing-success counts.
+
+## Item identity on text import
+
+`import-text` identifies an item by `--source-id` and the file's base name. A
+different file with the same name under that source is a new version of the same
+item and replaces its current head in search. Retirement or expiry applies to that
+name, so later files with it are refused. Re-importing an earlier version does not
+move the head back. Use distinct names for distinct items.
 
 ## Publication time on text import
 

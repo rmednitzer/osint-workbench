@@ -1119,9 +1119,62 @@ retry a collection, enable a profile or change the active generation.
 
 ## Domain observation authority (ADR-0068)
 
+[ADR-0068](../adr/0068-domain-observation-history.md) refines CA4 (record an
+observation), CA15 (accept a state) and CA8 and CA17 (restore and purge) under
+SC2, SC3, SC4 and SC8, against H2, H3, H4 and H8.
+
 | Unsafe action | Required control | Discriminating evidence |
 | --- | --- | --- |
 | Repeated state hides a return transition or a late decision rewinds current state | Preserve each operation and the observed and accepted predecessors. Serialize per target and enforce acceptance in the database. | Replay A after A/B/A/B, race competing records and duplicate decisions, and try a stale direct SQL insert. |
 | Partial evidence silently replaces an accepted document | Require independent marker comparison, declared coverage, exact removed keys and explicit reviewer confirmation. | Reject a changed marker, count mismatch, undeclared loss and unconfirmed empty map. Accept a reviewed complete removal. |
 | A writer self-approves or a failed commit leaves a partial promotion | Separate authenticated review and immutable decisions. Derive the current pointer from committed acceptances only. | Deny producer writes, fail a pending acceptance after a prior success and reject damaged evidence. |
 | Recovery invents authority or retirement leaves visible history | Check the chain and source evidence. Suppress and purge by logical key. | Remove an earlier decision in a rehashed checkpoint, restore a genuine pair and purge one target sharing bytes with another. |
+
+## Remote MCP without protocol sessions (2026-12-24)
+
+Successor note, 2026-12-24: MCP specification 2026-07-28 has no protocol-level
+session. For a remote profile, read the session wording in CA18 and U25/C25 above
+as follows. Legacy sessions apply only if older clients are served.
+
+| UCA | Contextual unsafe control action | Hazard / constraint | Scenario and verification |
+| --- | --- | --- | --- |
+| U108 | CA18/P or T: treat possession of a server-issued handle or continuation as authentication, accept it for another principal or workspace, or honour it after revocation or disable | H1,H3,H7; C108 authorize every request, bind handles to principal and workspace with a stated lifetime, and apply the same binding to any legacy session | A handle of one principal is replayed by another, or on a reused connection without a valid token; E49/E50, R56/R57, ADR-0017 |
+
+## Publication identity guard (ADR-0036 successor, 2026-12-24)
+
+These rows refine U2/C2 under SC1 and H1 for the clone-local hooks and the
+[single test-merge review](../publication-privacy.md#review-a-single-test-merge)
+recorded in [ADR-0036](../adr/0036-publication-security-evidence.md).
+
+| UCA | Contextual unsafe control action | Hazard / constraint | Scenario and verification |
+| --- | --- | --- | --- |
+| U109 | CA2/P: admit an unapproved author address because a stale or copied review receipt, a changed tree or a different test commit is accepted | H1; C109 bind the receipt to repository, PR and exact commit, require an owner body edit on the Actions merge ref, and check every other field and branch commit as usual | `tests/test_commit_publication.py`: actual test object, other metadata or content refused |
+| U110 | CA2/N or T: treat outgoing commits as checked although hooks were bypassed or absent, the pinned snapshot is outdated or changed, or a web or API action created the object | H1,H5; C110 hooks are a local backstop; a changed snapshot refuses the push; CI checks new history only after it exists, so verify resulting objects | `tests/test_guard_commits.py`: side commits, changed snapshot, malformed push; bypass and web actions remain residual |
+| U111 | CA2/P: treat the optional last-web-identity diagnostic as proof of the address GitHub will use next | H1,H5; C111 the diagnostic is read-only and does not predict a later address; obtain disclosure permission before publication and inspect the object | `tests/test_guard_commits.py`: diagnostic states; future GitHub behaviour is not testable here |
+
+A test object can remain on GitHub after its ref is removed. The review trusts
+the runner context and the owner; neither can recall a published address.
+
+## Template comparison and diagnostic feedback (2026-12-24)
+
+| UCA | Contextual unsafe control action | Hazard / constraint | Scenario and verification |
+| --- | --- | --- | --- |
+| U112 | CA9/P: treat matching template bytes or a `diagnose` report as deployment conformance, service health or qualification | H2,H5; C112 report fixed states only and keep file match, configuration presence, reader compatibility, health and qualification distinct | A drop-in outside the selected set, or the loaded manager state, changes behaviour while bytes match; `tests/test_deployment_templates.py`, `tests/test_diagnostics.py` |
+
+## AI and MCP threat list mapping (2026-12-24)
+
+This note maps existing analysis to [published list identifiers](../references.md#s9).
+It adds no hazard and claims no coverage of those lists.
+
+- S06, U8 and U9 relate to LLM01:2026, ASI01, ASI06 and, in the beta MCP list,
+  MCP06:2025 Intent Flow Subversion.
+- The seven-read surface (C8) bounds LLM03:2026 Excessive Agency and ASI02 Tool
+  Misuse and Exploitation for this server. It does not bound what the client does with the text.
+
+| Residual | State |
+| --- | --- |
+| Client-side disclosure or obedience to hostile text | Outside the server guarantee |
+| Hostile content that stays in the accepted corpus | Open; lifecycle retirement is the operator's removal path |
+| Only `search_documents` describes results as untrusted | Open |
+| No tool rate limit and no concurrency or queue limit of the server's own, although MCP 2026-07-28 requires servers to rate limit tool invocations | Open; result bounds and statement and child-process timeouts do not limit call rate |
+| No tool-invocation audit log (MCP08:2025) | Open; whether to record calls, given privacy cost, is undecided |

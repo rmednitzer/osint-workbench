@@ -43,3 +43,12 @@ credential use/refusal, persistent uncertainty across restart and no redispatch.
 A synthetic abstention response establishes integration, not useful inference.
 Disable the new timer/service to roll back supervision; retain unresolved markers
 and job/accounting records. No schema migration or prior artifact rewrite is needed.
+
+## Successor context (2026-12-24)
+
+Since [ADR-0064](0064-security-scan-control-boundaries.md) the service login is
+not a writer login. It holds only `ow_local_enricher`, is passed as
+`OW_ENRICHMENT_DSN`, and needs an administrator-inserted `ow.worker_kinds` row
+of class `local` for its exact `document.enrich/GENERATOR_SHA256` kind. The worker
+refuses a writer login. See
+[runtime capabilities](../operational-profile.md#runtime-capabilities-and-evidence-allocation).

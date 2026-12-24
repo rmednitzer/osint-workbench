@@ -24,6 +24,25 @@ A credential that is not a single printable header token is denied. The policy
 file's parent directories and custody through use remain operator responsibilities;
 the final-component guard does not establish a trusted directory tree.
 
+Bounds: at most 32 routes, each with a unique `route_id` of 1 to 64 characters
+(lowercase letters, digits, `_`, `.`, `-`, starting with a letter or digit).
+`credential_env` must match `OW_[A-Z0-9_]{1,64}`. `max_input_chars` is 1 to
+200000, `max_output_tokens` 1 to 32768, `timeout_seconds` 1 to 120 (default 60).
+`cap` must be positive. `enabled` defaults to true.
+
+A policy that cannot be loaded reports one of these codes. The output names no
+file. Native and local API manifests use the same three `MODEL_CONFIGURATION_`
+codes.
+
+| Error | Cause |
+| --- | --- |
+| `MODEL_CONFIGURATION_UNAVAILABLE` | The policy file is missing, unreadable or a symlink |
+| `MODEL_CONFIGURATION_INVALID` | The path is not a regular file |
+| `MODEL_CONFIGURATION_TOO_LARGE` | The file exceeds 64 KiB |
+| `CLOUD_POLICY_INVALID` | The content fails validation |
+| `CLOUD_POLICY_REQUIRED` | `--route` was given without `--cloud-policy` |
+| `ROUTE_UNKNOWN` | The policy has no route with that ID |
+
 ```json
 {
   "schema_version": 1,
@@ -90,16 +109,29 @@ rotation includes provider-side revocation and independently tested recovery.
 
 ## Running a routed enrichment
 
+The commands use different logins ([command reference](command-reference.md)).
+Configure them and credential delivery privately.
+
 ```sh
-# OW_WRITER_DSN, OW_EVIDENCE_ROOT and credential delivery are configured privately.
+# OW_WRITER_DSN
 osint-workbench enrich enqueue --route example-eu --cloud-policy /etc/ow/cloud.json \
   --document-id DOCUMENT_SHA256 --data-class public
+# OW_DISPATCH_DSN, OW_EVIDENCE_ROOT and the route credential
 osint-workbench enrich work-once --route example-eu --cloud-policy /etc/ow/cloud.json
+# OW_WRITER_DSN
 osint-workbench cloud-exposure --cloud-policy /etc/ow/cloud.json
 ```
 
+The `OW_DISPATCH_DSN` login holds only `ow_dispatcher`. The database
+administrator registers its exact `document.enrich/GENERATOR_SHA256` kind in
+`ow.worker_kinds` with class `remote`
+([runtime capabilities](operational-profile.md#runtime-capabilities-and-evidence-allocation)).
+`osint-workbench job inspect JOB_ID` (`OW_WRITER_DSN`) shows the kind after the
+first enqueue. One login holds one kind. No dispatcher service template ships.
+
 A job binds the exact route definition; editing the route creates a different
-job kind, so old queued jobs are not silently sent under new terms. The local
+job kind, so old queued jobs are not silently sent under new terms. Update the
+dispatcher's `ow.worker_kinds` row after such an edit. The local
 generator and a remote route never fall back to each other.
 
 ## Ledger states and exposure
@@ -149,6 +181,11 @@ queries see the preceding holder's committed attempt, including when the login
 or database defaults to Repeatable Read. Other transactions keep their configured
 isolation. See [ADR-0044](adr/0044-ledger-integration-boundaries.md).
 
+A worker claims the job before the policy decision and the send. Every remote
+error, including a denial or a connection failure before sending, therefore fails
+the job terminally, even when nothing was sent. `work-once` exits 0 after
+recording that failure, so read `status` in its output.
+
 No attempt is retried automatically. Any unsettled attempt that may have
 reached the provider blocks further attempts for the same job, and the
 enrichment job fails terminally. Conservative exposure can therefore exhaust a
@@ -166,7 +203,9 @@ only on provider evidence.
 Settlement replaces an estimate with an amount the operator asserts from
 provider evidence. It runs under a separate login inheriting `ow_accounting`,
 configured privately as `OW_ACCOUNTING_DSN`. That login must not also be a
-writer member; the command and the database both refuse it. The group may read
+writer member; the command and the database both refuse it. The command also
+refuses a member of `ow_dispatcher`, `ow_local_enricher` or `ow_chunk_worker`.
+The group may read
 the ledger and write only the settlement columns. It cannot change outcomes or reservations, delete
 rows, or read documents. Do not add settlement to MCP.
 
@@ -214,7 +253,7 @@ Errors:
 
 | Error | Cause |
 | --- | --- |
-| `ACCOUNTING_OPERATOR_REQUIRED` | The login lacks `ow_accounting`, or is also a writer member |
+| `ACCOUNTING_OPERATOR_REQUIRED` | The login lacks `ow_accounting`, or is also a writer, dispatcher, local-enricher or chunk-worker member |
 | `ATTEMPT_NOT_FOUND` | No attempt with that ID |
 | `SETTLEMENT_NOT_REQUIRED` | The attempt is `denied` or `released` |
 | `SETTLEMENT_CURRENCY_MISMATCH` | The currency differs from the attempt's |
@@ -231,7 +270,11 @@ currency, timing and the evidence digest, not what the evidence says.
 ## Disclosure boundary
 
 The request contains the enrichment prompt: the document title and full text
-as untrusted data, and the proposal schema. Dispatch rows store payload digests
+as untrusted data, and the proposal schema. A document over 16000 code points is
+refused (`ENRICHMENT_DOCUMENT_LIMIT`) before dispatch, whatever `max_input_chars`
+allows. `max_input_chars` bounds the whole prompt, including instructions.
+
+Dispatch rows store payload digests
 and accounting rather than prompt/response bodies. Settlement additionally
 retains the operator-supplied actor and rationale as plaintext, including in
 checkpoints; keep private provider content out of those fields. Credentials resolve through the selected reference or explicitly configured
@@ -242,6 +285,13 @@ Lifecycle retirement and job cancellation do not recall already-admitted or
 physically in-flight provider requests, or prove provider-side deletion.
 Model output passes the same schema, quotation and review controls as local
 generation; remote output is never accepted as fact without review.
+
+The request sends `max_tokens`, `temperature` 0 and a strict `json_schema`
+`response_format`. A provider or model that does not accept these is not
+supported; OpenAI documents `max_tokens` as incompatible with its o-series
+reasoning models. The reservation assumes that the provider enforces
+`max_tokens`. The `model` field of the response is neither checked nor stored:
+generator identity names the configured route, not the model that served it.
 
 
 Runtime dispatch uses a separate `OW_DISPATCH_DSN` with `ow_dispatcher`, bound to

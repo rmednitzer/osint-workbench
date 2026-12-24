@@ -48,9 +48,11 @@ and current binaries; see [ADR-0033](adr/0033-durable-store-admission.md).
 
 Limits are 100,000 rows across all application tables, 32 MiB row metadata, 64 MiB
 referenced object bytes and 128 MiB total file. This in-memory reference profile
-rejects larger datasets; it is not a streaming large-corpus backup. Output uses a
-new 0600 file, fsync and no-overwrite promotion. Partial private staging files may
-remain after process/host failure and require operator inspection.
+rejects larger datasets; it is not a streaming large-corpus backup. The row count
+also includes one `ow.collection_runs` row for every collection run, which nothing
+removes. Output uses a new 0600 file, fsync and no-overwrite promotion. Partial
+private staging files may remain after process/host failure and require operator
+inspection.
 
 Core storage, all document versions/heads, collection receipts, jobs/events,
 chunks, enrichments, assertions/reviews, briefings and remote-attempt ledger rows
@@ -93,8 +95,14 @@ run the existing core migrations; also run `migrate-retrieval` when the source
 profile included retrieval. Restore does not execute DDL/SQL supplied by a bundle
 and never imports credentials or database grants.
 
-Set `OW_RECOVERY_DSN` to the isolated target's operator identity and
-`OW_EVIDENCE_ROOT` to an **absent** directory whose private parent already exists.
+Set `OW_RECOVERY_DSN` to the isolated target's schema owner (the identity that ran
+the migrations) or a superuser. Table grants are not enough: the review and
+domain-observation triggers admit preserved records only from the owner or a
+superuser. With another login, restoring a checkpoint that contains assertion
+reviews or domain observations or acceptances fails with `BACKEND_UNAVAILABLE` and
+leaves the new object directory behind.
+
+Set `OW_EVIDENCE_ROOT` to an **absent** directory whose private parent already exists.
 The target application tables must be empty apart from the migration's fresh
 revision-zero control row. Set `CHECKPOINT_SHA256`, `POLICY_SHA256` and
 `MINIMUM_POLICY_REVISION` from independently retained trusted receipts. Current
@@ -174,9 +182,9 @@ checks; exact v4 normalization remains supported. Mixed, modified or incomplete
 histories are rejected. Restore does not provision an operational login or enable
 sources. Provision and validate the separate collector principal after recovery.
 
-The current supported layout is core v14 and, when enabled, retrieval-profile v5,
-using checkpoint format 2. Core v7 adds purge history and the separately scoped
-purger; core v8 adds collector item-reuse grants only; core v9 adds the remote
+The supported layout is the
+[current schema pair and checkpoint format](../STATUS.md#current-contracts).
+Core v7 adds purge history and the separately scoped purger; core v8 adds collector item-reuse grants only; core v9 adds the remote
 attempt ledger; core v10 adds settlement columns and the accounting role;
 core v11 adds private API cursor/profile/page/history state;
 core v12 adds authenticated review provenance. Core v13 records job claim and

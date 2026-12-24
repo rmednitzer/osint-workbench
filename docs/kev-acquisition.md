@@ -21,6 +21,11 @@ No upstream entries are copied into tests. The licence declares CC0 for this
 database, excludes implied endorsement and leaves linked third-party material
 under its own terms. The adapter does not fetch those links.
 
+On 2026-12-24 the schema and licence on the publisher repository's `develop` branch
+had the same SHA-256 values. The adapter's parser also accepted catalogue
+2026.12.23 (1867 entries, 2 012 516 bytes) from that repository in an offline check.
+This is not a collection or provider receipt.
+
 This qualification establishes an inspected format/licence baseline, not
 cryptographic publisher authentication or perpetual compatibility. The configured
 HTTPS origin remains operator authority. A compatible response from another
@@ -72,6 +77,10 @@ or storage/SQL failure rolls back the entire response; durable unreferenced
 objects may require reviewed orphan GC. Larger catalogues require a separately
 reviewed design rather than silent truncation or splitting.
 
+Admission time grows with the entry count, and a timeout commits nothing. Measure a
+full first ingest on the target storage before enabling the timer: the shipped unit
+allows 60 s and the command at most 120 s.
+
 Existing source locking, due/backoff, credential custody and lifecycle suppression
 apply. Raw response, accepted documents, outbox and success state use the existing
 transaction boundary. Unchanged records reuse heads even when catalogue metadata
@@ -82,8 +91,10 @@ an older record representation, following existing collector replay semantics.
 
 Changing the adapter changes the configuration identity and clears private
 continuation/freshness before fetching. Unknown fields, malformed entries,
-count mismatch or duplicate identities reject the whole catalogue with fixed
-diagnostics; no partial record list is accepted. Reconcile drift against the
+count mismatch or duplicate identities reject the whole catalogue; no partial record
+list is accepted. All of these report `API_PARSE_FAILED`, as do parser crashes and
+resource kills. The rejected response is not retained, so compare a copy from the
+publisher with its schema to tell them apart. Reconcile drift against the
 publisher contract, preserve accepted history, and change/version the adapter
 through review. Do not drop unknown fields to obtain a successful tick.
 

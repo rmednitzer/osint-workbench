@@ -2,7 +2,13 @@
 
 # Complete requirements and traceability register
 
-Revision 2. R01-R58 are proposed mandatory requirements for their enabled supported profiles. Core-only installation is supported, but all planned profile implementations must be accounted for before full programme completion. No requirement is proved by this table. Implemented subsets have revision-bound evidence in [STATUS](../../STATUS.md) and the named receipts; full target acceptance remains open. Scenario-level NOT RUN markers describe incomplete full scenarios, not an absence of application testing.
+Revision 3. R01-R58 are proposed mandatory requirements for their enabled supported profiles. Core-only installation is supported, but all planned profile implementations must be accounted for before full programme completion. No requirement is proved by this table. Implemented subsets have revision-bound evidence in [STATUS](../../STATUS.md) and the named receipts; full target acceptance remains open. Scenario-level NOT RUN markers describe incomplete full scenarios, not an absence of application testing.
+
+Revision 3 (2026-12-24): MCP specification 2026-07-28 has no protocol-level
+session. R56, R57 and verification scenario E50 now require per-request
+authorization and principal-bound server-issued handles instead of session
+binding. Numbers and intent are unchanged. Session cases apply only if a remote
+profile also serves older clients.
 
 Need/source: user request for the complete generalized setup, critical redesign rather than prototype copying, secure coding, STPA/ADRs, full integration testing and no private-data/source-URL disclosure. Owner: maintainer accepts scope/targets, implementer supplies evidence. SC identifiers are derived constraints in STPA, not external legal mandates. Verification environments and oracles are in the E01-E51 matrix; E01-E18 supersede earlier E01-E18 descriptions as amended for full profiles.
 
@@ -63,8 +69,8 @@ Need/source: user request for the complete generalized setup, critical redesign 
 | R53 | Quality acceptance shall use frozen independent/held-out cases and predeclared targets; model self-evaluation, schema success or a prototype baseline alone shall not establish quality. | SC2,SC5 | ADR-0015 | E24,E27,E29,E41 |
 | R54 | Retention/deletion shall honour holds, propagate tombstones to derivatives/caches/jobs/restores and disclose backup/provider/published-copy deletion limits. | SC1,SC4 | ADR-0016 | E39,E48 |
 | R55 | Local-only operation shall produce zero provider egress; an external MCP client or optional provider shall be documented as a separate disclosure boundary. | SC1,SC3 | ADR-0009/0012 | E37,E44 |
-| R56 | An explicit remote MCP profile shall use TLS and maintained authorization components, validate issuer/audience/expiry/scopes and bind each read/session to the authenticated allowed workspace. | SC1,SC3 | ADR-0017 | E49,E50 |
-| R57 | Remote transport shall reject unauthenticated/wrong-audience/wrong-scope/cross-session reads, unsafe origins and token passthrough; disabling it shall close listener/session authority without affecting stdio reads. | SC1,SC3,SC6 | ADR-0017 | E49,E50 |
+| R56 | An explicit remote MCP profile shall use TLS and maintained authorization components, validate issuer/audience/expiry/scopes on every request, and bind each request and any server-issued handle to the authenticated principal and allowed workspace. A handle shall not authenticate; a protocol session served to older clients shall carry the same binding and shall not replace per-request authorization. | SC1,SC3 | ADR-0017 | E49,E50 |
+| R57 | Remote transport shall reject unauthenticated/wrong-audience/wrong-scope/cross-principal reads, replay of another principal's or workspace's handle, unsafe origins and token passthrough; disabling it shall close the listener and end handle authority (and any legacy session) without affecting stdio reads. | SC1,SC3,SC6 | ADR-0017 | E49,E50 |
 | R58 | Stdio and remote clients shall satisfy the same application schemas/semantics with a documented tested client/protocol/version matrix; unsupported capabilities shall fail explicitly. | SC2,SC5 | ADR-0017 | E07,E51 |
 
 ## Conflicts, assumptions and change impact
@@ -78,9 +84,10 @@ categories, batch reconciliation, sovereign-provider acceptance or R53 semantic
 quality. R41's confirmed-termination target is stronger than the current
 cooperative admission and bounded parent-death scheduling behavior. R32/R35's
 semantic support and R05/R06's authority targets are not proved by schema-valid
-proposals, writer-attributed reviews or synthetic MCP tests alone.
+proposals, separate-credential reviews that do not establish human
+independence, or synthetic MCP tests alone.
 
-Inferred: a single-operator Linux reference with optional isolated workspaces is the initial deployment context; multi-tenant service operation is not claimed. Exact runtime/model/provider selections and quality/resource thresholds must be frozen at M0/M2 with evidence. No assumption of model truth, calibrated confidence, source completeness, compatible model weights or stable API aliases is accepted.
+Inferred: a single-operator Linux reference with optional isolated workspaces is the initial deployment context; multi-tenant service operation is not claimed. Exact runtime/model/provider selections and quality/resource thresholds must be frozen before candidate evaluation, with evidence. No assumption of model truth, calibrated confidence, source completeness, compatible model weights or stable API aliases is accepted.
 
 [ADR-0045](../adr/0045-bounded-operational-profile.md) and the
 [operational profile](../operational-profile.md) refine R01/R05–R08/R14/R19/R21/
@@ -101,3 +108,34 @@ and lifecycle exclusion, preserves unknown advisory status and absent scores/dat
 and does not derive exposure or a local deadline. `tests/test_kev_projection.py`
 and the native TLS acquisition successor cover that bounded path; full E31/E32
 acceptance remains open and requires revision-bound evidence.
+
+## Later decision allocation (2026-12-24)
+
+These ADRs refine existing requirements for bounded profiles. ADR-0045 and
+ADR-0058 are allocated above. A row names what a decision touches. It does not
+show that any requirement is met.
+
+| Decision | Requirements | Bounded subject |
+| --- | --- | --- |
+| [ADR-0046](../adr/0046-authenticated-api-acquisition.md) | R09, R19, R25, R49 | Authenticated JSON pages, credential references, durable continuation and its reset on restore |
+| [ADR-0047](../adr/0047-scheduled-api-service.md) | R21, R25 | Opt-in supervised single-source API tick |
+| [ADR-0048](../adr/0048-kev-catalogue-adapter.md) | R12, R25, R52 | KEV-format document adapter; publication time stays unknown |
+| [ADR-0049](../adr/0049-oauth-client-credentials.md) | R09, R19, R25 | OAuth client credentials for one acquisition tick |
+| [ADR-0050](../adr/0050-required-lts-and-optional-python-profiles.md) | R13, R18 | Required LTS qualification set and isolated signing |
+| [ADR-0051](../adr/0051-honest-assertion-label-bindings.md) | R11, R32 | Label bindings without entity resolution or entailment |
+| [ADR-0052](../adr/0052-local-inference-chat-api.md) | R34, R40, R44, R55 | Operator-qualified local chat API, no fallback, unknown outcomes block |
+| [ADR-0053](../adr/0053-reviewer-database-authority.md) | R05, R29, R35 | Separate reviewer SQL authority; legacy approvals withdrawn |
+| [ADR-0054](../adr/0054-explicit-chunk-operations.md) | R15, R33, R34 | Explicit chunk operations and downstream dispositions |
+| [ADR-0055](../adr/0055-frozen-reranker-diagnostics.md) | R31, R53 | Offline reranker diagnostics without adoption |
+| [ADR-0056](../adr/0056-index-encoder-custody.md) | R28, R29 | Encoder identity owned by index publication and search |
+| [ADR-0057](../adr/0057-read-reranker-custody.md) | R30, R31 | Reranker identity owned by the read service |
+| [ADR-0059](../adr/0059-chunk-output-integrity.md) | R03, R04, R11 | Retained chunk output verified before completion |
+| [ADR-0060](../adr/0060-expiry-safe-hybrid-pagination.md) | R10, R11, R31, R54 | Expiry between candidate selection and hydration |
+| [ADR-0061](../adr/0061-isolated-compose-core-acceptance.md) | R01, R04, R05, R07, R13, R14, R17, R19, R21, R24, R49 | Disposable Compose core acceptance |
+| [ADR-0062](../adr/0062-bounded-static-html-acquisition.md) | R01-R04, R09, R11, R12, R15, R19, R20, R25 | Static HTML adapter |
+| [ADR-0063](../adr/0063-supervised-local-api-enrichment.md) | R21, R33, R34 | Supervised local API enrichment tick |
+| [ADR-0064](../adr/0064-security-scan-control-boundaries.md) | R05, R18, R33, R42, R46 | Separate worker authority, artifact continuity, evidence budget, retained spend reservations |
+| [ADR-0065](../adr/0065-paired-ranking-comparison.md) | R53 | Descriptive paired ranking comparison |
+| [ADR-0066](../adr/0066-scoped-evidence-reads.md) | R08, R10, R16, R19, R35, R50 | Source and publication filters, reference view, briefing revalidation, index currency, local publication preflight |
+| [ADR-0067](../adr/0067-profile-readiness.md) | R12, R15, R50 | Profile states and document coverage |
+| [ADR-0068](../adr/0068-domain-observation-history.md) | R03, R39, R49, R54 | Observation history, reviewed acceptance, restore and purge |

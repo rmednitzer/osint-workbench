@@ -210,6 +210,17 @@ mode) and enforces the same type, range, count and cross-field rules.
   the bounded KEV operator projection.
 - Broader verification that imported evidence spans exist and decode correctly;
   the KEV projection verifies its complete normalized-record UTF-8 byte span.
+- Schema version 1 cannot represent an advisory without a CVE ID (`cve_ids` needs
+  at least one) or keep a multi-line description (control characters are refused).
+  `record_id` allows only `[A-Za-z0-9._:+-]` and 128 characters, which does not fit
+  every upstream scheme: GCVE-BCP-04 permits other printable ASCII and up to 255
+  characters. A generic adapter needs a new schema version with namespaced
+  identifiers and aliases and a defined description mapping. It must keep an
+  identifier or refuse it, never rewrite it.
+- The EPSS observation does not carry the producing model version. FIRST's EPSS data
+  page states that each model version shifted scores, so do not trend or compare
+  scores across versions. Adding the field needs a schema version decision because
+  unknown fields are refused.
 - Affected product/range/configuration expressions, ecosystem-specific version
   ordering, operator inventory/SBOM matching with uncertainty, and the separation of
   presence, applicability, exposure, exploitation evidence and remediation policy.

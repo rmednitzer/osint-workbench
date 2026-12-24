@@ -11,24 +11,56 @@ existing interfaces.
 ## Implemented boundary
 
 The current package uses a modular, mostly flat Python layout, PostgreSQL and a
-content-addressed evidence root. Its SQL groups separate collector, writer,
-reader, reviewer, lifecycle, purger and accounting authority from the schema owner. The
-writer still combines normal ingest, enrichment, retrieval and selected cloud
-work; a separate credential-holding dispatcher and per-workspace authorization
-are not implemented. Local search can execute its configured encoder/reranker;
-the seven MCP tools do not expose arbitrary model selectors or generation jobs.
-The remote enrichment route is implemented; remote MCP transport is not. An
-explicit [local chat API profile](local-inference-api.md) connects operator-qualified
+content-addressed evidence root. SQL groups separate runtime authority from the
+schema owner:
+
+| SQL group | Current use |
+| --- | --- |
+| `ow_reader` | Search, status, health, MCP and other application reads |
+| `ow_writer` | Operator production: import, observation record, enqueue, job inspect and cancel, index build and activate, briefing create, cloud exposure reads |
+| `ow_collector` | RSS/Atom, static HTML and API acquisition |
+| `ow_chunk_worker` | Chunk worker |
+| `ow_local_enricher` | Native and local API enrichment |
+| `ow_dispatcher` | Routed cloud enrichment |
+| `ow_reviewer` | Assertion review, observation acceptance and history |
+| `ow_lifecycle` | Lifecycle operations; orphan GC with added read grants |
+| `ow_purger` | Retired-record SQL purge |
+| `ow_accounting` | Cloud attempt settlement |
+
+`migrate`, `checkpoint` and `restore` use separate administrative logins. The
+[command reference](command-reference.md) gives the login for each command.
+Chunk, local enrichment and routed work refuse operator, owner and mixed-role
+logins. Each enrichment or dispatcher login also needs an administrator-inserted
+`ow.worker_kinds` row
+([ADR-0064](adr/0064-security-scan-control-boundaries.md)). `ow_writer` still
+holds SQL grants on enrichments, assertions and remote attempt records, so this
+separates command paths and service logins, not everything the operator login can
+write. Routed work runs in the CLI process. A supervised dispatcher service with
+its own egress boundary and per-workspace authorization are not implemented.
+
+Local search can execute its configured encoder and reranker; the seven MCP
+tools do not expose arbitrary model selectors or generation jobs. The remote
+enrichment route is implemented; remote MCP transport is not. An explicit
+[local chat API profile](local-inference-api.md) connects operator-qualified
 private-address services. Its server/model/forwarding assertions are weaker than
 the native Unix-socket identity checks and are not cloud-policy exceptions.
 
-The non-root feed/API collector, bounded chunk-worker and aggregate-health
-systemd templates and disposable service harness already exist. API acquisition
-includes bounded credential references, client-credentials OAuth and a KEV-format
-adapter; it does not establish restricted-content isolation or actual provider
-qualification. A complete Compose deployment and the other process separations
-below remain targets. The [deployment guide](deployment.md) distinguishes current
-fixtures from operational acceptance.
+Also implemented: opt-in [static HTML extraction](static-html-acquisition.md),
+offline [domain observation history](domain-observations.md) with separate
+reviewer acceptance, source and publication
+[search filters](mcp-read-contract.md#search-scope-and-results) and optional
+[per-profile health states](operational-profile.md#profile-states-and-document-coverage).
+
+`config/systemd` holds non-root service and timer templates for the feed/HTML
+collector, API collector, bounded chunk worker, opt-in local API enrichment and
+aggregate health. It has no dispatcher, index build or MCP unit. A disposable
+service harness exercises the reference units, and a
+[disposable Compose core test](compose-core.md) runs synthetic data only. API
+acquisition includes bounded credential references, client-credentials OAuth and
+a KEV-format adapter; it does not establish restricted-content isolation or
+actual provider qualification. A complete Compose deployment and the other
+process separations below remain targets. The [deployment guide](deployment.md)
+distinguishes current fixtures from operational acceptance.
 
 ## Structure and authority
 
@@ -98,7 +130,7 @@ Separate domain facts, model-derived assertions and private operator context in 
 
 ## Deployment and profiles
 
-Provide a Linux Compose reference with core, retrieval, local-inference, enrichment, domain, cloud and publishing profiles. Core can run without ML/cloud, but full release acceptance includes all profile contracts. Provide a CPU local smoke profile and a separately tested acceleration profile; do not publish private hardware inventory or claim all GPUs supported. The existing bounded native/systemd collector reference is documented separately; extending it requires profile-specific tests, not copied operational units. Run database, evidence, model caches and secrets outside the source tree.
+Provide a Linux Compose reference with core, retrieval, local-inference, enrichment, domain, cloud and publishing profiles. Core can run without ML/cloud, but full release acceptance includes all profile contracts. Provide a CPU local smoke profile and a separately tested acceleration profile; do not publish private hardware inventory or claim all GPUs supported. The existing bounded native/systemd reference is documented separately; extending it requires profile-specific tests, not copied operational units. Run database, evidence, model caches and secrets outside the source tree.
 
 Maintain core, ML and provider dependency groups/locks; heavy libraries and custom model code never load in MCP. Model acquisition is an explicit operator step with hashes/licenses and no runtime internet; model weights are not bundled. Generic OCI-compatible packaging permits local builds and mirroring. GitHub is a chosen distribution channel, not a runtime dependency or a sovereignty guarantee.
 
@@ -106,7 +138,7 @@ Maintain core, ML and provider dependency groups/locks; heavy libraries and cust
 
 MCP read tool groups: document/search/evidence/source/status; graph/assertion/briefing/report/context reads; vulnerability/advisory queries; regulatory instrument/procedure/evidence reads; aggregate model/profile/job/usage health with private fields redacted. Register only tools for enabled capabilities; publish a versioned tool manifest and stable JSON schemas. The current seven-tool stdio interface is a bounded implemented subset, not the final target interface cap.
 
-No arbitrary SQL, paths, URLs, shell, raw logs, provider keys or host-control tools. Default transport stdio. An optional remote MCP profile implements authenticated Streamable HTTP with TLS, maintained OAuth/resource-server components, issuer/audience/expiry/scope validation, principal/workspace authorization, bounded sessions and no token passthrough. It is disabled by default and must pass E49-E51 before activation. Scope mutations to operator CLI/job commands with operation IDs, validation, idempotency and reconciliation. MCP job-control tools are not required by the current use case and cannot appear implicitly.
+No arbitrary SQL, paths, URLs, shell, raw logs, provider keys or host-control tools. Default transport stdio. A planned optional remote MCP profile, not implemented, uses authenticated Streamable HTTP with TLS, maintained OAuth/resource-server components, issuer/audience/expiry/scope validation, principal/workspace authorization on every request, bounded requests and no token passthrough. It targets MCP 2026-07-28, which has no protocol session; any server-issued handle is bound to principal and workspace, and session binding applies only if an earlier revision is deliberately served over HTTP ([ADR-0017](adr/0017-remote-mcp.md)). It is disabled by default and must pass E49-E51 before activation. Scope mutations to operator CLI/job commands with operation IDs, validation, idempotency and reconciliation. MCP job-control tools are not required by the current use case and cannot appear implicitly.
 
 ## Limits and configuration
 
@@ -130,4 +162,4 @@ deploy/profiles/, config/*.example.*, tests/{unit,integration,e2e,quality}/
 docs/{adr,profiles,assurance,security,operations,testing,release}/
 ```
 
-This is a responsibility map; do not create empty modules to simulate completeness. Consolidate files where responsibilities and authority are truly the same. Maintain one application search path and one model/provider contract instead of multiple translated implementations.
+This is a responsibility map, not the current tree: modules sit directly under `src/osint_workbench/` and SQL migrations beside them. Do not create empty modules to simulate completeness. Consolidate files where responsibilities and authority are truly the same. Maintain one application search path and one model/provider contract instead of multiple translated implementations.

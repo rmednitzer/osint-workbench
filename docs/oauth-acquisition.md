@@ -77,7 +77,9 @@ a backstop, not arbitrary encoded-secret or sensitive-content detection.
 
 Token rejection, invalid/expired grants, scope changes, redirects and transport
 failures use fixed sanitized errors. Token-endpoint 429/503 carries the existing
-validated Retry-After into source backoff. Resource rejection does not trigger
+validated Retry-After into source backoff. Any other non-200, non-redirect
+token-endpoint status, including 500 and 502, is reported as `OAUTH_TOKEN_REJECTED`; check the provider's
+status before rotating the client secret. Resource rejection does not trigger
 reauthentication or replay. There is one grant POST and at most one resource GET
 per tick, no internal retry, refresh loop, fallback authentication or ambiguous
 grant replay. A later due tick may obtain a new grant; request billing must still
@@ -92,8 +94,8 @@ No migration or SQL privilege change is needed.
 
 Stop the timer/service and reconcile its control group before rollback. Disable
 the source or restore its previous compatible authentication configuration;
-older binaries reject the new mode. Keep accepted schema-11 data/history and a
-matching private checkpoint. Revoke credentials/tokens at the provider if needed.
+older binaries reject the new mode. Keep accepted data/history at its current schema
+and a matching private checkpoint. Revoke credentials/tokens at the provider if needed.
 
 ## Engineering baseline and acceptance
 

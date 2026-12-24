@@ -104,3 +104,9 @@ old item-version semantics, not a runnable database downgrade. After migration
 core10/profile4 state is also not an older binary's compatible target. Preserve
 published migrations and current policy, and use the supported isolated
 [recovery procedure](../recovery.md) for an incompatible rollback.
+
+## Successor context (2026-12-24)
+
+The core10/profile4 state named in the 2026-10-18 note above is no longer
+current. See [current contracts](../../STATUS.md#current-contracts). The
+rollback rule in that note is unchanged.

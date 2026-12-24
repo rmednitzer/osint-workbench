@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scope": "runtime-plus-retrieval; CPython3.12 Linux x86_64 installed wheel evidence and reviewed supported archive variants; no legal approval",
-  "review_date": "2026-12-23",
+  "review_date": "2026-12-24",
   "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
   "distributions": [
     {
@@ -1066,8 +1066,8 @@
       "evidence": [
         {
           "path": "osint_workbench-0.1.0.dev1.dist-info/METADATA",
-          "sha256": "7221c75cd4724ca4e4c16635fd6a284a2d06f371def3dd2971042ab9ff4320b2",
-          "bytes": 12414,
+          "sha256": "69fc50b95409e404431c08099e9ade75d4fb4f07c89005355e643b3f60a700eb",
+          "bytes": 13572,
           "kind": "metadata"
         },
         {
@@ -2140,6 +2140,11 @@
       "baseline_commit": "69d83e3938977a04fa5f090b884a1599c95e5b79",
       "receipt": "docs/testing/statement-time-wheel-2026-12-23.json",
       "note": "Verified both application wheels and RECORD inventories. Only intelligence.py, vector_index.py and RECORD changed. Metadata, licence text, empty ELF set and third-party evidence are unchanged."
+    },
+    {
+      "baseline_commit": "e9482111e0b4a7ecee80116f0f787a984bdd59bc",
+      "receipt": "docs/testing/audit-documentation-wheel-2026-12-24.json",
+      "note": "Verified both application wheels and RECORD inventories. Only the README inside METADATA and its RECORD entry changed. Metadata headers, licence text, empty ELF set and third-party evidence are unchanged."
     }
   ],
   "reviewed_archives": [
@@ -2331,7 +2336,7 @@
     {
       "name": "osint-workbench",
       "filename": "osint_workbench-0.1.0.dev1-py3-none-any.whl",
-      "sha256": "7ff12a55d4174d53bf0f5941249cc670ad09344179cdc951b9ff39420b55bb97"
+      "sha256": "44b9978d570bf8c29eafc043b308da35bc9f95cad17f7820f1a6f6ec5ee05adb"
     },
     {
       "name": "packaging",

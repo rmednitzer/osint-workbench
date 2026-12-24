@@ -2,7 +2,10 @@
 
 This opt-in profile tests a synthetic core installation in Docker Compose. It is
 not a production stack, source collector, browser, model deployment or remote MCP
-server. Nothing runs during import, ordinary pytest or installation. See
+server. Nothing runs during import, ordinary pytest or installation. CI runs this
+profile on every pull request and main push through the
+[reusable workflow](../.github/workflows/compose-core.yml), and the required
+`acceptance` job fails if it fails. See
 [ADR-0061](adr/0061-isolated-compose-core-acceptance.md) for decisions and limits.
 
 ## Preconditions and approved effects

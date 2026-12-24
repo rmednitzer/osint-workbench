@@ -30,8 +30,9 @@ synthetic disabled example grants no real source or provider acceptance:
 
 Review the actual source's permitted retention, processing and existing read/export
 uses before declaring rights. The application cannot independently verify that
-statement. Restricted-content isolation and paid-request accounting are outside
-this adapter. Use the separately qualified API profile for supported managed
+statement. It does not read `robots.txt` or other reservation signals; checking them
+is part of the operator declaration. Restricted-content isolation and paid-request
+accounting are outside this adapter. Use the separately qualified API profile for supported managed
 credentials; this adapter adds no authentication headers or browser session.
 
 Set `OW_COLLECTOR_DSN` and `OW_EVIDENCE_ROOT` privately and use the ordinary bounded
@@ -53,8 +54,9 @@ configured URL's conditional cache.
 Input must be strict UTF-8 HTML with one explicit head containing one title,
 followed by one explicit body. Missing, duplicate or out-of-order structural
 regions, self-closing non-void elements, unsupported declarations and empty/oversized output fail with bounded
-codes. This deliberately accepts less than a browser's repaired DOM. Publication
-time remains unknown; document metadata and the origin Date header do not infer it.
+codes. A `title` element outside the head, including inside inline SVG, also
+rejects the page unless it lies in a removed region (below). This deliberately accepts less than a browser's repaired DOM.
+Publication time remains unknown; document metadata and the origin Date header do not infer it.
 
 Extraction removes script, style, iframe, object and template regions and ignores
 head metadata. It decodes character references and normalizes text whitespace.
@@ -62,6 +64,18 @@ It does not evaluate CSS, hidden attributes, layout, JavaScript, semantic articl
 boundaries or instruction trust. Returned prose remains untrusted source content.
 Evidence spans and downstream chunk offsets address the exact retained normalized
 text, not raw HTML byte offsets or browser-rendered text.
+
+Line breaks are inserted only at `p`, `br`, `div`, `h1` to `h6`, `li`, `tr`, `td`,
+`th`, `section`, `article`, `header`, `footer`, `nav`, `aside`, `blockquote` and
+`pre`. Words separated only by another block element (for example `dl`, `dt`, `dd`,
+`main`, `figure`, `figcaption`, `caption` or `hr`) are joined when the markup has no
+whitespace between them. Search and quotations see the joined word, so an identifier
+in a `dd` directly after a `dt` that ends in a word is not found. Tracked as ACQ-4
+in the [backlog](implementation-backlog.md).
+
+Text whose distinct words exceed PostgreSQL's full-text index limit passes parsing
+but cannot be stored, and the run reports `COLLECT_BACKEND_FAILURE`. See
+[scheduled acquisition](scheduled-acquisition.md).
 
 The existing 10 MiB fetch bound and 30-second network deadline apply. Parsing uses
 a fresh isolated-mode child with three CPU seconds, 512 MiB address-space limit,
@@ -82,6 +96,11 @@ a bounded failed run and backoff, and requires a full subsequent response. It do
 not retain every invalid HTTP representation. Missing/corrupt cached evidence is
 still an explicit recovery problem; a different response cannot silently repair it.
 Retirement and expiry suppress acceptance through the existing logical key.
+
+The parser cannot tell an article from an error, login or consent page. If a site
+serves such a page as valid HTML with status 200, it becomes the current version.
+Earlier versions stay stored. Check the current text after a site changes. Tracked
+as ACQ-8 in the [backlog](implementation-backlog.md).
 
 ## Operation and rollback
 

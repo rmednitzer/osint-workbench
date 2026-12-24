@@ -10,12 +10,36 @@ this proves execution/numerical/provenance behavior, not language understanding.
 ## Provision and configure
 
 Install the `retrieval` Python extra. Provision pgvector binaries from a reviewed source in
-PostgreSQL 18, without already installing the extension in another schema. `osint-workbench
-migrate-retrieval` uses the migration-only credential to install the optional extension into a
-dedicated schema and applies retrieval-profile migrations through version 5 on the current core
-schema. The core migration never requires it. An existing extension elsewhere is refused instead
-of silently relocated. This is a new optional schema; do not remove it or downgrade after
+PostgreSQL 18. Do not run `CREATE EXTENSION vector` yourself.
+
+`osint-workbench migrate-retrieval` uses the migration-only credential (`OW_MIGRATION_DSN`). It
+first applies pending core migrations, then installs the optional extension into a dedicated
+schema and applies the [current retrieval-profile migrations](../STATUS.md#current-contracts).
+The core migration never requires the extension. The first run refuses any existing `vector`
+extension with `VECTOR_EXTENSION_ALREADY_PROVISIONED` instead of relocating it. The migration
+creates the extension, so the `OW_MIGRATION_DSN` login needs that right. pgvector is not a trusted
+extension, so this normally means a superuser. A login without the right gets
+`BACKEND_UNAVAILABLE`. This is a new optional schema; do not remove it or downgrade after
 retaining derived records.
+
+### pgvector version
+
+Use pgvector 0.8.2 or later. Versions 0.6.0 to 0.8.1 have a buffer overflow in parallel HNSW index
+builds (CVE-2026-3172). The application builds no HNSW index, but a database user who can build one
+is exposed. CI tests 1.0.0. On 2026-12-24 Ubuntu had not patched its 26.04 package (0.8.1). Check
+both the installed package version and the extension version in the database, which can lag it:
+
+```sql
+SELECT extversion FROM pg_extension WHERE extname = 'vector';
+```
+
+To upgrade, follow the [upgrade order](runtime-support.md#upgrade-order): stop clients and take a
+checkpoint first, then take a new one after `ALTER EXTENSION vector UPDATE`. Restore requires the
+same pgvector version as the checkpoint recorded, so an older checkpoint restores only onto a
+target with that older version. Exact scans, the only search used here, are not affected by the
+HNSW and IVFFlat default changes in pgvector 1.0.
+
+### Encoder manifest
 
 Keep the encoder manifest outside Git. It has `schema_version: 1`, local `model_path` and
 `tokenizer_path`, SHA-256 fields `model_sha256` and `tokenizer_sha256`, `max_tokens`,
@@ -61,6 +85,10 @@ native inference are trusted operator inputs; resource limits are not a model sa
 There is no `trust_remote_code`, hub login, cloud fallback or automatic model fetch.
 Verify provenance, licence, export conversion/pooling, tokenizer and quality before use.
 
+`index build` needs `OW_WRITER_DSN` (`ow_writer`) and a readable `OW_EVIDENCE_ROOT`. `index
+activate` needs `OW_WRITER_DSN`. Build prints the `generation_id` and leaves the active generation
+unchanged. See [commands and credentials](command-reference.md).
+
 ```sh
 osint-workbench index build --manifest /private/encoder.json
 osint-workbench index activate --manifest /private/encoder.json --generation GENERATION_UUID
@@ -70,10 +98,12 @@ Set private `OW_ENCODER_MANIFEST` for CLI/MCP hybrid search. If it is absent, th
 remains lexical. If supplied but broken or mismatched, the call fails visibly; there is no
 silent fallback. A query does not build an index or call a remote provider. The MCP SDK v2 stdio
 server exposes seven read tools; configured search may run local query embedding/reranking.
-There is no direct model-execution, indexing, generation switching or cancellation tool. Modern
-`2026-07-28` and legacy `2025-11-25` stdio are covered separately from unimplemented remote MCP.
+There is no direct model-execution, indexing, generation switching or cancellation tool.
+See [start and connect](mcp-read-contract.md#start-and-connect) and
+[protocol and limits](mcp-read-contract.md#protocol-and-limits); remote MCP is not implemented.
 Hybrid search accepts offsets 0–200 over two bounded candidate pools of at most 100 documents
-each. Scores are reciprocal-rank fusion values, not confidence.
+each. Scores are reciprocal-rank fusion values, not confidence. The semantic pool has no distance
+threshold: hybrid search returns the nearest indexed documents even when none is relevant.
 
 ## Contributing ranks
 
@@ -83,6 +113,10 @@ descending PostgreSQL `ts_rank_cd` (`rank`). The semantic pool uses the lowest
 cosine distance among a document's eligible chunks. Document ID breaks ties in
 each pool and after fusion. Multiple heads pointing to the same document consume
 one candidate slot per pool.
+
+[Lexical matching](mcp-read-contract.md#lexical-matching) requires every unquoted
+word and does no stemming or compound splitting. Its query operators do not
+constrain the semantic pool.
 
 In the excerpt view, positions start at 1. Hybrid `rrf_score` sums
 `1 / (60 + position)` for each contributing pool. A null `lexical_rank` or
@@ -121,9 +155,15 @@ indefinitely after its parent dies; it does not make lock release and child term
 A signal or resource-limit exit is reported as `ENCODER_UNAVAILABLE` or `RERANK_UNAVAILABLE`,
 never as an invalid model result. The SIGKILL can arrive just after the dead parent's lock is
 released; this is a bounded race, not a cross-process scheduler. Files are bounded to 512 MiB
-model and 16 MiB tokenizer. Unsupported shapes, zero/nonfinite vectors and oversize query inputs
-fail. Tokenizer truncation is disabled; chunk fitting rechecks the templated input budget and
-stores exact original Unicode offsets and slice hashes.
+model and 16 MiB tokenizer. Unsupported shapes and zero/nonfinite vectors fail. A query whose
+templated form exceeds the manifest `max_tokens` (128 in the MiniLM example) fails the hybrid
+search with `ENCODER_INPUT_TOO_LONG`; there is no lexical fallback. With reranking configured, one
+candidate whose first 1,000 code points, with the query, exceed the reranker token budget fails the
+whole search with `RERANK_INPUT_TOO_LONG`. The error does not name the candidate. Unset
+`OW_RERANKER_MANIFEST` (and restart the MCP server) to search without reranking. Do not retire
+documents on a guess: [retirement](lifecycle.md) is permanent. Tokenizer truncation is disabled;
+chunk fitting rechecks the templated input budget and stores exact original Unicode offsets and
+slice hashes.
 
 Parent and child share a 2 MiB complete UTF-8 JSON packet limit. The parent checks
 serialized bytes before admission; the child reads one extra byte to detect an
@@ -143,12 +183,21 @@ Builds, index status and hybrid search report `excluded_documents`; excluded doc
 lexically searchable and readable as evidence. `degraded` reports corpus drift or candidate hydration omissions, not
 every semantic coverage gap: it can be false while `excluded_documents` is nonzero. Inspect both
 fields; no automatic coverage alarm is implemented. Non-finite model output and a manifest
-without chunk budget are runtime/compatibility failures, not exclusions. Before
-`migrate-retrieval` runs, status reports `migration_required` and hybrid search fails with
-`RETRIEVAL_MIGRATION_REQUIRED`. See [ADR-0041](adr/0041-explicit-retrieval-exclusions.md).
+without chunk budget are runtime/compatibility failures, not exclusions. See
+[ADR-0041](adr/0041-explicit-retrieval-exclusions.md).
+
+Before the first `migrate-retrieval`, status reports `unconfigured` and hybrid search fails with
+`BACKEND_UNAVAILABLE`. On an installed retrieval profile older than version 4, status reports
+`migration_required` and hybrid search over an active generation fails with
+`RETRIEVAL_MIGRATION_REQUIRED`.
+
 Partial builds stay inactive and are marked failed; a process crash can leave an inactive
 building record. No automatic resumer/cleanup exists yet. Search uses exact pgvector scans and
 PostgreSQL statement timeouts; no ANN performance claim is made.
+
+Library and chunking-code versions (ONNX Runtime, Tokenizers, this application) are not part of
+the space identity and are not stored with a generation. Record them yourself and rebuild after an
+upgrade that may change tokenization or numerics.
 
 The build retains immutable document IDs and model identity. Activation requires ready state,
 compatible encoder identity and registered manifest/dimensions, matching current document set and exactly one disposition for every

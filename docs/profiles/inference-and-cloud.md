@@ -4,11 +4,16 @@
 
 # Local inference, cloud APIs and governance
 
-Scope: C12-C17 and C21. Cloud integration remains in the implementation scope.
+Scope: requirements R30 and R40 to R47 in the
+[register](../assurance/requirements.md). Cloud integration remains in the
+implementation scope.
 One declared-compatible chat-completions route with a policy gate and
 reservation ledger is implemented ([ADR-0042](../adr/0042-governed-compatible-cloud-route.md)),
 with evidence-bound operator settlement ([ADR-0043](../adr/0043-remote-attempt-settlement.md));
-native adapters, streaming, batches and automatic usage or invoice import are not. External
+native adapters, streaming, batches and automatic usage or invoice import are not.
+An explicit operator-controlled local chat-completions client with an optional
+bounded supervised worker is implemented ([ADR-0052](../adr/0052-local-inference-chat-api.md),
+[runbook](../local-inference-api.md)); actual server and model adoption is not. External
 activation is optional and denied by default. Repository cloud verification uses
 synthetic provider fixtures, not a live-provider or paid-call acceptance receipt.
 The current remote task is structured extraction; it sends the selected document

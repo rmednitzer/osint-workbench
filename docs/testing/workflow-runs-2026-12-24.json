@@ -1,0 +1,1269 @@
+{
+  "format": 1,
+  "date": "2026-12-24",
+  "purpose": "Facts of the workflow runs that this repository cites by number, kept because GitHub deletes runs, checks and job logs after the repository retention period.",
+  "method": "Read-only GitHub REST requests on 2026-12-24 for each run, its jobs in every attempt and the job logs. A script copied the fields below; no value was entered by hand. Test totals, digests, fixed error codes and accepted reports come from the job logs. A field that the log did not contain is absent.",
+  "selection": "All 63 run numbers found in tracked files at commit e9482111e0b4a7ecee80116f0f787a984bdd59bc, plus six later runs (cited_before_export false) that current documents rely on.",
+  "limits": [
+    "A copied conclusion is an observation of the hosted result, not a new test and not a signed statement.",
+    "Job logs, artifacts, actor names, commit messages and branch names were not copied.",
+    "A passing run establishes only the checks its workflow contained at that commit.",
+    "The runner field names the hosted image, its version and, where logged, the cloud that supplied it."
+  ],
+  "runs": [
+    {
+      "run_id": 39029907428,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "249a4c3c1aa61b79ccb1be2b0df87e30ba7398b3",
+      "created_at": "2026-10-17T11:45:25Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117388107285, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T11:45:27Z", "completed_at": "2026-10-17T11:46:09Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["54 passed"]}
+      ]
+    },
+    {
+      "run_id": 39031820491,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "d3330a0e50896a43f13313b617da1e7eeb0790c0",
+      "created_at": "2026-10-17T12:15:37Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117393627348, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T12:15:39Z", "completed_at": "2026-10-17T12:20:25Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["70 passed"]}
+      ]
+    },
+    {
+      "run_id": 39034048684,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "90fc2ce66ccc3eb967331b6dfe646cf90d70b06e",
+      "created_at": "2026-10-17T12:49:20Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117400187684, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T12:49:22Z", "completed_at": "2026-10-17T12:55:09Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["84 passed"]}
+      ]
+    },
+    {
+      "run_id": 39036284625,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "5a1cc91c74c5d1119652d842502dab85755da615",
+      "created_at": "2026-10-17T13:22:24Z",
+      "attempts": 1,
+      "conclusion": "failure",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117406606974, "name": "installed-artifact", "attempt": 1, "conclusion": "failure", "started_at": "2026-10-17T13:22:27Z", "completed_at": "2026-10-17T13:28:13Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["1 failed, 98 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "bbf1f6849c94a5f534284712b5a1dcf25610dbe8659a8bc6ce1f9a122c1536ab"}
+      ]
+    },
+    {
+      "run_id": 39036778175,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "5e3c4b946840ea01b18ab18c3f7646aaa3b3abea",
+      "created_at": "2026-10-17T13:29:37Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117408132665, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T13:29:39Z", "completed_at": "2026-10-17T13:34:41Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["100 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "772ec8c305d1b69359e6a6595ad972ef62d7fbbf4d83d7c5bd13e751f9164bdb"}
+      ]
+    },
+    {
+      "run_id": 39037119593,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "3c468fa10da04808ce2c3f7f0322446e5ea028f5",
+      "created_at": "2026-10-17T13:34:26Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117409094722, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T13:34:29Z", "completed_at": "2026-10-17T13:40:19Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["102 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "8cb1d6d81398495231e27bf6c065f752a3ee615e301e5932dfac776cf16f2157"}
+      ]
+    },
+    {
+      "run_id": 39037306958,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "adf2f244e207a18cb3168090df23040339358405",
+      "created_at": "2026-10-17T13:37:12Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117409627345, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T13:37:14Z", "completed_at": "2026-10-17T13:40:55Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["103 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "0331d548c98f5894752f3655ae48f8d7ed18a265460670bad14b5b637a3ce565"}
+      ]
+    },
+    {
+      "run_id": 39038414291,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "89a9a986eb31580c04c70ebe2e3157cfb6719f01",
+      "created_at": "2026-10-17T13:53:18Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117412803817, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T13:53:20Z", "completed_at": "2026-10-17T13:59:21Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["118 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "5501711506235a3819e88c36fcd34597ddad5e564561ba8ebccd464f1f53a89d"}
+      ]
+    },
+    {
+      "run_id": 39038458047,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "2bb2e34e96421f1b3a9a3dec88bc0ea72c07380b",
+      "created_at": "2026-10-17T13:53:57Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117412927699, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T13:54:00Z", "completed_at": "2026-10-17T14:00:11Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["119 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "c92137c9b3b9720369123ce2c78b5dd3bdb80d0e6c9bf4f6c43de4c92213b58f"}
+      ]
+    },
+    {
+      "run_id": 39038650954,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "2a7a14495dbfdf802ba3e9111712d910499b3bed",
+      "created_at": "2026-10-17T13:56:49Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117413481028, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T13:56:51Z", "completed_at": "2026-10-17T14:02:49Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["120 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "c92137c9b3b9720369123ce2c78b5dd3bdb80d0e6c9bf4f6c43de4c92213b58f"}
+      ]
+    },
+    {
+      "run_id": 39039718186,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "78868b730b8a1f23fef99ccf1198057c3e946b53",
+      "created_at": "2026-10-17T14:11:56Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117416536358, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T14:11:59Z", "completed_at": "2026-10-17T14:17:54Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["134 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "fded78d3f3a6d3b84804b6753a81b6bfbc0cf61feca0c2775eb1afd28aab1cbc"}
+      ]
+    },
+    {
+      "run_id": 39039819303,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "bc71f9512997ca0fe6749ac7c47453e4eaef7e1c",
+      "created_at": "2026-10-17T14:13:22Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117416824001, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T14:13:24Z", "completed_at": "2026-10-17T14:19:33Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["135 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "fded78d3f3a6d3b84804b6753a81b6bfbc0cf61feca0c2775eb1afd28aab1cbc"}
+      ]
+    },
+    {
+      "run_id": 39040091018,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "43a86f86fbb069ca55f7267cdd58b46615448fb6",
+      "created_at": "2026-10-17T14:17:08Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117417611992, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T14:17:10Z", "completed_at": "2026-10-17T14:23:14Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["136 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "d3d6f61c41fbff46a5033aec33136e45f3d230efa7f7a7fef44dee435f9d3a55"}
+      ]
+    },
+    {
+      "run_id": 39040190403,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "cd4e0a65030ed3a7d25aed3e25bb7882580eb0c2",
+      "created_at": "2026-10-17T14:18:33Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117417902260, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T14:18:35Z", "completed_at": "2026-10-17T14:24:36Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["138 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "cdc0800ac54f6f29582021e542fb2a36b25ccc0c08f7fbe85b83b0740064a250"}
+      ]
+    },
+    {
+      "run_id": 39041849452,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "4c79686cd3c814c25e6828e8290d88e84bb3571f",
+      "created_at": "2026-10-17T14:41:51Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117422766220, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T14:41:54Z", "completed_at": "2026-10-17T14:48:02Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["205 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "6d6ef7947b8dea0800770237fc0d116d2ba1cf6efa1faecc2cb914b5bffebc37"}
+      ]
+    },
+    {
+      "run_id": 39042316920,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "4c79686cd3c814c25e6828e8290d88e84bb3571f",
+      "created_at": "2026-10-17T14:48:33Z",
+      "attempts": 1,
+      "conclusion": "failure",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117424120426, "name": "public-diagnostic", "attempt": 1, "conclusion": "failure", "started_at": "2026-10-17T14:48:36Z", "completed_at": "2026-10-17T14:48:48Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "6d6ef7947b8dea0800770237fc0d116d2ba1cf6efa1faecc2cb914b5bffebc37"},
+        {"job_id": 117424120334, "name": "reference-service", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T14:48:36Z", "completed_at": "2026-10-17T14:48:49Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "accepted_reports": ["deployment"]}
+      ]
+    },
+    {
+      "run_id": 39042415105,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "307766ff0100f731c9246de695500089bd57fe6a",
+      "created_at": "2026-10-17T14:49:56Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117424399528, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T14:49:58Z", "completed_at": "2026-10-17T14:56:06Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["206 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "ae3a8ebf3846558083cd6d2dcf4639d863f4d8d522744941958c165f1d80dee5"}
+      ]
+    },
+    {
+      "run_id": 39042429286,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "307766ff0100f731c9246de695500089bd57fe6a",
+      "created_at": "2026-10-17T14:50:06Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117424440217, "name": "public-diagnostic", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T14:50:09Z", "completed_at": "2026-10-17T14:50:45Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "ae3a8ebf3846558083cd6d2dcf4639d863f4d8d522744941958c165f1d80dee5"},
+        {"job_id": 117424440429, "name": "reference-service", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T14:50:09Z", "completed_at": "2026-10-17T14:50:23Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "accepted_reports": ["deployment"]}
+      ]
+    },
+    {
+      "run_id": 39049332471,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "a5b1c29cc5e9ae148dddf4d34fb26d0e1e6b8202",
+      "created_at": "2026-10-17T16:25:23Z",
+      "attempts": 1,
+      "conclusion": "failure",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117444528307, "name": "installed-artifact", "attempt": 1, "conclusion": "failure", "started_at": "2026-10-17T16:25:25Z", "completed_at": "2026-10-17T16:32:03Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["1 failed, 254 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "fd0c8d465b0ca2885e57d9baa867d2310b8390cf4c43a25a38d2215e5e4dc869"}
+      ]
+    },
+    {
+      "run_id": 39049333139,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "a5b1c29cc5e9ae148dddf4d34fb26d0e1e6b8202",
+      "created_at": "2026-10-17T16:25:23Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117444533311, "name": "reference-service", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T16:25:27Z", "completed_at": "2026-10-17T16:26:04Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "accepted_reports": ["deployment"]}
+      ]
+    },
+    {
+      "run_id": 39049897506,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "48205097304dfd1bc509fecf80f534e2dc0269f3",
+      "created_at": "2026-10-17T16:33:00Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117446165028, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T16:33:02Z", "completed_at": "2026-10-17T16:38:36Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["255 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "fd0c8d465b0ca2885e57d9baa867d2310b8390cf4c43a25a38d2215e5e4dc869"}
+      ]
+    },
+    {
+      "run_id": 39051084929,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "371f8e8056caa8b404b48e1445fc692de99dd327",
+      "created_at": "2026-10-17T16:49:28Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117449633809, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T16:49:30Z", "completed_at": "2026-10-17T16:53:49Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["267 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "fd0c8d465b0ca2885e57d9baa867d2310b8390cf4c43a25a38d2215e5e4dc869"}
+      ]
+    },
+    {
+      "run_id": 39051085307,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "371f8e8056caa8b404b48e1445fc692de99dd327",
+      "created_at": "2026-10-17T16:49:29Z",
+      "attempts": 1,
+      "conclusion": "failure",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117449637305, "name": "reference-service", "attempt": 1, "conclusion": "failure", "started_at": "2026-10-17T16:49:31Z", "completed_at": "2026-10-17T16:50:20Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "fd0c8d465b0ca2885e57d9baa867d2310b8390cf4c43a25a38d2215e5e4dc869", "error": "HTTP_TIMER_TICK_NOT_OBSERVED"}
+      ]
+    },
+    {
+      "run_id": 39051281363,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "21d83b407330fb5358a90e76e300a670217fd17b",
+      "created_at": "2026-10-17T16:52:10Z",
+      "attempts": 1,
+      "conclusion": "failure",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117450211160, "name": "reference-service", "attempt": 1, "conclusion": "failure", "started_at": "2026-10-17T16:52:13Z", "completed_at": "2026-10-17T16:52:48Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "fd0c8d465b0ca2885e57d9baa867d2310b8390cf4c43a25a38d2215e5e4dc869", "error": "NATIVE_COMMAND_FAILED"}
+      ]
+    },
+    {
+      "run_id": 39051384520,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "8514f44d2ac16807b3e4853cedc23743fc52141d",
+      "created_at": "2026-10-17T16:53:39Z",
+      "attempts": 1,
+      "conclusion": "failure",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117450521649, "name": "reference-service", "attempt": 1, "conclusion": "failure", "started_at": "2026-10-17T16:53:44Z", "completed_at": "2026-10-17T16:54:24Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "fd0c8d465b0ca2885e57d9baa867d2310b8390cf4c43a25a38d2215e5e4dc869", "error": "HTTP_TIMER_LAST_TRIGGER_UNCHANGED"}
+      ]
+    },
+    {
+      "run_id": 39051497795,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "f002410f414b160da96ffe440a3c745598afc0be",
+      "created_at": "2026-10-17T16:55:14Z",
+      "attempts": 1,
+      "conclusion": "failure",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117450848118, "name": "reference-service", "attempt": 1, "conclusion": "failure", "started_at": "2026-10-17T16:55:18Z", "completed_at": "2026-10-17T16:55:59Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "fd0c8d465b0ca2885e57d9baa867d2310b8390cf4c43a25a38d2215e5e4dc869", "error": "ACCEPTANCE_OPERATION_FAILED"}
+      ]
+    },
+    {
+      "run_id": 39051646324,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "808a3a4e5919704d005e511157bfa9a5ddb51723",
+      "created_at": "2026-10-17T16:57:25Z",
+      "attempts": 1,
+      "conclusion": "failure",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117451284774, "name": "reference-service", "attempt": 1, "conclusion": "failure", "started_at": "2026-10-17T16:57:28Z", "completed_at": "2026-10-17T16:58:12Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "fd0c8d465b0ca2885e57d9baa867d2310b8390cf4c43a25a38d2215e5e4dc869", "error": "ACCEPTANCE_OPERATION_FAILED"}
+      ]
+    },
+    {
+      "run_id": 39051783727,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "99a5917a94efa113b902b62a3c9a6745549c7549",
+      "created_at": "2026-10-17T16:59:28Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117451687607, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T16:59:30Z", "completed_at": "2026-10-17T17:06:09Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["271 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "fd0c8d465b0ca2885e57d9baa867d2310b8390cf4c43a25a38d2215e5e4dc869"}
+      ]
+    },
+    {
+      "run_id": 39051783857,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "99a5917a94efa113b902b62a3c9a6745549c7549",
+      "created_at": "2026-10-17T16:59:28Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117451690896, "name": "reference-service", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T16:59:31Z", "completed_at": "2026-10-17T17:00:20Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "fd0c8d465b0ca2885e57d9baa867d2310b8390cf4c43a25a38d2215e5e4dc869", "accepted_reports": ["deployment"]}
+      ]
+    },
+    {
+      "run_id": 39053216962,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "68262d42fdaa0245dae8de6021d2f69d9560fe5c",
+      "created_at": "2026-10-17T17:19:02Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117455851262, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T17:19:05Z", "completed_at": "2026-10-17T17:25:45Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["343 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "fed5dfa75ac0cd47a2be3bce49c0b5c1b461cf408601373126be89111bbeaa6f"}
+      ]
+    },
+    {
+      "run_id": 39053217368,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "68262d42fdaa0245dae8de6021d2f69d9560fe5c",
+      "created_at": "2026-10-17T17:19:03Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117455856959, "name": "reference-service", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T17:19:06Z", "completed_at": "2026-10-17T17:19:48Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "fed5dfa75ac0cd47a2be3bce49c0b5c1b461cf408601373126be89111bbeaa6f", "accepted_reports": ["deployment"]}
+      ]
+    },
+    {
+      "run_id": 39054814024,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "f43d5a6ec08f60443cb344c7cea3d55a4fdbe684",
+      "created_at": "2026-10-17T17:40:48Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117460513551, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T17:40:50Z", "completed_at": "2026-10-17T17:47:09Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["381 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "544e9c2abba96f4b6d74bd3656725b9d5d42cc071fd89e77dc00c03904b71996"}
+      ]
+    },
+    {
+      "run_id": 39054814525,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "f43d5a6ec08f60443cb344c7cea3d55a4fdbe684",
+      "created_at": "2026-10-17T17:40:48Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117460517754, "name": "reference-service", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T17:40:51Z", "completed_at": "2026-10-17T17:41:32Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "544e9c2abba96f4b6d74bd3656725b9d5d42cc071fd89e77dc00c03904b71996", "accepted_reports": ["deployment"]}
+      ]
+    },
+    {
+      "run_id": 39056829870,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "0d602362d65e543bc79d371ec046f3d833bac683",
+      "created_at": "2026-10-17T18:09:03Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117466406017, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T18:09:06Z", "completed_at": "2026-10-17T18:16:12Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["528 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "44477d1eb719b3322ea176b79f9fbb63fc11cf0bd9caf9cae7563b304b4728cc"}
+      ]
+    },
+    {
+      "run_id": 39058517382,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "4a8e7d9b2d9cdae50eb8e3d64977c04133b1c0cc",
+      "created_at": "2026-10-17T18:32:05Z",
+      "attempts": 1,
+      "conclusion": "failure",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117471353261, "name": "installed-artifact", "attempt": 1, "conclusion": "failure", "started_at": "2026-10-17T18:32:12Z", "completed_at": "2026-10-17T18:38:03Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["381 passed, 191 errors"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "0c2aff33db0c4981345d76c13c45d42caeea1b3f393314266aadac809ff4a5f4"}
+      ]
+    },
+    {
+      "run_id": 39058518157,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "4a8e7d9b2d9cdae50eb8e3d64977c04133b1c0cc",
+      "created_at": "2026-10-17T18:32:05Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117471358361, "name": "reference-service", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T18:32:09Z", "completed_at": "2026-10-17T18:33:00Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "0c2aff33db0c4981345d76c13c45d42caeea1b3f393314266aadac809ff4a5f4", "accepted_reports": ["deployment"]}
+      ]
+    },
+    {
+      "run_id": 39059037765,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "c633115abdb8de9f0763946cffb92d68fc8e7c75",
+      "created_at": "2026-10-17T18:39:12Z",
+      "attempts": 1,
+      "conclusion": "failure",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117473016018, "name": "installed-artifact", "attempt": 1, "conclusion": "failure", "started_at": "2026-10-17T18:39:14Z", "completed_at": "2026-10-17T18:46:56Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["5 failed, 567 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "0c2aff33db0c4981345d76c13c45d42caeea1b3f393314266aadac809ff4a5f4"}
+      ]
+    },
+    {
+      "run_id": 39059730243,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "f860e1ca77f877fa3fac61cbb49c3aa3fc8e6b48",
+      "created_at": "2026-10-17T18:48:39Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117475030271, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T18:48:41Z", "completed_at": "2026-10-17T18:53:36Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["572 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "49bf74db1ad92e361b10fe80d9f299a66e658654951ccf9cca64145886614c74"}
+      ]
+    },
+    {
+      "run_id": 39059730644,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "f860e1ca77f877fa3fac61cbb49c3aa3fc8e6b48",
+      "created_at": "2026-10-17T18:48:39Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117475035518, "name": "reference-service", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T18:48:43Z", "completed_at": "2026-10-17T18:49:34Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "49bf74db1ad92e361b10fe80d9f299a66e658654951ccf9cca64145886614c74", "accepted_reports": ["deployment"]}
+      ]
+    },
+    {
+      "run_id": 39063119935,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "f3c1a67b1faa080e752d5cf25f9a4c669799e71a",
+      "created_at": "2026-10-17T19:35:27Z",
+      "attempts": 1,
+      "conclusion": "failure",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117485028391, "name": "installed-artifact", "attempt": 1, "conclusion": "failure", "started_at": "2026-10-17T19:35:29Z", "completed_at": "2026-10-17T19:41:43Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["1 failed, 629 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "f18677ab19ba27ab6340273289009a120490ac519886afe67e331e60b3ec7001"}
+      ]
+    },
+    {
+      "run_id": 39063120523,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "f3c1a67b1faa080e752d5cf25f9a4c669799e71a",
+      "created_at": "2026-10-17T19:35:28Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117485032708, "name": "reference-service", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T19:35:31Z", "completed_at": "2026-10-17T19:36:18Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "f18677ab19ba27ab6340273289009a120490ac519886afe67e331e60b3ec7001", "accepted_reports": ["deployment"]}
+      ]
+    },
+    {
+      "run_id": 39063644045,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "064be8bb629a61e50ed9d4708a52a7b13675cb28",
+      "created_at": "2026-10-17T19:42:53Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117486627896, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T19:42:55Z", "completed_at": "2026-10-17T19:49:02Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["630 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "d8973a8de4d0735e51727c95b56658d9047d792ddcd799631832746010bdc3f0"}
+      ]
+    },
+    {
+      "run_id": 39063644712,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "064be8bb629a61e50ed9d4708a52a7b13675cb28",
+      "created_at": "2026-10-17T19:42:53Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117486632798, "name": "reference-service", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T19:42:56Z", "completed_at": "2026-10-17T19:43:46Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "d8973a8de4d0735e51727c95b56658d9047d792ddcd799631832746010bdc3f0", "accepted_reports": ["deployment"]}
+      ]
+    },
+    {
+      "run_id": 39065399248,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "79a167b90bdf53a4df291ab21adf8fe6e01a50b5",
+      "created_at": "2026-10-17T20:07:44Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117491880462, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-17T20:07:46Z", "completed_at": "2026-10-17T20:15:24Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["645 passed"], "lock_sha256": "a2b7fb8e393424c0a9e409849aebb9d2858532a6a671cd86bafc670203651678", "wheel_sha256": "d836847040f8caf17dc98a6e940362b0b3ec1080997a051e6abe61de1afe1bc0"}
+      ]
+    },
+    {
+      "run_id": 39100269005,
+      "cited_before_export": true,
+      "workflow": "dynamic/github-code-scanning/codeql",
+      "event": "dynamic",
+      "commit": "0ebf58147b91585b40932ee051f4a39e276fcbd9",
+      "created_at": "2026-10-18T05:21:29Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117594939701, "name": "Analyze (actions)", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T05:21:32Z", "completed_at": "2026-10-18T05:22:15Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"},
+        {"job_id": 117594939867, "name": "Analyze (python)", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T05:21:32Z", "completed_at": "2026-10-18T05:22:29Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"}
+      ]
+    },
+    {
+      "run_id": 39132871377,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "pull_request",
+      "commit": "9fd0920d8b172d8db8ed4f25237fdb3db7201662",
+      "created_at": "2026-10-18T13:44:32Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117691440854, "name": "Ubuntu 24.04 / Python 3.12", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T13:44:34Z", "completed_at": "2026-10-18T13:54:47Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["1031 passed"], "lock_sha256": "3487aad2b6d8e5a83f5a43dda945abed1dd146d7bba78254a72a380091ae5918", "wheel_sha256": "b8f8cea0647be0968afe60441d41847f55d9af5c7b88a3aee9abc58bf16d8cf6"},
+        {"job_id": 117691440864, "name": "Ubuntu 24.04 / Python 3.13", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T13:44:34Z", "completed_at": "2026-10-18T13:54:34Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["1031 passed"], "lock_sha256": "3487aad2b6d8e5a83f5a43dda945abed1dd146d7bba78254a72a380091ae5918", "wheel_sha256": "b8f8cea0647be0968afe60441d41847f55d9af5c7b88a3aee9abc58bf16d8cf6"},
+        {"job_id": 117691440841, "name": "Ubuntu 26.04 / Python 3.14", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T13:44:34Z", "completed_at": "2026-10-18T13:52:19Z", "runner": "ubuntu-26.04 20261012.163.1 Azure", "tests": ["1031 passed"], "lock_sha256": "3487aad2b6d8e5a83f5a43dda945abed1dd146d7bba78254a72a380091ae5918", "wheel_sha256": "b8f8cea0647be0968afe60441d41847f55d9af5c7b88a3aee9abc58bf16d8cf6"},
+        {"job_id": 117693635511, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T13:54:49Z", "completed_at": "2026-10-18T13:54:52Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"},
+        {"job_id": 117691440683, "name": "renovate-policy", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T13:44:35Z", "completed_at": "2026-10-18T13:45:15Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"},
+        {"job_id": 117691440834, "name": "repository-policy", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T13:44:34Z", "completed_at": "2026-10-18T13:44:40Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"}
+      ]
+    },
+    {
+      "run_id": 39133727466,
+      "cited_before_export": true,
+      "workflow": "dynamic/github-code-scanning/codeql",
+      "event": "dynamic",
+      "commit": "d01f80ac88da50c9f826b1a15cb18c75bd1db75f",
+      "created_at": "2026-10-18T13:56:05Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117693914306, "name": "Analyze (actions)", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T13:56:08Z", "completed_at": "2026-10-18T13:56:46Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"},
+        {"job_id": 117693913840, "name": "Analyze (python)", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T13:56:08Z", "completed_at": "2026-10-18T13:57:08Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"}
+      ]
+    },
+    {
+      "run_id": 39133727926,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "d01f80ac88da50c9f826b1a15cb18c75bd1db75f",
+      "created_at": "2026-10-18T13:56:05Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117693912535, "name": "Ubuntu 24.04 / Python 3.12", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T13:56:08Z", "completed_at": "2026-10-18T14:06:36Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["1031 passed"], "lock_sha256": "3487aad2b6d8e5a83f5a43dda945abed1dd146d7bba78254a72a380091ae5918", "wheel_sha256": "b8f8cea0647be0968afe60441d41847f55d9af5c7b88a3aee9abc58bf16d8cf6"},
+        {"job_id": 117693912496, "name": "Ubuntu 24.04 / Python 3.13", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T13:56:07Z", "completed_at": "2026-10-18T14:05:24Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["1031 passed"], "lock_sha256": "3487aad2b6d8e5a83f5a43dda945abed1dd146d7bba78254a72a380091ae5918", "wheel_sha256": "b8f8cea0647be0968afe60441d41847f55d9af5c7b88a3aee9abc58bf16d8cf6"},
+        {"job_id": 117693912500, "name": "Ubuntu 26.04 / Python 3.14", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T13:56:07Z", "completed_at": "2026-10-18T14:06:06Z", "runner": "ubuntu-26.04 20261012.163.1 Azure", "tests": ["1031 passed"], "lock_sha256": "3487aad2b6d8e5a83f5a43dda945abed1dd146d7bba78254a72a380091ae5918", "wheel_sha256": "b8f8cea0647be0968afe60441d41847f55d9af5c7b88a3aee9abc58bf16d8cf6"},
+        {"job_id": 117696186941, "name": "attest-builds", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T14:06:43Z", "completed_at": "2026-10-18T14:06:53Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"},
+        {"job_id": 117696169835, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T14:06:38Z", "completed_at": "2026-10-18T14:06:41Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"},
+        {"job_id": 117693912420, "name": "renovate-policy", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T13:56:08Z", "completed_at": "2026-10-18T13:57:04Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"},
+        {"job_id": 117693912513, "name": "repository-policy", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T13:56:08Z", "completed_at": "2026-10-18T13:56:15Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"}
+      ]
+    },
+    {
+      "run_id": 39136643892,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "ebdbf666e0f4001dca59ce8760386aae80408d61",
+      "created_at": "2026-10-18T14:35:00Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117702388899, "name": "Reference service / Ubuntu 24.04 / system Python 3.12", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T14:35:03Z", "completed_at": "2026-10-18T14:35:55Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "3487aad2b6d8e5a83f5a43dda945abed1dd146d7bba78254a72a380091ae5918", "wheel_sha256": "f336041dd4bb9606d9c10789b722f52ab61f925e3ef2df1eb49a2e7038b68e29", "accepted_reports": ["deployment"]},
+        {"job_id": 117702388669, "name": "Reference service / Ubuntu 26.04 / system Python 3.14", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T14:35:03Z", "completed_at": "2026-10-18T14:35:53Z", "runner": "ubuntu-26.04 20261012.163.1 Azure", "lock_sha256": "3487aad2b6d8e5a83f5a43dda945abed1dd146d7bba78254a72a380091ae5918", "wheel_sha256": "f336041dd4bb9606d9c10789b722f52ab61f925e3ef2df1eb49a2e7038b68e29", "accepted_reports": ["deployment"]}
+      ]
+    },
+    {
+      "run_id": 39140320998,
+      "cited_before_export": true,
+      "workflow": "dynamic/github-code-scanning/codeql",
+      "event": "dynamic",
+      "commit": "d4a1e64be1e399eb052db13f35ddcf0fc5234b81",
+      "created_at": "2026-10-18T15:24:14Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117713252783, "name": "Analyze (actions)", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T15:24:17Z", "completed_at": "2026-10-18T15:24:56Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"},
+        {"job_id": 117713252602, "name": "Analyze (python)", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T15:24:17Z", "completed_at": "2026-10-18T15:25:18Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"}
+      ]
+    },
+    {
+      "run_id": 39140321685,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "pull_request",
+      "commit": "d4a1e64be1e399eb052db13f35ddcf0fc5234b81",
+      "created_at": "2026-10-18T15:24:14Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117713251671, "name": "Ubuntu 24.04 / Python 3.12", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T15:24:17Z", "completed_at": "2026-10-18T15:33:13Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["1203 passed"], "lock_sha256": "3487aad2b6d8e5a83f5a43dda945abed1dd146d7bba78254a72a380091ae5918", "wheel_sha256": "8bbdcd3fba91163429220c421097071bb4daf43a7a863a02614d03003c1b869f"},
+        {"job_id": 117713251741, "name": "Ubuntu 24.04 / Python 3.13", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T15:24:17Z", "completed_at": "2026-10-18T15:35:22Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["1203 passed"], "lock_sha256": "3487aad2b6d8e5a83f5a43dda945abed1dd146d7bba78254a72a380091ae5918", "wheel_sha256": "8bbdcd3fba91163429220c421097071bb4daf43a7a863a02614d03003c1b869f"},
+        {"job_id": 117713251838, "name": "Ubuntu 26.04 / Python 3.14", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T15:24:17Z", "completed_at": "2026-10-18T15:35:29Z", "runner": "ubuntu-26.04 20261012.163.1 Azure", "tests": ["1203 passed"], "lock_sha256": "3487aad2b6d8e5a83f5a43dda945abed1dd146d7bba78254a72a380091ae5918", "wheel_sha256": "8bbdcd3fba91163429220c421097071bb4daf43a7a863a02614d03003c1b869f"},
+        {"job_id": 117715734614, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T15:35:31Z", "completed_at": "2026-10-18T15:35:33Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"},
+        {"job_id": 117713251657, "name": "renovate-policy", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T15:24:16Z", "completed_at": "2026-10-18T15:24:59Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"},
+        {"job_id": 117713251806, "name": "repository-policy", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T15:24:17Z", "completed_at": "2026-10-18T15:24:23Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"}
+      ]
+    },
+    {
+      "run_id": 39140321865,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "d4a1e64be1e399eb052db13f35ddcf0fc5234b81",
+      "created_at": "2026-10-18T15:24:14Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117713254741, "name": "Reference service / Ubuntu 24.04 / system Python 3.12", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T15:24:17Z", "completed_at": "2026-10-18T15:25:22Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "3487aad2b6d8e5a83f5a43dda945abed1dd146d7bba78254a72a380091ae5918", "wheel_sha256": "8bbdcd3fba91163429220c421097071bb4daf43a7a863a02614d03003c1b869f", "accepted_reports": ["deployment"]},
+        {"job_id": 117713254954, "name": "Reference service / Ubuntu 26.04 / system Python 3.14", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T15:24:18Z", "completed_at": "2026-10-18T15:25:29Z", "runner": "ubuntu-26.04 20261012.163.1 Azure", "lock_sha256": "3487aad2b6d8e5a83f5a43dda945abed1dd146d7bba78254a72a380091ae5918", "wheel_sha256": "8bbdcd3fba91163429220c421097071bb4daf43a7a863a02614d03003c1b869f", "accepted_reports": ["deployment"]}
+      ]
+    },
+    {
+      "run_id": 39153966588,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "9c03e4eb053998ccd4b5022e81f93941ab1b4f63",
+      "created_at": "2026-10-18T18:23:52Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117753210610, "name": "Reference service / Ubuntu 24.04 / system Python 3.12", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T18:23:55Z", "completed_at": "2026-10-18T18:25:38Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "05adee02ff9c0b038171f2c1977acbf4e5f152bb296650914a96d6a09f112c42", "wheel_sha256": "92beec920db7ca1c6e9fd2d8a97e0a1c0e226562eab9a4b15a300625cb98e29a", "accepted_reports": ["credential_service", "deployment"]},
+        {"job_id": 117753210551, "name": "Reference service / Ubuntu 26.04 / system Python 3.14", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T18:23:55Z", "completed_at": "2026-10-18T18:25:36Z", "runner": "ubuntu-26.04 20261012.163.1 Azure", "lock_sha256": "05adee02ff9c0b038171f2c1977acbf4e5f152bb296650914a96d6a09f112c42", "wheel_sha256": "92beec920db7ca1c6e9fd2d8a97e0a1c0e226562eab9a4b15a300625cb98e29a", "accepted_reports": ["credential_service", "deployment"]}
+      ]
+    },
+    {
+      "run_id": 39154880281,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "e3e13af7003ebe31965732e8868ca618838b9e55",
+      "created_at": "2026-10-18T18:35:51Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117755933161, "name": "Reference service / Ubuntu 24.04 / system Python 3.12", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T18:35:54Z", "completed_at": "2026-10-18T18:37:42Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "05adee02ff9c0b038171f2c1977acbf4e5f152bb296650914a96d6a09f112c42", "wheel_sha256": "92beec920db7ca1c6e9fd2d8a97e0a1c0e226562eab9a4b15a300625cb98e29a", "accepted_reports": ["credential_service", "deployment"]},
+        {"job_id": 117755933419, "name": "Reference service / Ubuntu 26.04 / system Python 3.14", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T18:35:55Z", "completed_at": "2026-10-18T18:37:32Z", "runner": "ubuntu-26.04 20261012.163.1 Azure", "lock_sha256": "05adee02ff9c0b038171f2c1977acbf4e5f152bb296650914a96d6a09f112c42", "wheel_sha256": "92beec920db7ca1c6e9fd2d8a97e0a1c0e226562eab9a4b15a300625cb98e29a", "accepted_reports": ["credential_service", "deployment"]}
+      ]
+    },
+    {
+      "run_id": 39166663699,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "d8bd449baeaabfb78e3e75608c14057a87254060",
+      "created_at": "2026-10-18T21:10:40Z",
+      "attempts": 1,
+      "conclusion": "failure",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117790921815, "name": "Reference service / Ubuntu 24.04 / system Python 3.12", "attempt": 1, "conclusion": "failure", "started_at": "2026-10-18T21:10:43Z", "completed_at": "2026-10-18T21:12:30Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "05adee02ff9c0b038171f2c1977acbf4e5f152bb296650914a96d6a09f112c42", "wheel_sha256": "4e09f5c72d814658670f44cbbd71cdce41ebdfb1505f82d61e7438cb4d3930b5", "error": "ACCEPTANCE_OPERATION_FAILED"},
+        {"job_id": 117790922071, "name": "Reference service / Ubuntu 26.04 / system Python 3.14", "attempt": 1, "conclusion": "failure", "started_at": "2026-10-18T21:10:43Z", "completed_at": "2026-10-18T21:12:29Z", "runner": "ubuntu-26.04 20261012.163.1 Azure", "lock_sha256": "05adee02ff9c0b038171f2c1977acbf4e5f152bb296650914a96d6a09f112c42", "wheel_sha256": "4e09f5c72d814658670f44cbbd71cdce41ebdfb1505f82d61e7438cb4d3930b5", "error": "ACCEPTANCE_OPERATION_FAILED"}
+      ]
+    },
+    {
+      "run_id": 39166863336,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "2789f99bf00602b3a81c08d6c9acb20272ec71c7",
+      "created_at": "2026-10-18T21:13:22Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117791516672, "name": "Reference service / Ubuntu 24.04 / system Python 3.12", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T21:13:24Z", "completed_at": "2026-10-18T21:15:11Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "05adee02ff9c0b038171f2c1977acbf4e5f152bb296650914a96d6a09f112c42", "wheel_sha256": "4e09f5c72d814658670f44cbbd71cdce41ebdfb1505f82d61e7438cb4d3930b5", "accepted_reports": ["credential_service", "deployment"]},
+        {"job_id": 117791516462, "name": "Reference service / Ubuntu 26.04 / system Python 3.14", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T21:13:26Z", "completed_at": "2026-10-18T21:15:20Z", "runner": "ubuntu-26.04 20261012.163.1 Azure", "lock_sha256": "05adee02ff9c0b038171f2c1977acbf4e5f152bb296650914a96d6a09f112c42", "wheel_sha256": "4e09f5c72d814658670f44cbbd71cdce41ebdfb1505f82d61e7438cb4d3930b5", "accepted_reports": ["credential_service", "deployment"]}
+      ]
+    },
+    {
+      "run_id": 39170326987,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "c6debc5fc0cac6d69e757f15828ecb2de2e6b315",
+      "created_at": "2026-10-18T22:00:36Z",
+      "attempts": 1,
+      "conclusion": "failure",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117801848513, "name": "Reference service / Ubuntu 24.04 / system Python 3.12", "attempt": 1, "conclusion": "failure", "started_at": "2026-10-18T22:00:39Z", "completed_at": "2026-10-18T22:02:37Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "05adee02ff9c0b038171f2c1977acbf4e5f152bb296650914a96d6a09f112c42", "wheel_sha256": "228c7becd2433bd4a5c5fbfdc1355ee3b92f24d2edc70da61400045ac9c53e36", "error": "ACCEPTANCE_OPERATION_FAILED"},
+        {"job_id": 117801848844, "name": "Reference service / Ubuntu 26.04 / system Python 3.14", "attempt": 1, "conclusion": "failure", "started_at": "2026-10-18T22:00:42Z", "completed_at": "2026-10-18T22:02:43Z", "runner": "ubuntu-26.04 20261012.163.1 Azure", "lock_sha256": "05adee02ff9c0b038171f2c1977acbf4e5f152bb296650914a96d6a09f112c42", "wheel_sha256": "228c7becd2433bd4a5c5fbfdc1355ee3b92f24d2edc70da61400045ac9c53e36", "error": "ACCEPTANCE_OPERATION_FAILED"}
+      ]
+    },
+    {
+      "run_id": 39170561506,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "a567d10a72d3830fde2cffb57e3e0745f1bc4c0a",
+      "created_at": "2026-10-18T22:03:40Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117802534491, "name": "Reference service / Ubuntu 24.04 / system Python 3.12", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T22:03:43Z", "completed_at": "2026-10-18T22:05:41Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "05adee02ff9c0b038171f2c1977acbf4e5f152bb296650914a96d6a09f112c42", "wheel_sha256": "228c7becd2433bd4a5c5fbfdc1355ee3b92f24d2edc70da61400045ac9c53e36", "accepted_reports": ["credential_service", "deployment"]},
+        {"job_id": 117802534691, "name": "Reference service / Ubuntu 26.04 / system Python 3.14", "attempt": 1, "conclusion": "success", "started_at": "2026-10-18T22:03:43Z", "completed_at": "2026-10-18T22:05:47Z", "runner": "ubuntu-26.04 20261012.163.1 Azure", "lock_sha256": "05adee02ff9c0b038171f2c1977acbf4e5f152bb296650914a96d6a09f112c42", "wheel_sha256": "228c7becd2433bd4a5c5fbfdc1355ee3b92f24d2edc70da61400045ac9c53e36", "accepted_reports": ["credential_service", "deployment"]}
+      ]
+    },
+    {
+      "run_id": 39218774672,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "237660c057a5512221f2216430e6b2bf6bd2650b",
+      "created_at": "2026-10-19T07:52:07Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 117948957508, "name": "Reference service / Ubuntu 24.04 / system Python 3.12", "attempt": 1, "conclusion": "success", "started_at": "2026-10-19T07:52:25Z", "completed_at": "2026-10-19T07:54:38Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "61beb462fa524ab65d01cac2b3823edcb25b4dcd397726409c19902f28a14ece", "wheel_sha256": "228c7becd2433bd4a5c5fbfdc1355ee3b92f24d2edc70da61400045ac9c53e36", "accepted_reports": ["credential_service", "deployment"]},
+        {"job_id": 117948957827, "name": "Reference service / Ubuntu 26.04 / system Python 3.14", "attempt": 1, "conclusion": "success", "started_at": "2026-10-19T07:52:25Z", "completed_at": "2026-10-19T07:54:36Z", "runner": "ubuntu-26.04 20261012.163.1 Azure", "lock_sha256": "61beb462fa524ab65d01cac2b3823edcb25b4dcd397726409c19902f28a14ece", "wheel_sha256": "228c7becd2433bd4a5c5fbfdc1355ee3b92f24d2edc70da61400045ac9c53e36", "accepted_reports": ["credential_service", "deployment"]}
+      ]
+    },
+    {
+      "run_id": 39230228550,
+      "cited_before_export": true,
+      "workflow": "dynamic/github-code-scanning/codeql",
+      "event": "dynamic",
+      "commit": "6fce1feb09e2f1474ba6cc2b7bd89fcfc805abb2",
+      "created_at": "2026-10-19T09:27:41Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117986140651, "name": "Analyze (actions)", "attempt": 1, "conclusion": "success", "started_at": "2026-10-19T09:27:44Z", "completed_at": "2026-10-19T09:28:22Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"},
+        {"job_id": 117986141128, "name": "Analyze (python)", "attempt": 1, "conclusion": "success", "started_at": "2026-10-19T09:27:44Z", "completed_at": "2026-10-19T09:28:52Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"}
+      ]
+    },
+    {
+      "run_id": 39230228564,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "6fce1feb09e2f1474ba6cc2b7bd89fcfc805abb2",
+      "created_at": "2026-10-19T09:27:41Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 117986136417, "name": "Ubuntu 24.04 / Python 3.12 / verify", "attempt": 1, "conclusion": "success", "started_at": "2026-10-19T09:27:44Z", "completed_at": "2026-10-19T09:37:57Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["1510 passed"], "lock_sha256": "b5a4684da62a5a3457e445595fc4bbd867ad4db81f3da74adcde00f4d66c62c9", "wheel_sha256": "05b9496e487c271a03cfc6910ecbebf9e9924311287df18a3e076d345e568106"},
+        {"job_id": 117986136852, "name": "Ubuntu 26.04 / Python 3.14 / verify", "attempt": 1, "conclusion": "success", "started_at": "2026-10-19T09:27:44Z", "completed_at": "2026-10-19T09:38:16Z", "runner": "ubuntu-26.04 20261012.163.1 Azure", "tests": ["1510 passed"], "lock_sha256": "b5a4684da62a5a3457e445595fc4bbd867ad4db81f3da74adcde00f4d66c62c9", "wheel_sha256": "05b9496e487c271a03cfc6910ecbebf9e9924311287df18a3e076d345e568106"},
+        {"job_id": 117990498360, "name": "attest-builds", "attempt": 1, "conclusion": "success", "started_at": "2026-10-19T09:38:23Z", "completed_at": "2026-10-19T09:38:31Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"},
+        {"job_id": 117990467056, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-19T09:38:18Z", "completed_at": "2026-10-19T09:38:21Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"},
+        {"job_id": 117986136037, "name": "renovate-policy", "attempt": 1, "conclusion": "success", "started_at": "2026-10-19T09:27:43Z", "completed_at": "2026-10-19T09:28:18Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"},
+        {"job_id": 117986136519, "name": "repository-policy", "attempt": 1, "conclusion": "success", "started_at": "2026-10-19T09:27:44Z", "completed_at": "2026-10-19T09:27:51Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"}
+      ]
+    },
+    {
+      "run_id": 39284930928,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "pull_request",
+      "commit": "3c8a6ff21f5bceac5dea2af30dba45b5c47d255c",
+      "created_at": "2026-10-19T16:22:32Z",
+      "attempts": 1,
+      "conclusion": "failure",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 118168595277, "name": "Ubuntu 24.04 / Python 3.12 / verify", "attempt": 1, "conclusion": "failure", "started_at": "2026-10-19T16:23:41Z", "completed_at": "2026-10-19T16:33:58Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["38 failed, 1630 passed"], "lock_sha256": "b5a4684da62a5a3457e445595fc4bbd867ad4db81f3da74adcde00f4d66c62c9", "wheel_sha256": "107e70eba27868cfb463622089fe1a257584ad320fbbae8c7339698672091a5f"},
+        {"job_id": 118168595605, "name": "Ubuntu 26.04 / Python 3.14 / verify", "attempt": 1, "conclusion": "failure", "started_at": "2026-10-19T16:23:41Z", "completed_at": "2026-10-19T16:35:41Z", "runner": "ubuntu-26.04 20261012.163.1 Azure", "tests": ["38 failed, 1630 passed"], "lock_sha256": "b5a4684da62a5a3457e445595fc4bbd867ad4db81f3da74adcde00f4d66c62c9", "wheel_sha256": "107e70eba27868cfb463622089fe1a257584ad320fbbae8c7339698672091a5f"},
+        {"job_id": 118175181362, "name": "installed-artifact", "attempt": 1, "conclusion": "failure", "started_at": "2026-10-19T16:35:43Z", "completed_at": "2026-10-19T16:35:47Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"},
+        {"job_id": 118168594751, "name": "renovate-policy", "attempt": 1, "conclusion": "success", "started_at": "2026-10-19T16:23:41Z", "completed_at": "2026-10-19T16:24:22Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"},
+        {"job_id": 118168595044, "name": "repository-policy", "attempt": 1, "conclusion": "success", "started_at": "2026-10-19T16:23:41Z", "completed_at": "2026-10-19T16:23:46Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"}
+      ]
+    },
+    {
+      "run_id": 39294992952,
+      "cited_before_export": true,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "87ba1730a2c43369a3e5d297ffec5d8fc5411bfd",
+      "created_at": "2026-10-19T17:32:31Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 118205066533, "name": "Ubuntu 24.04 / Python 3.12 / verify", "attempt": 1, "conclusion": "success", "started_at": "2026-10-19T17:32:34Z", "completed_at": "2026-10-19T17:44:54Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "tests": ["1693 passed"], "lock_sha256": "b5a4684da62a5a3457e445595fc4bbd867ad4db81f3da74adcde00f4d66c62c9", "wheel_sha256": "09c561df076ec838059e735b70cc9ad31f49e6fffa14d686ed71b770970baaa7"},
+        {"job_id": 118205066897, "name": "Ubuntu 26.04 / Python 3.14 / verify", "attempt": 1, "conclusion": "success", "started_at": "2026-10-19T17:32:34Z", "completed_at": "2026-10-19T17:45:02Z", "runner": "ubuntu-26.04 20261012.163.1 Azure", "tests": ["1693 passed"], "lock_sha256": "b5a4684da62a5a3457e445595fc4bbd867ad4db81f3da74adcde00f4d66c62c9", "wheel_sha256": "09c561df076ec838059e735b70cc9ad31f49e6fffa14d686ed71b770970baaa7"},
+        {"job_id": 118211296369, "name": "attest-builds", "attempt": 1, "conclusion": "success", "started_at": "2026-10-19T17:45:10Z", "completed_at": "2026-10-19T17:45:22Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"},
+        {"job_id": 118211252826, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-10-19T17:45:04Z", "completed_at": "2026-10-19T17:45:07Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"},
+        {"job_id": 118205065662, "name": "renovate-policy", "attempt": 1, "conclusion": "success", "started_at": "2026-10-19T17:32:34Z", "completed_at": "2026-10-19T17:33:20Z", "runner": "ubuntu-24.04 20261018.339.1 Azure"},
+        {"job_id": 118205066050, "name": "repository-policy", "attempt": 1, "conclusion": "success", "started_at": "2026-10-19T17:32:34Z", "completed_at": "2026-10-19T17:32:39Z", "runner": "ubuntu-24.04 20261012.334.1 Azure"}
+      ]
+    },
+    {
+      "run_id": 39434384345,
+      "cited_before_export": false,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "67dad7f63f69ed963b16d882a3db1acda3fc74d9",
+      "created_at": "2026-10-20T13:53:47Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 118667434292, "name": "Reference service / Ubuntu 24.04 / system Python 3.12", "attempt": 1, "conclusion": "success", "started_at": "2026-10-20T13:53:51Z", "completed_at": "2026-10-20T13:55:22Z", "runner": "ubuntu-24.04 20261018.339.1 Azure", "lock_sha256": "4ff11370cf733dc0395a54cb8c281bf83fd2e3fb20d18fcb60992566e8c5d072", "wheel_sha256": "8cc75b02321f13e3eb7791ec2d208e88df8d63f399fcba10e9b99faab0cbf28d", "accepted_reports": ["credential_service", "deployment"]},
+        {"job_id": 118667433860, "name": "Reference service / Ubuntu 26.04 / system Python 3.14", "attempt": 1, "conclusion": "success", "started_at": "2026-10-20T13:53:51Z", "completed_at": "2026-10-20T13:55:07Z", "runner": "ubuntu-26.04 20261012.163.1 Azure", "lock_sha256": "4ff11370cf733dc0395a54cb8c281bf83fd2e3fb20d18fcb60992566e8c5d072", "wheel_sha256": "8cc75b02321f13e3eb7791ec2d208e88df8d63f399fcba10e9b99faab0cbf28d", "accepted_reports": ["credential_service", "deployment"]}
+      ]
+    },
+    {
+      "run_id": 39554107050,
+      "cited_before_export": false,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "42b61dfb52aa26a53d4ecb7f7f94366992fd7a9d",
+      "created_at": "2026-10-21T06:13:29Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 119069730064, "name": "Reference service / Ubuntu 24.04 / system Python 3.12", "attempt": 1, "conclusion": "success", "started_at": "2026-10-21T06:13:33Z", "completed_at": "2026-10-21T06:15:03Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "6e893929dbb17db51d63ce838005ef2531e297c772bcccbe45617d47cc6a801b", "wheel_sha256": "5aa839983242db516c155100133354ed37928752e15ce5834cc115d8cd478e5f", "accepted_reports": ["credential_service", "deployment"]},
+        {"job_id": 119069730407, "name": "Reference service / Ubuntu 26.04 / system Python 3.14", "attempt": 1, "conclusion": "success", "started_at": "2026-10-21T06:13:32Z", "completed_at": "2026-10-21T06:15:07Z", "runner": "ubuntu-26.04 20261018.168.1 Azure", "lock_sha256": "6e893929dbb17db51d63ce838005ef2531e297c772bcccbe45617d47cc6a801b", "wheel_sha256": "5aa839983242db516c155100133354ed37928752e15ce5834cc115d8cd478e5f", "accepted_reports": ["credential_service", "deployment"]}
+      ]
+    },
+    {
+      "run_id": 39988687211,
+      "cited_before_export": false,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "72da7b602895502d901a36726010eb8afd43b189",
+      "created_at": "2026-10-23T16:40:08Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 1,
+      "jobs": [
+        {"job_id": 120534499533, "name": "Reference service / Ubuntu 24.04 / system Python 3.12", "attempt": 1, "conclusion": "success", "started_at": "2026-10-23T16:40:11Z", "completed_at": "2026-10-23T16:41:40Z", "runner": "ubuntu-24.04 20261012.334.1 Azure", "lock_sha256": "f038f383cca1658e9d4d2068146e363f3756a2ece4847a669984be49a26cba48", "wheel_sha256": "a6f0ea7206e105543cda05c12fa63cc6ac07b0ebf0e50d99a888f20798bc330d", "accepted_reports": ["credential_service", "deployment"]},
+        {"job_id": 120534499572, "name": "Reference service / Ubuntu 26.04 / system Python 3.14", "attempt": 1, "conclusion": "success", "started_at": "2026-10-23T16:40:13Z", "completed_at": "2026-10-23T16:41:46Z", "runner": "ubuntu-26.04 20261012.163.1 Azure", "lock_sha256": "f038f383cca1658e9d4d2068146e363f3756a2ece4847a669984be49a26cba48", "wheel_sha256": "a6f0ea7206e105543cda05c12fa63cc6ac07b0ebf0e50d99a888f20798bc330d", "accepted_reports": ["credential_service", "deployment"]}
+      ]
+    },
+    {
+      "run_id": 51531270915,
+      "cited_before_export": false,
+      "workflow": ".github/workflows/public-encoder-diagnostic.yml",
+      "event": "workflow_dispatch",
+      "commit": "ab73c24001236b231f2a508c3ffd81804c60b82f",
+      "created_at": "2026-12-24T06:57:24Z",
+      "attempts": 2,
+      "conclusion": "success",
+      "skipped_jobs": 2,
+      "jobs": [
+        {"job_id": 159257950125, "name": "Reference service / Ubuntu 24.04 / system Python 3.12", "attempt": 1, "conclusion": "failure", "started_at": "2026-12-24T06:57:27Z", "completed_at": "2026-12-24T06:58:51Z", "runner": "ubuntu-24.04 20261129.29.1 AWS", "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d", "wheel_sha256": "0f32c81af690a2692468f5656afee67de5f17f527640dfb038e02d3aa212a42d", "error": "DELIVERY_PROBE_IMPORT_UNEXPECTED", "accepted_reports": ["deployment"]},
+        {"job_id": 159257950577, "name": "Reference service / Ubuntu 26.04 / system Python 3.14", "attempt": 1, "conclusion": "success", "started_at": "2026-12-24T06:57:40Z", "completed_at": "2026-12-24T06:59:11Z", "runner": "ubuntu-26.04 20261214.36.1 AWS", "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d", "wheel_sha256": "0f32c81af690a2692468f5656afee67de5f17f527640dfb038e02d3aa212a42d", "accepted_reports": ["credential_service", "deployment"], "also_reported_in_attempt": 2},
+        {"job_id": 159259011774, "name": "Reference service / Ubuntu 24.04 / system Python 3.12", "attempt": 2, "conclusion": "success", "started_at": "2026-12-24T06:59:42Z", "completed_at": "2026-12-24T07:01:19Z", "runner": "ubuntu-24.04 20261129.29.1 Azure", "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d", "wheel_sha256": "0f32c81af690a2692468f5656afee67de5f17f527640dfb038e02d3aa212a42d", "accepted_reports": ["credential_service", "deployment"]}
+      ]
+    },
+    {
+      "run_id": 51549887283,
+      "cited_before_export": false,
+      "workflow": "dynamic/github-code-scanning/codeql",
+      "event": "dynamic",
+      "commit": "e9482111e0b4a7ecee80116f0f787a984bdd59bc",
+      "created_at": "2026-12-24T08:54:03Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 159319077101, "name": "Analyze (actions)", "attempt": 1, "conclusion": "success", "started_at": "2026-12-24T08:54:19Z", "completed_at": "2026-12-24T08:55:01Z", "runner": "ubuntu-26.04 20261214.36.1 AWS"},
+        {"job_id": 159319076748, "name": "Analyze (python)", "attempt": 1, "conclusion": "success", "started_at": "2026-12-24T08:54:09Z", "completed_at": "2026-12-24T08:54:57Z", "runner": "ubuntu-26.04 20261214.36.1 Azure"}
+      ]
+    },
+    {
+      "run_id": 51549889920,
+      "cited_before_export": false,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "push",
+      "commit": "e9482111e0b4a7ecee80116f0f787a984bdd59bc",
+      "created_at": "2026-12-24T08:54:04Z",
+      "attempts": 1,
+      "conclusion": "success",
+      "skipped_jobs": 0,
+      "jobs": [
+        {"job_id": 159319191090, "name": "Ubuntu 24.04 / Python 3.12 / build", "attempt": 1, "conclusion": "success", "started_at": "2026-12-24T08:54:19Z", "completed_at": "2026-12-24T08:54:28Z", "runner": "ubuntu-24.04 20261129.29.1 Azure"},
+        {"job_id": 159325687057, "name": "Ubuntu 24.04 / Python 3.12 / continuity", "attempt": 1, "conclusion": "success", "started_at": "2026-12-24T09:06:13Z", "completed_at": "2026-12-24T09:06:27Z", "runner": "ubuntu-24.04 20261129.29.1 AWS"},
+        {"job_id": 159319293315, "name": "Ubuntu 24.04 / Python 3.12 / verify", "attempt": 1, "conclusion": "success", "started_at": "2026-12-24T08:54:30Z", "completed_at": "2026-12-24T09:06:11Z", "runner": "ubuntu-24.04 20261129.29.1 Azure", "tests": ["1994 passed"]},
+        {"job_id": 159319191210, "name": "Ubuntu 26.04 / Python 3.14 / build", "attempt": 1, "conclusion": "success", "started_at": "2026-12-24T08:54:23Z", "completed_at": "2026-12-24T08:54:37Z", "runner": "ubuntu-26.04 20261214.36.1 Azure"},
+        {"job_id": 159324523233, "name": "Ubuntu 26.04 / Python 3.14 / continuity", "attempt": 1, "conclusion": "success", "started_at": "2026-12-24T09:04:13Z", "completed_at": "2026-12-24T09:04:22Z", "runner": "ubuntu-26.04 20261214.36.1 Azure"},
+        {"job_id": 159319366663, "name": "Ubuntu 26.04 / Python 3.14 / verify", "attempt": 1, "conclusion": "success", "started_at": "2026-12-24T08:54:43Z", "completed_at": "2026-12-24T09:04:06Z", "runner": "ubuntu-26.04 20261214.36.1 Azure", "tests": ["1994 passed"]},
+        {"job_id": 159319797718, "name": "acceptance", "attempt": 1, "conclusion": "success", "started_at": "2026-12-24T08:55:26Z", "completed_at": "2026-12-24T08:55:28Z", "runner": "ubuntu-24.04 20261129.29.1 Azure"},
+        {"job_id": 159325881980, "name": "attest-builds", "attempt": 1, "conclusion": "success", "started_at": "2026-12-24T09:06:34Z", "completed_at": "2026-12-24T09:06:42Z", "runner": "ubuntu-24.04 20261129.29.1 Azure"},
+        {"job_id": 159319077277, "name": "compose-core / synthetic-core", "attempt": 1, "conclusion": "success", "started_at": "2026-12-24T08:54:07Z", "completed_at": "2026-12-24T08:55:25Z", "runner": "ubuntu-24.04 20261129.29.1 AWS"},
+        {"job_id": 159319077303, "name": "dependency-audit / dependency-audit (ubuntu-24.04, 24.04, 3.12)", "attempt": 1, "conclusion": "success", "started_at": "2026-12-24T08:54:06Z", "completed_at": "2026-12-24T08:54:18Z", "runner": "ubuntu-24.04 20261129.29.1 Azure"},
+        {"job_id": 159319077444, "name": "dependency-audit / dependency-audit (ubuntu-24.04, 24.04, 3.13)", "attempt": 1, "conclusion": "success", "started_at": "2026-12-24T08:54:06Z", "completed_at": "2026-12-24T08:54:21Z", "runner": "ubuntu-24.04 20261129.29.1 AWS"},
+        {"job_id": 159319076887, "name": "dependency-audit / dependency-audit (ubuntu-26.04, 26.04, 3.14)", "attempt": 1, "conclusion": "success", "started_at": "2026-12-24T08:54:19Z", "completed_at": "2026-12-24T08:54:34Z", "runner": "ubuntu-26.04 20261214.36.1 AWS"},
+        {"job_id": 159325840498, "name": "installed-artifact", "attempt": 1, "conclusion": "success", "started_at": "2026-12-24T09:06:30Z", "completed_at": "2026-12-24T09:06:32Z", "runner": "ubuntu-24.04 20261129.29.1 Azure"},
+        {"job_id": 159319076810, "name": "renovate-policy", "attempt": 1, "conclusion": "success", "started_at": "2026-12-24T08:54:06Z", "completed_at": "2026-12-24T08:54:39Z", "runner": "ubuntu-24.04 20261129.29.1 Azure"},
+        {"job_id": 159319076353, "name": "repository-policy", "attempt": 1, "conclusion": "success", "started_at": "2026-12-24T08:54:07Z", "completed_at": "2026-12-24T08:54:17Z", "runner": "ubuntu-24.04 20261129.29.1 AWS"},
+        {"job_id": 159325979186, "name": "verify-download", "attempt": 1, "conclusion": "success", "started_at": "2026-12-24T09:06:45Z", "completed_at": "2026-12-24T09:07:00Z", "runner": "ubuntu-24.04 20261129.29.1 Azure"}
+      ]
+    }
+  ],
+  "service_reports_without_another_receipt": [
+    {
+      "kind": "deployment",
+      "run_ids": [39434384345],
+      "report": {
+        "accepted": true,
+        "empty_config_tick": true,
+        "journal_service_uid": true,
+        "state_write": true,
+        "capabilities_zero": true,
+        "code_mount_read_only": true,
+        "writable_executable_denied": true,
+        "supervisor_timeout": true,
+        "timeout_child_stopped": true,
+        "synthetic_database_tick": true,
+        "collector_scope_validated": true,
+        "disabled_source_persisted": true,
+        "disabled_source_no_work": true,
+        "database_journal_service_uid": true,
+        "writer_identity_refused": true,
+        "admin_identity_refused": true,
+        "unsafe_identity_no_source_or_evidence_writes": true,
+        "operational_fixture_tested": true,
+        "worker_auth_failure_no_claim": true,
+        "worker_jobs_and_chunks_verified": true,
+        "worker_restart_no_duplicates": true,
+        "separate_account_cas_read_only": true,
+        "other_role_config_denied": true,
+        "reader_lexical_service_read": true,
+        "health_threshold_failure_recovery": true,
+        "worker_timer_activation_tested": true,
+        "health_timer_activation_tested": true,
+        "html_service_collector_uid_tested": true,
+        "html_conditional_reuse_versions_tested": true,
+        "html_parser_failure_recovery_tested": true,
+        "html_raw_text_extractor_identity_tested": true,
+        "html_worker_reader_tested": true,
+        "enabled_http_tick": true,
+        "conditional_304_no_duplicates": true,
+        "http_failure_backoff": true,
+        "retry_after_seconds_persisted": true,
+        "not_due_no_http": true,
+        "changed_feed_immutable_versions": true,
+        "job_and_cas_evidence_verified": true,
+        "accelerated_timer_triggered": true,
+        "enabled_http_journal_service_uid": true,
+        "disconnected_namespace_fixture": true,
+        "unix_socket_scram_verified": true,
+        "api_https_service_tested": true,
+        "api_loaded_credential_tested": true,
+        "api_partial_terminal_evidence_tested": true,
+        "api_timer_activation_tested": true,
+        "api_auth_failure_rotation_tested": true,
+        "api_missing_credential_no_dispatch": true,
+        "api_backoff_recovery_no_duplicates": true,
+        "api_worker_reader_tested": true,
+        "api_external_provider_tested": false,
+        "kev_format_service_worker_reader_tested": true,
+        "kev_replay_schema_refusal_tested": true,
+        "oauth_loaded_secret_token_resource_tested": true,
+        "oauth_denial_backoff_recovery_tested": true,
+        "oauth_token_nonretention_tested": true,
+        "external_sources_tested": false,
+        "synthetic_database_tested": true,
+        "timer_activation_tested": true,
+        "production_timer_durations_tested": false,
+        "https_tls_tested": false,
+        "owned_units_removed": true
+      }
+    },
+    {
+      "kind": "deployment",
+      "run_ids": [39554107050, 39988687211],
+      "report": {
+        "accepted": true,
+        "empty_config_tick": true,
+        "journal_service_uid": true,
+        "state_write": true,
+        "capabilities_zero": true,
+        "code_mount_read_only": true,
+        "writable_executable_denied": true,
+        "supervisor_timeout": true,
+        "timeout_child_stopped": true,
+        "synthetic_database_tick": true,
+        "collector_scope_validated": true,
+        "disabled_source_persisted": true,
+        "disabled_source_no_work": true,
+        "database_journal_service_uid": true,
+        "writer_identity_refused": true,
+        "admin_identity_refused": true,
+        "unsafe_identity_no_source_or_evidence_writes": true,
+        "operational_fixture_tested": true,
+        "worker_auth_failure_no_claim": true,
+        "worker_jobs_and_chunks_verified": true,
+        "worker_restart_no_duplicates": true,
+        "separate_account_cas_read_only": true,
+        "other_role_config_denied": true,
+        "reader_lexical_service_read": true,
+        "health_threshold_failure_recovery": true,
+        "worker_timer_activation_tested": true,
+        "health_timer_activation_tested": true,
+        "html_service_collector_uid_tested": true,
+        "html_conditional_reuse_versions_tested": true,
+        "html_parser_failure_recovery_tested": true,
+        "html_raw_text_extractor_identity_tested": true,
+        "html_worker_reader_tested": true,
+        "enabled_http_tick": true,
+        "conditional_304_no_duplicates": true,
+        "http_failure_backoff": true,
+        "retry_after_seconds_persisted": true,
+        "not_due_no_http": true,
+        "changed_feed_immutable_versions": true,
+        "job_and_cas_evidence_verified": true,
+        "accelerated_timer_triggered": true,
+        "enabled_http_journal_service_uid": true,
+        "disconnected_namespace_fixture": true,
+        "unix_socket_scram_verified": true,
+        "api_https_service_tested": true,
+        "api_loaded_credential_tested": true,
+        "api_partial_terminal_evidence_tested": true,
+        "api_timer_activation_tested": true,
+        "api_auth_failure_rotation_tested": true,
+        "api_missing_credential_no_dispatch": true,
+        "api_backoff_recovery_no_duplicates": true,
+        "api_worker_reader_tested": true,
+        "api_external_provider_tested": false,
+        "kev_format_service_worker_reader_tested": true,
+        "kev_replay_schema_refusal_tested": true,
+        "oauth_loaded_secret_token_resource_tested": true,
+        "oauth_denial_backoff_recovery_tested": true,
+        "oauth_token_nonretention_tested": true,
+        "local_api_service_uid_and_credential": true,
+        "local_api_batch_cap_and_identity": true,
+        "local_api_credential_refusal_and_recovery": true,
+        "local_api_uncertainty_survives_service_restart": true,
+        "local_api_model_quality_tested": false,
+        "external_sources_tested": false,
+        "synthetic_database_tested": true,
+        "timer_activation_tested": true,
+        "production_timer_durations_tested": false,
+        "https_tls_tested": false,
+        "owned_units_removed": true
+      }
+    },
+    {
+      "kind": "deployment",
+      "run_ids": [51531270915],
+      "report": {
+        "accepted": true,
+        "empty_config_tick": true,
+        "journal_service_uid": true,
+        "state_write": true,
+        "capabilities_zero": true,
+        "code_mount_read_only": true,
+        "writable_executable_denied": true,
+        "supervisor_timeout": true,
+        "timeout_child_stopped": true,
+        "synthetic_database_tick": true,
+        "collector_scope_validated": true,
+        "disabled_source_persisted": true,
+        "disabled_source_no_work": true,
+        "database_journal_service_uid": true,
+        "writer_identity_refused": true,
+        "admin_identity_refused": true,
+        "unsafe_identity_no_source_or_evidence_writes": true,
+        "operational_fixture_tested": true,
+        "worker_auth_failure_no_claim": true,
+        "worker_jobs_and_chunks_verified": true,
+        "worker_restart_no_duplicates": true,
+        "separate_account_cas_read_only": true,
+        "other_role_config_denied": true,
+        "reader_lexical_service_read": true,
+        "health_reader_startup_failure": true,
+        "health_timer_socket_recovery": true,
+        "health_profile_journal_verified": true,
+        "health_threshold_failure_recovery": true,
+        "worker_timer_activation_tested": true,
+        "health_timer_activation_tested": true,
+        "html_service_collector_uid_tested": true,
+        "html_conditional_reuse_versions_tested": true,
+        "html_parser_failure_recovery_tested": true,
+        "html_raw_text_extractor_identity_tested": true,
+        "html_worker_reader_tested": true,
+        "enabled_http_tick": true,
+        "conditional_304_no_duplicates": true,
+        "http_failure_backoff": true,
+        "retry_after_seconds_persisted": true,
+        "not_due_no_http": true,
+        "changed_feed_immutable_versions": true,
+        "job_and_cas_evidence_verified": true,
+        "accelerated_timer_triggered": true,
+        "enabled_http_journal_service_uid": true,
+        "disconnected_namespace_fixture": true,
+        "unix_socket_scram_verified": true,
+        "api_https_service_tested": true,
+        "api_loaded_credential_tested": true,
+        "api_partial_terminal_evidence_tested": true,
+        "api_timer_activation_tested": true,
+        "api_auth_failure_rotation_tested": true,
+        "api_missing_credential_no_dispatch": true,
+        "api_backoff_recovery_no_duplicates": true,
+        "api_worker_reader_tested": true,
+        "api_external_provider_tested": false,
+        "kev_format_service_worker_reader_tested": true,
+        "kev_replay_schema_refusal_tested": true,
+        "oauth_loaded_secret_token_resource_tested": true,
+        "oauth_denial_backoff_recovery_tested": true,
+        "oauth_token_nonretention_tested": true,
+        "local_api_service_uid_and_credential": true,
+        "local_api_batch_cap_and_identity": true,
+        "local_api_credential_refusal_and_recovery": true,
+        "local_api_uncertainty_survives_service_restart": true,
+        "local_api_model_quality_tested": false,
+        "external_sources_tested": false,
+        "synthetic_database_tested": true,
+        "timer_activation_tested": true,
+        "production_timer_durations_tested": false,
+        "https_tls_tested": false,
+        "owned_units_removed": true
+      }
+    }
+  ]
+}

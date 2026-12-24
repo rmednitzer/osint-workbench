@@ -1,5 +1,10 @@
 # Native ELF evidence boundary
 
+The [2026-12-24 documentation review](../testing/audit-documentation-wheel-2026-12-24.json)
+binds the README of the documentation audit to a new application wheel. All 70
+members were checked in both wheels and none is an ELF file. Third-party variants
+and native dependency limits are unchanged.
+
 The [statement-time read review](../testing/statement-time-wheel-2026-12-23.json)
 binds the updated briefing and vector index modules to a new application wheel.
 Both RECORD inventories were checked and neither application wheel contains ELF
@@ -42,23 +47,25 @@ is also explicit, so adding a RECORD-listed
 ELF object to a previously non-ELF distribution requires review. Distribution
 names and versions must match the exact runtime inventory.
 
-The MCP 2.3.0 refresh policy contains 67 archive variants: 30
+The current policy (reviewed 2026-12-24) contains 67 archive variants: 30
 standard-ABI/ABI3 native registry wheels, 36 universal registry wheels and one
-newly built application wheel. There are 147 ELF-file proof entries across these
-variants; repeated files across archives remain part of each complete set. The
-inspected universal protobuf wheel has an empty ELF set, while its ABI3 wheel
-has an extension object. All inspected universal wheels had no ELF objects.
-The frozen CPython 3.12 installation contains 50 RECORD-listed ELF files across
-11 distributions, and those complete sets match the current reviewed policy.
-This local byte/metadata comparison is not a hosted runtime acceptance result for
+application wheel. There are 138 ELF-file proof entries across these variants;
+repeated files across archives remain part of each complete set. The 2026-11-16
+lock maintenance reduced the entries from 147 to 138 (NumPy and psycopg-binary),
+so dated records below that cite 147 describe the earlier policy. The inspected
+universal protobuf wheel has an empty ELF set, while its ABI3 wheel has an
+extension object. All inspected universal wheels had no ELF objects. A CPython
+3.12 installation contains 47 RECORD-listed ELF files across 11 distributions. A
+local byte/metadata comparison is not a hosted runtime acceptance result for
 every supported Python minor.
 
 The prior policy at source `331d597` accounted for 49 distributions and 69
-archive variants (30 native registry, 38 universal registry and the application).
-Its 147 native ELF proof entries remain byte-for-byte unchanged in this refresh.
-Only pure-package membership, MCP/filelock versions and the application wheel
-identity change; the former review remains in Git history. Package additions and
-removals are listed in [the licence review](dependency-licences.md).
+archive variants (30 native registry, 38 universal registry and the
+application). Its 147 native ELF proof entries remained byte-for-byte unchanged
+in the MCP 2.3.0 refresh. Only pure-package membership, MCP/filelock versions
+and the application wheel identity changed; the former review remains in Git
+history. Package additions and removals are listed in [the licence
+review](dependency-licences.md).
 
 The subsequent Starlette 1.9.0 lock refresh replaces its universal-wheel variant
 after verifying the locked archive hash and inspecting all 41 ZIP members for
@@ -111,7 +118,7 @@ cannot be reconstructed from ELF DT_NEEDED entries alone.
 
 | Distribution | Observation supported by reviewed wheel contents | Remaining boundary |
 | --- | --- | --- |
-| NumPy | Extension objects and separately bundled `numpy.libs` objects; its shipped licence identifies OpenBLAS, LAPACK, GCC runtime and libquadmath families | Exact bundled upstream versions, static components, corresponding source and full licence obligations are unresolved. Hashed filenames and SONAMEs are not upstream version evidence. |
+| NumPy | Extension objects and one separately bundled OpenBLAS shared object in `numpy.libs`; its shipped licence identifies OpenBLAS, LAPACK and GCC libgfortran | Exact bundled upstream versions, static components, corresponding source and full licence obligations are unresolved. Hashed filenames and SONAMEs are not upstream version evidence. |
 | psycopg-binary | Extension objects plus separately bundled libraries with libpq, OpenSSL, Kerberos, LDAP, SASL and other library-family filenames | These are filename/ELF identity observations, not verified upstream versions or a complete dependency graph. Top-level Psycopg version/LGPL text does not resolve those libraries' notices or source obligations. |
 | ONNX Runtime | Runtime/provider shared objects and a Python extension; separate shipped third-party notices are retained by the licence policy | Notice entries are not a verified component/version graph; static/provider dependencies and actual runtime loading remain unresolved. |
 | cryptography, hf-xet, tokenizers, pydantic-core, rpds-py | Python extension ELF objects, including ABI3 objects where supplied | Statically linked Rust/native dependency graphs are not enumerated by this ELF inventory. |

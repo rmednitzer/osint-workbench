@@ -103,3 +103,10 @@ migration, existing data, host account, firewall or service configuration is cha
 Revert profile files through a protected PR if needed. This profile is not a
 production Compose distribution, live collection acceptance, pretrained quality,
 full-host recovery, physical erasure or sustained-capacity qualification.
+
+## Successor context (2026-12-24)
+
+Since [ADR-0064](0064-security-scan-control-boundaries.md) the chunk worker
+login holds only `ow_chunk_worker` and uses `OW_CHUNK_DSN`. The writer login
+still holds `ow_writer`. This replaces the statement above that writer and worker
+retain the `ow_writer` capability. See [Compose core](../compose-core.md).

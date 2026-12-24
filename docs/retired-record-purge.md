@@ -7,8 +7,8 @@ copies. It is separate from logical retirement and orphan-object GC.
 
 ## Authority and upgrade
 
-Use core v14 and, if configured, retrieval-profile v5 via the existing
-explicit migration commands. Core v7 introduced purge authority and the `purge`
+Use the [current schema pair](../STATUS.md#current-contracts), applied with the
+existing explicit migration commands. Core v7 introduced purge authority and the `purge`
 event; profile v3 scoped retrieval deletion, profile v4 adds exclusion deletion,
 and core v9/v10 make the retained accounting ledger readable to the purger.
 Published earlier migrations are unchanged. Checkpoint format 2 and
@@ -32,6 +32,16 @@ rows, so even an unrelated accepted mutation makes a plan stale. Counts and byte
 limits bound this reference profile; they are not whole-command time or memory
 proofs. Existing database statement and lifecycle-lock timeouts remain active.
 
+These limits apply to the whole dataset, not to the retired item. With small
+one-chunk documents that the chunk worker has processed, each document adds about 9
+rows, so `purge plan` fails with `PURGE_LIMIT_EXCEEDED` at about 1,100 documents.
+Larger bodies reach the 16 MiB limit first. Enrichment, reviews, vectors and more
+chunks also lower that number. So does time: every collection run adds one
+`ow.collection_runs` row that nothing removes. At the default interval of 900 s one
+source adds 96 rows a day and reaches the limit in about 104 days without any new
+document. Past a limit, no supported command can delete records: purge is the only
+one that does, and it refuses.
+
 The inventory includes remote accounting attempts, keyed by `attempt_id`, in
 every state including denied and settled. Purge never deletes or updates those
 rows; changes to them invalidate a prior plan like other inventory changes.
@@ -40,7 +50,10 @@ Their inclusion does not imply erasure of accounting or provider records.
 ## Plan and apply
 
 First place and verify the permanent logical-retirement decision using the
-existing lifecycle command. Expiry alone never authorizes purge. Select any
+existing lifecycle command. **Place any preservation hold before retirement.** A
+retired record cannot be held. To preserve a record that is already retired, do not
+run `purge apply` for it, and discard its outstanding plans: an existing plan can
+still apply. Expiry alone never authorizes purge. Select any
 retained document version of that logical item; the plan covers every version
 with the same source and external key.
 
@@ -66,6 +79,10 @@ Apply recomputes the plan under exclusive cooperative lifecycle admission. It
 refuses stale inventory, active preservation holds, held collateral products,
 unknown/malformed briefing contracts, inconsistent cross-item references,
 unsupported schema dependencies or broadened operator authority.
+
+Because a retired record cannot be held, a hold never blocks purge of the target
+itself through supported commands. An active hold on another item that shares an
+affected briefing still vetoes the operation.
 
 All deletions, generation invalidation, policy revision increment and the `purge`
 event commit in one database transaction. A failed delete rolls back the event
@@ -137,7 +154,7 @@ root creation or metadata acceptance. It does not silently strip a historical
 checkpoint or attest destruction of that checkpoint. A post-purge checkpoint can
 restore the reduced SQL state; retained raw feeds can still contain the material.
 
-Exact known core-v4 through core-v9 checkpoints may be adopted only under the
+Exact known core-v4 through core-v13 checkpoints may be adopted only under the
 [published core/profile pairs and normalization rules](recovery.md#verification-boundary)
 and when current policy permits their contents. Unknown or mixed histories fail closed.
 A joint rollback of checkpoint, policy, digest and trusted minimum revision remains

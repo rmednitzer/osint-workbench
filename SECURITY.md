@@ -1,7 +1,10 @@
 # Security and support scope
 
 This is experimental integration software. It has no production security or
-availability guarantee. Check STATUS.md and revision-specific CI evidence.
+availability guarantee. Check [STATUS](STATUS.md) and revision-specific CI evidence.
+No tagged release exists. Fixes are made on `main` only; earlier revisions receive
+no separate fixes. Known limits and planned hardening are listed in the
+[backlog](docs/implementation-backlog.md).
 
 Do not expose the stdio reader through an unauthenticated HTTP wrapper, use an
 administrator DSN for runtime readers, or give model/parser processes host-control

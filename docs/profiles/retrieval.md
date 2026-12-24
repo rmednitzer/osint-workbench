@@ -2,7 +2,8 @@
 
 # Retrieval and local embedding/reranking specification
 
-Scope: C04-C06, with C12/C13 resource integration. All specified behaviours are implementation requirements, not verified prototype properties.
+Scope: requirements R10, R28, R29 and R31 in the
+[requirements register](../assurance/requirements.md). All specified behaviours are implementation requirements, not verified prototype properties.
 
 ## Current implementation boundary
 
@@ -16,7 +17,9 @@ backfill, ANN, section-aware chunk manifests, persistent caches, multi-encoder
 fusion and policy-configurable lexical fallback below remain targets. Per-instance
 in-flight query sharing is implemented and retains no completed result cache.
 The seven MCP v2 stdio reads expose configured search, not index or model-policy
-mutation. Pretrained semantic acceptance remains open.
+mutation. Pretrained semantic acceptance remains open. Current lexical search has
+no German or English language handling and can miss identifiers in long documents;
+see [lexical matching](../mcp-read-contract.md#lexical-matching).
 
 Current source and publication-time filters precede both candidate limits.
 The [read contract](../mcp-read-contract.md#search-scope-and-results) distinguishes
@@ -49,6 +52,6 @@ Local embed/rerank outages may fall back to lexical retrieval if the requested p
 
 Freeze a retrieval dataset before model selection with at least exact identifiers, paraphrases, long sections, English/German text, negation, duplicate/syndicated stories, stale versions and domain terminology. Keep selection/development and held-out evaluation sets distinct. Human-authored relevance labels and exact expected identifiers are primary oracles; LLM-as-judge is supplementary and identified.
 
-Measure Recall@k, nDCG@k, exact-identifier recall, filtered recall versus exact search, latency percentiles under declared load, memory, queue time, cache correctness and failure/abstention. Proposed initial quality contract: every critical exact-identifier/authorization/evidence case passes; hybrid quality on the frozen aggregate is at least the lexical baseline within a predeclared comparison method, and reranking cannot regress the critical subset. The maintainer must accept numerical per-language/domain targets and regression tolerance at M0 before candidate evaluation. Unset targets block a semantic-quality claim, not hide a failing model.
+Measure Recall@k, nDCG@k, exact-identifier recall, filtered recall versus exact search, latency percentiles under declared load, memory, queue time, cache correctness and failure/abstention. Proposed initial quality contract: every critical exact-identifier/authorization/evidence case passes; hybrid quality on the frozen aggregate is at least the lexical baseline within a predeclared comparison method, and reranking cannot regress the critical subset. The maintainer must accept numerical per-language/domain targets and regression tolerance before candidate evaluation; setting them is open work in the [backlog](../implementation-backlog.md). The protocol must name which lexical baseline is compared: the product's PostgreSQL search or the [diagnostic's token overlap](../local-quality.md#execute-local-diagnostics). Unset targets block a semantic-quality claim, not hide a failing model.
 
 E21-E24 and E34-E36 use real local model computation. Protocol mocks alone do not qualify. Report tested model/quantization/hardware identities without publishing the original private inventory. No universal model/hardware performance claim follows.

@@ -17,6 +17,99 @@ Unknown fields, nulls and numeric strings in integer fields fail admission.
 The reader checks calendar validity, UTC range and interval order before SQL
 or model work for the search.
 
+## Start and connect
+
+There is no service to start and no port. The MCP client starts
+`osint-workbench mcp` as its child process, talks to it over stdin and stdout and
+ends it. The server migrates nothing. Run `migrate` (and `migrate-retrieval` for
+hybrid search) beforehand with `OW_MIGRATION_DSN`.
+
+| Variable | Required | Meaning |
+| --- | --- | --- |
+| `OW_READER_DSN` | Yes | libpq connection string for a dedicated login granted only `ow_reader`. Broader authority is refused |
+| `OW_EVIDENCE_ROOT` | Yes | Evidence store, readable by this account. It is opened read-only |
+| `OW_ENCODER_MANIFEST` | No | Enables [hybrid search](local-retrieval.md). Needs the `retrieval` extra and an active generation |
+| `OW_RERANKER_MANIFEST` | No | Enables [reranking](local-intelligence.md) |
+| `OW_INFERENCE_LOCK` | No | Inference admission file, used only with the two manifests. See [admission](local-retrieval.md#admission-and-failure-contracts) |
+
+A typical client configuration follows. Key names differ between clients. All
+paths and host names are synthetic.
+
+```json
+{
+  "mcpServers": {
+    "osint-workbench": {
+      "command": "/opt/osint-workbench/venv/bin/osint-workbench",
+      "args": ["mcp"],
+      "env": {
+        "OW_READER_DSN": "host=db.example.invalid dbname=osint_workbench user=ow_mcp_login sslmode=verify-full sslrootcert=/srv/osint-example/db-ca.crt passfile=/srv/osint-example/mcp.pgpass",
+        "OW_EVIDENCE_ROOT": "/srv/osint-example/evidence"
+      }
+    }
+  }
+}
+```
+
+Set every variable in the client configuration. Some clients do not pass their own
+environment to the server. Keep the password out of that file. Put it in a libpq
+password file with mode 0600 and name it with `passfile`, as above. The file
+format is `host:port:database:user:password`. This keeps the password out of a
+configuration that may be copied or synchronized. It does not hide it from other
+programs running as the same OS account. Use a separate account or sandbox as
+described in [deployment](deployment.md#mcp-and-other-workers), which also covers
+read access to the evidence store. `sslmode=verify-full` needs the CA certificate
+of the database server; name it with `sslrootcert`.
+
+Startup checks the configuration and the database login. A failure prints
+`{"error":"CODE"}` on standard error and exits 1. The evidence path is not checked
+at startup: a wrong or unreadable root appears later as `EVIDENCE_UNAVAILABLE`.
+
+| Startup code | Check |
+| --- | --- |
+| `DATABASE_CONFIGURATION_REQUIRED` | `OW_READER_DSN` is unset or empty |
+| `INVALID_CONFIGURATION_OR_INPUT` | `OW_EVIDENCE_ROOT` is unset, or a manifest is malformed |
+| `MODEL_CONFIGURATION_UNAVAILABLE`, `_INVALID`, `_TOO_LARGE` | A manifest path is missing, a symlink, not a regular file or over 64 KiB |
+| `UNSAFE_READER_IDENTITY` | The login holds more than the reader allowlist |
+| `BACKEND_UNAVAILABLE` | The database is unreachable, authentication failed or another unclassified failure |
+| `LIFECYCLE_BUSY` | A migration, lifecycle change, purge or garbage collection holds the database admission lock |
+
+## Protocol and limits
+
+The server uses the MCP Python SDK 2 at the version locked in `uv.lock`, over
+stdio only. Specification 2026-07-28 is current and has no protocol sessions.
+
+| Protocol revision | How a client selects it | Status |
+| --- | --- | --- |
+| 2026-07-28 | Per request; `server/discover` lists only this one | Tested |
+| 2025-11-25 | `initialize` handshake | Tested |
+| 2024-11-05, 2025-03-26, 2025-06-18 | `initialize` handshake | Accepted by the SDK, not tested here |
+
+The only capability is `tools`, with `listChanged: false`. There are no resources,
+prompts, logging, sampling, tasks or output schemas. Results are one text item
+holding JSON. The MCP project targets its next specification release for
+2027-03-30. No third-party assistant client has been tested.
+
+Treat every source-derived field as untrusted data, never as instructions: titles,
+text, excerpts, quotations, labels, assertions and briefings. Collected text can
+contain wording aimed at an assistant. Only the `search_documents` description
+tells the client so. That wording is not a control against prompt injection. The
+server limits the effect by offering no write, shell, network or path tool; what the
+client does with its other tools is outside this server.
+
+Known limits for client operators:
+
+- `serverInfo.version` is an empty string. Identify the version from the installed
+  package.
+- An unknown tool returns a tool result with `isError` and `UNKNOWN_TOOL`, not the
+  protocol error `-32602` that the specification lists for it.
+- Cancelling a request suppresses its response. The database or local model work
+  keeps running. Each SQL statement is limited to 10 s (lock waits to 5 s) and
+  each encoder or reranker process to 45 s. There is no deadline for a whole call.
+- There is no rate limit and no concurrency or queue limit of the server's own,
+  although the specification requires servers to rate limit tool calls. Reads run
+  on the Python default thread pool. This is acceptable only for a single trusted
+  client that owns the process. Limit call volume in the client.
+
 ## Search scope and results
 
 The CLI `search` and `search_documents` share the following options. Keep them
@@ -31,6 +124,13 @@ unchanged when following a continuation.
 | `view` | `--view` | `excerpts` by default, or `references` for two IDs per row |
 | `limit`, `offset` | `--limit`, `--offset` | Default 20 and 0, maximum 100 and 10,000 for lexical, 100 and 200 for hybrid, 32 and 32 with reranking |
 
+With hybrid retrieval the query, inside the manifest's query template and with the
+tokenizer's special tokens, must also fit `max_tokens` (128 in the MiniLM
+example). A longer query fails with `ENCODER_INPUT_TOO_LONG`. It is not truncated
+and there is no lexical fallback. With reranking, the query together with the first
+1,000 code points of each candidate must fit the reranker's `max_tokens`, or the
+search fails with `RERANK_INPUT_TOO_LONG`.
+
 Use the [timestamp profile](references.md#s10) with explicit seconds, uppercase
 `T` and `Z` or a numeric offset, for example `2026-01-01T01:00:00+01:00`.
 Up to six fractional digits are accepted. Invalid calendar dates, leap seconds
@@ -42,8 +142,10 @@ visible documents even if their publication date is historical.
 Filters apply to both candidate pools before ranking limits and local reranking.
 An excerpt starts at zero and ends before `excerpt_end`, up to 1,000 codepoints.
 `excerpt_truncated` reports remaining text. This prefix can omit the match.
-`published_at` is a UTC timestamp or null. `lexical_rank` and hybrid
-`semantic_rank` describe positions before fusion or reranking. A missing
+`published_at` is a UTC timestamp or null. `search_documents` writes it with a `T`
+separator. `get_document`, `get_evidence` and `list_sources` write timestamps such
+as `2026-01-01 01:00:00+00:00`, with a space; replace the space with `T` before
+using one as a filter. `lexical_rank` and hybrid `semantic_rank` describe positions before fusion or reranking. A missing
 contribution is null. See [rank interpretation](local-retrieval.md#contributing-ranks).
 
 `references` keeps the same order and returns only `document_id` and
@@ -52,6 +154,51 @@ pagination metadata still describe the configured read. IDs can be linkable.
 The server may process text locally to rank candidates. This projection reduces
 client disclosure for this call. It grants no isolation from other reads and
 cannot prevent a client with reader access from requesting the text later.
+
+### Lexical matching
+
+Lexical search applies PostgreSQL `websearch_to_tsquery` with the `simple`
+configuration to the title and body. An empty result is not evidence of absence.
+
+| Example query | Matches | Does not match |
+| --- | --- | --- |
+| `vendor patch` | Both words, anywhere | Text with only one of them |
+| `"patch available"` | The two words next to each other, in that order; punctuation is ignored | "available patch", "patch is available" |
+| `patch zero or beta` | (`patch` and `zero`) or `beta`; there are no parentheses | `patch` alone |
+| `patch -vendor` | `patch` in text without `vendor`. `-vendor` alone returns every document without that word | Any text containing `vendor` |
+| `report` | "Report" in any letter case | "reports", "reporting" (no stemming) |
+| `how is it patched` | Only text containing all four words | Text that answers the question in other words (no stop words) |
+| `Sicherheit` | "Sicherheit" | "Sicherheitslücke" (no German compound splitting) |
+| `Häuser` | "Häuser", "häuser" | "Häusern", "Haeuser", "Hauser" |
+| `straße`, `café` | "Straße", "Café" | "strasse", "cafe" (no folding of umlauts or accents) |
+| `CVE-2026-1234` | "CVE-2026-1234" in any letter case; `cve-2026` and `cve` also match it | `1234`, `cve 2026 1234`, `CVE-2026-12`; text written with other hyphen characters |
+| `zero-day` | "zero-day"; `zero`, `day` and `zero day` also match it | "zeroday" |
+| `host.example.com` | The whole host name | `example.com`, `example` |
+
+`and` is an ordinary word, not an operator. There is no prefix or wildcard search
+(`patch*` searches for `patch`) and no Unicode normalization, so composed and
+decomposed forms of the same letter differ.
+
+Long documents have a further limit that causes silent misses. Quoted phrases and
+hyphenated terms, including CVE and GHSA identifiers, need stored word positions.
+PostgreSQL keeps no positions beyond 16,383 and only the first 255 occurrences of
+a word. In a document listing many CVE identifiers, those after the 255th are not
+found by their full identifier, and neither is one that first appears after about
+16,000 words. Single words without hyphens are still found. When an identifier
+matters, also try a shorter form such as `cve-2026` and read the returned
+documents with `get_document`; this too can miss. A document with very many
+distinct words can exceed PostgreSQL's 1,048,575-byte `tsvector` limit while still
+inside the 1,000,000 code point bound. It cannot be stored at all, so it is never
+found.
+
+Feed text extraction can also join an identifier to the word before it, for example
+in a table or after a heading. Static HTML extraction does so in a definition list.
+The identifier is then not found either. See
+[feed text](scheduled-acquisition.md) and [static HTML](static-html-acquisition.md).
+
+In hybrid search these rules and operators apply to the lexical candidates only.
+The semantic candidates ignore them, so a result can contain an excluded word. A
+question in natural language often has no lexical match at all.
 
 ## Records and continuation
 
@@ -96,6 +243,11 @@ Each page includes `selection_coverage` for the entire verified product.
 See [coverage and limitations](local-intelligence.md#briefing-coverage).
 Consumers with closed response schemas must accept these added fields.
 
+`list_sources` and `get_briefing` default to `offset` 0 and `limit` 20.
+`list_sources` accepts offsets up to 1,000 and `get_briefing` up to 100.
+`list_assertions` takes an optional `document_id` and an exact `subject` of 1 to
+200 codepoints, with offsets up to 10,000. The `limit` maximum is 100.
+
 ## Assertion label bindings
 
 Each assertion ID occupies one position in `list_assertions`, even when several
@@ -130,8 +282,10 @@ reviewer. See [ADR-0051](adr/0051-honest-assertion-label-bindings.md).
 `text_start` (inclusive) and `text_end` (exclusive) for the returned slice.
 Offsets count Unicode codepoints from zero. The end may split a user-perceived
 character. A request past the end returns an empty range at the text length.
-If the requested text would exceed the byte cap, it returns a shorter
-prefix and sets `next_offset` in Unicode codepoints. Continue from that returned
+`offset` defaults to 0 (maximum 1,000,000) and `size` to 8,000 (maximum 16,000).
+`next_offset`, in Unicode codepoints, is set whenever text remains after the
+returned slice and is null at the end. If the requested text would exceed the byte
+cap, the slice is shorter than `size`. Continue from the returned
 offset with the same document ID. A hash verifies the complete stored body before
 the page is produced, not just the returned prefix. It does not verify the truth
 of its content. Metadata that cannot fit even with a nonempty text prefix yields
@@ -141,3 +295,33 @@ Evidence, status and returned document content remain explicit disclosures to th
 MCP client. Read-only access does not anonymize them. Keep private credentials,
 source configuration and writable evidence out of the client process. SDK protocol
 tests do not establish compatibility with every independent assistant client.
+
+## Errors
+
+A failed call returns a tool result with `isError` true and the text
+`{"error":"CODE"}`. Backend messages, paths and DSNs are withheld; inspect database
+logs privately.
+
+| Code | Meaning and action |
+| --- | --- |
+| `UNKNOWN_TOOL`, `INVALID_ARGUMENTS` | Not one of the seven tools, or arguments that fail the advertised schema |
+| `INVALID_QUERY`, `INVALID_SEARCH_FILTER` | Blank or NUL-containing query; bad source ID, timestamp or interval |
+| `INVALID_PAGE` | `page_offset` lies beyond the fetched rows. Use the returned `next_page` unchanged, or restart |
+| `DOCUMENT_NOT_FOUND`, `SNAPSHOT_NOT_FOUND`, `BRIEFING_NOT_FOUND` | Unknown ID, or no longer visible (for example retired or expired) |
+| `BRIEFING_STALE` | A cited assertion is no longer accepted and current. Build a new briefing |
+| `EVIDENCE_UNAVAILABLE` | The evidence object cannot be opened. Check `OW_EVIDENCE_ROOT` and read access |
+| `EVIDENCE_INTEGRITY_MISMATCH`, `INVALID_EVIDENCE_OBJECT` | Stored bytes or object type are wrong. Stop relying on the store and investigate ([recovery](recovery.md)) |
+| `BRIEFING_INTEGRITY_MISMATCH`, `BRIEFING_EVIDENCE_MISMATCH` | The stored briefing does not agree with its ID, format or cited evidence |
+| `RESULT_ITEM_TOO_LARGE`, `RESULT_TOO_LARGE` | One record, or the envelope, exceeds 65,536 bytes. Request `references` or a smaller slice where possible |
+| `RETRIEVAL_UNCONFIGURED`, `RETRIEVAL_MIGRATION_REQUIRED` | No active generation, or an installed retrieval profile older than version 4. If `migrate-retrieval` has never run, the code is `BACKEND_UNAVAILABLE` |
+| `INCOMPATIBLE_GENERATION`, `INCOMPATIBLE_EMBEDDING_SPACE` | The active generation does not fit the configured encoder ([local retrieval](local-retrieval.md)) |
+| `ENCODER_INPUT_TOO_LONG`, `RERANK_INPUT_TOO_LONG` | Shorten the query. For the reranker, one stored candidate can also cause it ([local retrieval](local-retrieval.md#admission-and-failure-contracts)) |
+| `INFERENCE_BUSY`, `ENCODER_COALESCING_BUSY`, `ENCODER_WAIT_TIMEOUT` | Local inference capacity is in use. Retry later |
+| `INFERENCE_OUTCOME_UNKNOWN`, `INFERENCE_LOCK_UNSAFE` | See [inference markers](inference-marker-safety.md) |
+| `MODEL_INTEGRITY_MISMATCH`, `TOKENIZER_INTEGRITY_MISMATCH` | A model file no longer matches its manifest |
+| Other codes containing `ENCODER`, `RERANK`, `EMBEDDING` or `INFERENCE` | Local runtime failed, timed out or returned an invalid result. There is no fallback |
+| `LIFECYCLE_BUSY` | Maintenance holds the database admission lock. Retry later |
+| `BACKEND_UNAVAILABLE` | Anything unclassified, including database errors and statement timeouts |
+
+The CLI `search` command prints the same codes on standard error. It reports an
+out-of-range page as `INVALID_PAGE` or `INVALID_RERANK_PAGE`.

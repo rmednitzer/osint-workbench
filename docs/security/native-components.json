@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "review_date": "2026-12-23",
+  "review_date": "2026-12-24",
   "scope": "RECORD-listed ELF file-set identity; standard CPython3.12-3.14 manylinux x86_64 and compatible ABI3; no native dependency closure or legal approval",
   "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
   "review_history": [
@@ -91,6 +91,11 @@
       "baseline_commit": "69d83e3938977a04fa5f090b884a1599c95e5b79",
       "receipt": "docs/testing/statement-time-wheel-2026-12-23.json",
       "note": "Verified both application wheels and RECORD inventories. Only intelligence.py, vector_index.py and RECORD changed. Metadata, licence text, empty ELF set and third-party evidence are unchanged."
+    },
+    {
+      "baseline_commit": "e9482111e0b4a7ecee80116f0f787a984bdd59bc",
+      "receipt": "docs/testing/audit-documentation-wheel-2026-12-24.json",
+      "note": "Verified both application wheels and RECORD inventories. Only the README inside METADATA and its RECORD entry changed. Metadata headers, licence text, empty ELF set and third-party evidence are unchanged."
     }
   ],
   "distributions": [
@@ -1754,7 +1759,7 @@
       "variants": [
         {
           "wheel_filename": "osint_workbench-0.1.0.dev1-py3-none-any.whl",
-          "wheel_sha256": "7ff12a55d4174d53bf0f5941249cc670ad09344179cdc951b9ff39420b55bb97",
+          "wheel_sha256": "44b9978d570bf8c29eafc043b308da35bc9f95cad17f7820f1a6f6ec5ee05adb",
           "files": []
         }
       ]

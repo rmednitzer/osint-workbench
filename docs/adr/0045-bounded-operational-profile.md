@@ -102,3 +102,18 @@ models, independent review authority, resource/load targets, sustained supervisi
 independent current-policy custody and operator-approved recovery point/time
 remain open. A composed logical recovery fixture does not prove automated backup,
 off-host durability, full-host recovery or physical erasure.
+
+## Successor context (2026-12-24)
+
+[ADR-0064](0064-security-scan-control-boundaries.md) requires `work` to use
+`OW_CHUNK_DSN`, a login holding only `ow_chunk_worker`.
+[ADR-0053](0053-reviewer-database-authority.md) adds a separate reviewer SQL
+credential; it does not establish independent human review.
+
+[ADR-0066](0066-scoped-evidence-reads.md) and
+[ADR-0067](0067-profile-readiness.md) add stricter optional health gates.
+`--require-current-index` requires a compatible generation matching the current
+document heads. `--require-complete-index` also requires a nonempty corpus with a
+vector for every head. `--require-retrieval` alone keeps the metadata-only check
+described above. No gate measures model usefulness or recall. See the
+[operational profile](../operational-profile.md).

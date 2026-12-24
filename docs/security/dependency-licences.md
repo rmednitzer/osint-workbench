@@ -1,7 +1,7 @@
 # Dependency licence evidence and outstanding dispositions
 
 This review accounts for the 47 installed Python distributions in the locked
-runtime plus retrieval profile on 2026-10-18. It includes the Apache-2.0
+runtime plus retrieval profile on 2026-12-24. It includes the Apache-2.0
 application. It is an engineering inventory of declarations, shipped texts and
 remaining work, **not legal approval or a redistribution clearance**.
 
@@ -15,6 +15,14 @@ now includes the Apache-2.0 text. Its SHA-256 matches the retained upstream copy
 Tokenizers 0.23.3 still requires the separate upstream notice.
 
 ## Evidence and verification
+
+The [2026-12-24 documentation review](../testing/audit-documentation-wheel-2026-12-24.json)
+covers the next application wheel. It compares all 70 members with the signed main
+build of `e9482111`. Only the README inside METADATA and its RECORD entry changed.
+Putting the baseline README back reproduces the baseline METADATA. The metadata
+headers, dependency ranges, licence text and empty ELF set are unchanged. The two
+members added since the review below are the domain observation module and its
+migration.
 
 The [statement-time read review](../testing/statement-time-wheel-2026-12-23.json)
 covers the subsequent application wheel. The briefing and vector index modules
@@ -145,6 +153,35 @@ the operator must protect parent directories and the environment throughout the
 check. The output uses exclusive creation but does not establish parent-directory
 custody or an atomic snapshot of every inspected file.
 
+### Review a changed application wheel
+
+An edit to README.md, to LICENSE or to a bound in `project.dependencies` or
+`project.optional-dependencies` changes the METADATA or licence file of the
+application wheel. This verifier then fails until the change is reviewed:
+
+1. Build the baseline wheel from a clean checkout of the exact base commit and the
+   candidate wheel from the finished change. Use the same uv version and
+   `build-constraints.txt` with `--require-hashes` for both.
+2. Compare every member and verify both RECORD inventories. Explain each changed
+   member. After a README edit only METADATA and RECORD may differ, and the baseline
+   README put back into the candidate must reproduce the baseline METADATA.
+3. Add a dated receipt `docs/testing/SUBJECT-wheel-DATE.json` with both wheel
+   digests, the changed members and the limits of the comparison.
+4. In `dependency-licences.json` update the METADATA digest and size, after a LICENSE
+   edit also the digest and size of the application's licence text, the application
+   digest in `reviewed_archives` (the candidate wheel), `review_date` and
+   `review_history`. In `native-components.json` update the application archive digest
+   (the candidate wheel), `review_date` and `review_history`. A changed dependency
+   bound also changes `uv.lock`: record its new SHA-256 as `lock_sha256` in both files.
+5. Add a short paragraph here and in [native components](native-components.md).
+6. Commit the change. Then run `check_licences.py` and `check_native.py` against a
+   runtime plus retrieval environment without development dependencies that holds the
+   candidate wheel. Follow
+   [generate and verify](../build-evidence.md#generate-and-verify). Outside GitHub
+   Actions, set `OW_EVIDENCE_RUN_ID` and `OW_EVIDENCE_RUN_ATTEMPT` to positive
+   integers.
+
+Any later README edit repeats all steps, so finish the text first.
 
 The 2026-10-19 filelock 4.2.4 lock refresh verifies the selected universal wheel
 against its lock SHA-256, then inspects its complete METADATA and shipped MIT
@@ -169,20 +206,20 @@ updated without closing existing notice, native or legal dispositions.
 | MIT, MIT-0, BSD variants, ISC-like or zlib notices within included texts | Preserve the applicable notices and disclaimers; inspect each actual text for endorsement, attribution and modification conditions. Do not replace them with the application's Apache licence. |
 | Apache-2.0 application and dependencies; dual Apache/BSD packages | Retain the licence and applicable notices, record modifications where required, and carry any applicable NOTICE material. Review patent and chosen dual-licence terms. A top-level expression does not establish the terms of embedded components. |
 | PSF-2.0 declarations in feedparser-sgmllib and typing-extensions | Preserve their shipped licence terms and notices; review modification/redistribution conditions from those texts. |
-| certifi 2026.10.18 | The shipped notice identifies Mozilla-derived CA data under MPL-2.0. Preserve its notice and review covered-file/source-availability obligations, especially for modified bundles. This review does not authenticate the certificate data. |
+| certifi 2026.11.20 | The shipped notice identifies Mozilla-derived CA data under MPL-2.0. Preserve its notice and review covered-file/source-availability obligations, especially for modified bundles. This review does not authenticate the certificate data. |
 | tqdm 4.70.2 | Its shipped LICENCE distinguishes MPL-2.0 and MIT contributions. Preserve that distinction and review covered-file/source-availability obligations; do not flatten it to MIT. |
-| psycopg and psycopg-binary 3.3.6 | Both declare LGPL-3.0-only and ship LGPLv3 text. Review incorporated GPLv3 terms, corresponding source, replacement/relinking and reverse-engineering conditions for the actual distribution method. Do not infer that a binary wheel has satisfied these obligations merely because it contains this text. |
+| psycopg and psycopg-binary 3.3.10 | Both declare LGPL-3.0-only and ship LGPLv3 text. Review incorporated GPLv3 terms, corresponding source, replacement/relinking and reverse-engineering conditions for the actual distribution method. Do not infer that a binary wheel has satisfied these obligations merely because it contains this text. |
 | Tokenizers 0.23.3 | Missing shipped licence text remains an explicit notice gap. Exact-release upstream Apache-2.0 evidence is recorded; arrange appropriate notices before redistributing those wheel contents. Upstream evidence alone cannot make a missing wheel file present. |
 
 ## Native bundles remain a separate unresolved boundary
 
-NumPy's main shipped licence explicitly identifies OpenBLAS (BSD-3-Clause),
-LAPACK (BSD-3-Clause-Open-MPI), GCC runtime
-(GPL-3.0-or-later WITH GCC-exception-3.1), and libquadmath
-(LGPL-2.1-or-later). These are additional to the package metadata's composite
-expression. Its component licence files and main notice are hashed, but the
-precise bundled versions, corresponding source and all applicable distribution
-conditions are not resolved by this review.
+NumPy's main shipped licence identifies OpenBLAS (BSD-3-Clause), LAPACK
+(BSD-3-Clause-Open-MPI) and the GCC runtime library libgfortran
+(GPL-3.0-or-later WITH GCC-exception-3.1), which it describes as statically
+linked into files compiled with gcc. These are additional to the package
+metadata's composite expression. Its component licence files and main notice are
+hashed, but the precise bundled versions, corresponding source and all
+applicable distribution conditions are not resolved by this review.
 
 ONNX Runtime ships an MIT licence and a substantial `ThirdPartyNotices.txt`;
 both are hashed. That notice is not a verified component/version graph or proof
@@ -207,8 +244,9 @@ does not remove obligations associated with software already distributed.
 
 The successor [native policy](native-components.md) pins supported recorded ELF
 file sets and exposes declared dynamic names; it does not close the transitive
-native obligations above. [Supplementary notices](supplementary-notices.md)
-retain the exact two upstream texts separately. Those files supplement this
+native obligations above. The [supplementary notice](supplementary-notices.md)
+bundle carries the tokenizers upstream text; the Flatbuffers copy is retained in
+the repository only as history. These files supplement this
 project's source and retained evidence; they do not modify the publisher wheels
 or establish that all applicable NOTICE/source material has been collected.
 

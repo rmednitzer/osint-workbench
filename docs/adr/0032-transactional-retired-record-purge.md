@@ -146,3 +146,9 @@ plan freshness but their rows are never content-purge targets. Current exact
 schema/recovery rules are core10/profile4 in the
 [purge](../retired-record-purge.md) and [recovery](../recovery.md) runbooks.
 The 572-case/core7/profile3 evidence above keeps its original scope.
+
+## Successor context (2026-12-24)
+
+The core10/profile4 rules named in the 2026-10-18 note above are no longer
+current. See [current contracts](../../STATUS.md#current-contracts) and the
+[purge](../retired-record-purge.md) and [recovery](../recovery.md) runbooks.

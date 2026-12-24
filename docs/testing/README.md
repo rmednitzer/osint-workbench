@@ -1,0 +1,84 @@
+# Evidence index
+
+This directory holds dated evidence and the target
+[verification plan](verification-plan.md). Every record is bound to the commit,
+artifact and environment that it names. A record never applies to a later
+revision, and a passing record does not close a requirement or full scenario.
+[STATUS](../../STATUS.md#evidence-for-the-current-code) names the evidence for the
+current code.
+
+Records are not rewritten. A correction is a new dated file or an appended
+successor note. Add a row here with each new record.
+
+## Reviews
+
+| Date | Record | Question it answers |
+| --- | --- | --- |
+| 2026-12-24 | [Repository audit](repository-audit-2026-12-24.md) | Which defects, stale claims and open standards questions exist at `e9482111` |
+| 2026-10-19 | [Roadmap alignment](roadmap-alignment-2026-10-19.md) | Which workstream owns each requirement and full scenario |
+| 2026-10-19 | [Test cost](test-cost-review-2026-10-19.md) | Where test time goes, and which costs were cut without dropping a case |
+| 2026-10-19 | [OAuth fixture CodeQL alerts](oauth-codeql-triage-2026-10-19.md) | Why two alerts were dismissed |
+| 2026-10-18 | [Audit dispositions](audit-remediation-2026-10-18.md) | What the review of `a5251478` found, corrected and left open |
+| 2026-10-18 | [Documentation coherence](documentation-coherence-2026-10-18.md) | How documents were reconciled with code at `d01f80ac` |
+| 2026-10-18 | [Inference and SBOM review](inference-sbom-review-2026-10-18.md) | Marker custody, the first Python SBOM and eight CodeQL path alerts |
+| 2026-10-18 | [CodeQL triage](codeql-triage-2026-10-18.md) | The first alerts and their individual dispositions |
+| 2026-10-17 | [Audit remediation](audit-remediation.md) | Evidence-store and parser faults found at `52610dcd` |
+
+## Hosted runs
+
+The [run export of 2026-12-24](workflow-runs-2026-12-24.json) keeps the facts of
+every run that tracked files cited by number at `e9482111`, plus six later ones.
+GitHub deletes runs after its retention period, so use the export when a link no
+longer opens. [Evidence retention](../repository-maintenance.md#evidence-retention)
+has the dates.
+
+## Disposable service acceptance
+
+These runs start the real systemd units on throwaway hosted runners with
+synthetic peers. None contacts a provider or an operational host. Schema means the
+core schema version.
+
+| Commit | Schema | Run | Record | What it added |
+| --- | --- | --- | --- | --- |
+| `064be8bb` | 7 | 39063644712 | [Collector deployment](collector-deployment.json) | Collector account, sandbox, state directory, supervisor timeout, conditional requests, retry and timer |
+| `ebdbf666` | 10 | 39136643892 | [Documentation successor](documentation-service-2026-10-18.json) | The collector checks on both LTS platforms, with head reuse |
+| `d4a1e64b` | 10 | 39140321865 | [Operational profile](operational-service-2026-10-18.json) | Chunk worker, health and shared read custody. [Details](operational-acceptance-2026-10-18.md) include the foundation run of the same commit |
+| `9c03e4eb` | 11 | 39153966588 | [Scheduled API](scheduled-api-service-2026-10-18.json) | API collection over TLS, credential failure and replacement, continuation |
+| `e3e13af7` | 11 | 39154880281 | [Scheduled API hardening](scheduled-api-hardening-2026-10-18.json) | Explicit TLS minimum and a hash-only peer verifier in the fixture |
+| `2789f99b` | 11 | 39166863336 | [KEV format](kev-service-2026-10-18.json) | Catalogue collection, replay and schema refusal |
+| `a567d10a` | 11 | 39170561506 | [OAuth](oauth-service-2026-10-19.json) | Client-credentials exchange, denial, backoff and non-retention |
+| `237660c0` | 11 | 39218774672 | [Lock maintenance](lock-maintenance-service-2026-10-19.json) | The same profiles with an updated dependency lock |
+| `67dad7f6` | 12 | 39434384345 | Run export | Static HTML acquisition: collector account, conditional reuse and versions, parser failure recovery, extractor identity, worker and reader |
+| `42b61dfb` | 12 | 39554107050 | Run export | Local API enrichment: identity, batch cap, credential recovery, and uncertainty that survives a restart |
+| `72da7b60` | 13 | 39988687211 | Run export | The same checks with separate worker credentials |
+| `ab73c240` | 13 | 51531270915 | Run export | Format 2 health report, missing reader socket and timer recovery. One leg passed on its second attempt |
+
+## Foundation and profile records
+
+| Record | Scope |
+| --- | --- |
+| [Foundation receipt](verification-evidence.json) | `064be8bb`: 630 installed-wheel tests, core schema 7, with the validation history before it |
+| [Query coalescing](query-coalescing.json) | `79a167b9`: 645 tests with shared in-flight query embeddings |
+| [Profile diagnostics](profile-diagnostics.json) | Early hosted encoder and service probes, including the failed attempts |
+| [Public encoder diagnostic](public-encoder-diagnostic-307766f/) | Six documents and eight queries with one pretrained encoder and a token-overlap baseline. Both missed the frozen abstention target |
+| [Runtime policy](runtime-ci-policy-2026-10-19.json) | The move to two required LTS platforms |
+
+## Dependencies, tools and settings
+
+| Record | Scope |
+| --- | --- |
+| [Currency](dependency-currency-2026-10-18.json), [audit](dependency-audit-2026-10-18.json), [tools](dependency-tools-2026-10-18.json) | State of locked packages, advisories and pinned tools on 2026-10-18 |
+| Lock maintenance: [10-19](lock-maintenance-2026-10-19.json), [10-20](lock-maintenance-2026-10-20.json), [11-05](lock-maintenance-2026-11-05.json), [11-05 successor](lock-maintenance-2026-11-05-successor.json), [11-05 pydantic](lock-maintenance-2026-11-05-pydantic.json), [11-07](lock-maintenance-2026-11-07.json), [11-16](lock-maintenance-2026-11-16.json), [11-16 ml-dtypes](ml-dtypes-maintenance-2026-11-16.json) | Reviews of the wheels changed by the lock updates of these dates: hashes, licence texts and native files. Not every lock update has a record here. The current reviewed state is in the [licence evidence](../security/dependency-licences.md) and the [native policy](../security/native-components.md) |
+| [Repository settings](repository-settings.json), [security settings](security-settings-2026-10-18.json), [merge messages](merge-message-settings-2026-10-19.json) | Hosted settings before and after each change. The records show the state on their date only |
+
+## Application wheel comparisons
+
+Each file compares the application wheel before and after a change: the changed
+members, whether metadata and licence bytes changed, and a count of native files.
+Some files also list added or removed members and give digests. The files are named
+`*-wheel-DATE.json`; `readme-alignment-secret-successor-2026-10-19.json` is one of
+them under another name. None of them is a licence approval.
+
+Not every change that alters the wheel metadata has a file here. The current
+reviewed state and the history are in the
+[licence evidence](../security/dependency-licences.md).

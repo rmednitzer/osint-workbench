@@ -20,6 +20,11 @@ alias, context/output budgets, timeout and literal prompt prefix/suffix. Supply 
 single-model, one-slot llama.cpp server under operator management, with no external
 clients sharing its slot. Use a private socket directory and permissions excluding
 world access. The workbench neither starts that deployment nor changes its settings.
+The client hashes `/proc/PID/exe` of the server, and Linux permits that only after a
+ptrace read access check. Run the server with the same user and primary group as the
+worker, dumpable and without extra capabilities, or grant the worker
+`CAP_SYS_PTRACE`. Otherwise the job fails with `INFERENCE_ARTIFACT_UNAVAILABLE`,
+even when `peer_uid` names the server account correctly.
 It never sends tool calls, shell commands or arbitrary model endpoints. No TCP route
 or cloud fallback exists in this adapter.
 
@@ -33,12 +38,42 @@ The declared source revision alone does not prove a binary was built from that s
 Operators must validate/mirror the runtime and model supply chain and prevent another
 client or administrator from reconfiguring the trusted server during a request.
 
+### Server version and options
+
+The revision that CI builds (tag b11669) is a test fixture. Do not treat it as a
+recommended production build: it is in range for published llama.cpp
+vulnerabilities. As checked on 2026-12-24:
+
+- Use build b12604 or later. That covers CVE-2026-116096, CVE-2026-126974,
+  CVE-2026-126975, CVE-2026-131828, CVE-2026-131834 to CVE-2026-131837,
+  CVE-2026-133710, CVE-2026-134540, CVE-2026-137057 and CVE-2026-138092.
+- No fixed build is established for CVE-2026-116467 (Mirostat sampler).
+- Do not build or enable the RPC backend (`GGML_RPC` is off by default) and run
+  no RPC server. CVE-2026-155920 and CVE-2026-158483 affect builds up to b13656,
+  above this floor.
+- Load only GGUF files you trust. Do not load multimodal projectors and do not
+  set `--sleep-idle-seconds`.
+
+Follow upstream advisories and check newer ones before you adopt a build.
+Repository tests exercise only the CI revision, so qualify the native contract
+against the build you choose. The floor also applies to a llama.cpp server used through the
+[local API profile](local-inference-api.md). The application checks the binary
+digest you declare, not its version.
+
+### Request and reservation handling
+
 The adapter preflights native tokenization, reserves output tokens, uses a fixed native
 completion route and schema, and validates complete bounded output independently.
 It rejects context overflow, truncation, token-limit stops, wrong aliases, malformed
 JSON and schema errors. HTTP calls share an absolute deadline, identity encoding and
 a 1 MiB response bound. Generated text is bounded separately. No response exception
 text, prompt, source body or server metadata is written to diagnostic errors.
+
+Every request first hashes the whole model file, at most 32 GiB, inside
+`timeout_seconds` (default 45, at most 120). If hashing takes longer, the job fails
+with `FETCH_DEADLINE` and is not retried, although nothing was generated and no
+receipt remains. Measure the hash time of your model file on the target host before
+you enqueue work. Tracked as INF-7 in the [backlog](implementation-backlog.md).
 
 Before dispatch, it fsyncs a private ownership receipt under the same admission lock used by
 encoders/rerankers. A response with the expected alias and recognized terminal stop type
@@ -51,6 +86,43 @@ another manifest's ownership or a still-live prior process merely because a repl
 looks idle. Lock paths/users/hosts must be configured consistently; this is not a multi-host
 scheduler. Use the [marker custody and recovery protocol](inference-marker-safety.md); do not
 delete a marker or switch lock paths merely to bypass a reservation.
+
+### Recover from INFERENCE_OUTCOME_UNKNOWN
+
+While a receipt exists, every `enrich work-once` claims one more queued job of its
+generator, sends nothing, and fails it terminally with
+`INFERENCE_OUTCOME_UNKNOWN`. Stop every work loop that uses this lock path before
+anything else. This limit is tracked in the [backlog](implementation-backlog.md).
+
+1. Stop the workers. Confirm that the server's request has finished. Native
+   reconcile needs the configured server running with an idle slot, so start it
+   again if you stopped it.
+
+   A job left `running` by a killed worker is sent again after its lease (the
+   manifest timeout plus 120 seconds) once the receipt is cleared. To prevent
+   that, cancel it now with `osint-workbench job cancel JOB_ID`
+   (`OW_WRITER_DSN`). A native receipt's `operation_id` is not a job ID. Find the
+   job with the query of
+   [local API step 4](local-inference-api.md#ambiguous-outcome-and-explicit-resolution),
+   using `status = 'running'` and no `last_error` condition. The kind is
+   `document.enrich/` followed by the `generator_id` in the private receipt.
+   Note the `document_id` before you cancel, so that step 3 includes it.
+2. As the worker account, with the same `OW_INFERENCE_LOCK`, run
+   `osint-workbench enrich reconcile --manifest /private/generator.json`. It
+   needs no database credential. It returns `idle` when the slot is idle and any
+   receipt it owns has been cleared, and `INFERENCE_STILL_RUNNING` while the slot
+   is busy. A stopped server currently surfaces as
+   `INVALID_CONFIGURATION_OR_INPUT` (no socket) or `BACKEND_UNAVAILABLE` (nothing
+   listening). The receipt then stays.
+3. Find the failed jobs and re-enqueue them with a new `--operation-id`, as in the
+   [local API steps 4 and 5](local-inference-api.md#ambiguous-outcome-and-explicit-resolution),
+   using `--manifest`. The kind is `document.enrich/` followed by the
+   `generator_id` that step 2 printed. Omit `--data-class` if the job has none.
+
+Failed jobs stay counted by health after re-enqueueing; see
+[failed jobs](operational-profile.md#failed-jobs).
+
+### Tokenization and generator identity
 
 Native tokenization treats source-bearing prompt text as literal content with
 `parse_special=False`; only the separately configured trusted prefix/suffix may
@@ -71,7 +143,9 @@ review the disposition of old queued jobs. No automatic reset or migration occur
 The operator enqueues a document using a private generator manifest. The job kind and dedup key
 bind document/snapshot, generator identity and prompt version. The enrichment worker claims only
 that identity, verifies original evidence and rejects oversized source input (more than 16000
-code points). Result acceptance checks that the source is still an active head; this is not a
+code points, `ENRICHMENT_DOCUMENT_LIMIT`, on every generator route), so longer
+documents cannot reach assertions or briefings. Result acceptance checks that the
+source is still an active head; this is not a
 guarantee that obsolete-but-retained versions can never consume inference before that final
 check. The local route supplies no model tools, provider keys or arbitrary file/URL arguments.
 The same enrichment worker also supports an explicitly selected governed cloud route with
@@ -98,6 +172,13 @@ Proposals and fenced job completion commit atomically. Cancellation
 or expired ownership prevents late acceptance. Errors retain bounded codes; malformed model text
 is not silently repaired or stored as accepted fact.
 
+The worker claims a job before it contacts the server. `INFERENCE_BUSY`, a
+transport failure before dispatch (`INFERENCE_UNAVAILABLE`) and an unclassified
+worker fault (`ENRICHMENT_BACKEND_FAILURE`) return the job to the queue with
+backoff, up to five attempts. Other failures before dispatch are
+terminal although nothing was generated, for example `INFERENCE_HTTP_FAILURE`,
+`INFERENCE_CAPABILITY_MISMATCH` or `INFERENCE_ARTIFACT_UNAVAILABLE`.
+
 A matching quotation proves its location, not truth or semantic entailment. Model proposals stay
 pending until an operator appends an accept/reject review using a separate
 `OW_REVIEWER_DSN`, rationale and intentional actor label. Database authentication
@@ -120,12 +201,24 @@ The v2 contract replaces misleading v1 mention fields; see
 remain required future work. Negated and uncertain assertions are not collapsed into positive
 facts.
 
+Each command uses its own login ([command reference](command-reference.md)). The
+`OW_ENRICHMENT_DSN` login holds only `ow_local_enricher` and has an
+`ow.worker_kinds` row of class `local` for this generator's kind
+([runtime capabilities](operational-profile.md#runtime-capabilities-and-evidence-allocation)).
+`job inspect JOB_ID` shows the kind after the first enqueue.
+
 ```sh
+# OW_WRITER_DSN
 osint-workbench enrich enqueue --manifest /private/generator.json --document-id DOCUMENT_SHA256
+# OW_ENRICHMENT_DSN and OW_EVIDENCE_ROOT
 osint-workbench enrich work-once --manifest /private/generator.json
+# OW_REVIEWER_DSN
 osint-workbench review ASSERTION_SHA256 --decision accept --actor REVIEWER --rationale 'Evidence reviewed'
+# OW_WRITER_DSN
 osint-workbench briefing create --document-id DOCUMENT_SHA256
+# OW_READER_DSN and OW_EVIDENCE_ROOT
 osint-workbench briefing show --briefing-id BRIEFING_SHA256
+# No database. Only for an unresolved receipt, see the recovery steps above.
 osint-workbench enrich reconcile --manifest /private/generator.json
 ```
 
@@ -234,7 +327,12 @@ lease files or qualify pretrained relevance.
 Search reranks up to 32 configured lexical/hybrid candidates, using each candidate's
 first 1000 original code points. The returned `rerank_input` makes that partial-text
 boundary explicit. Requests outside the rerank paging/token limits fail; no silent
-profile fallback occurs. Pretrained relevance, long-document coverage and calibration
+profile fallback occurs. A single candidate whose text, with the query, exceeds the
+reranker token budget fails every reranked search that selects it
+(`RERANK_INPUT_TOO_LONG`). The error does not name the candidate. Unset
+`OW_RERANKER_MANIFEST`, or identify that document and
+[retire](lifecycle.md) it. Retirement is permanent and removes it from all reads.
+Pretrained relevance, long-document coverage and calibration
 still need independent held-out evaluation.
 
 ## Verification boundary and recovery
@@ -248,7 +346,9 @@ responses, unknown outcomes, permissions and idle reconciliation. Actual ONNX pa
 scoring uses a separate synthetic numerical oracle. PostgreSQL/MCP tests cover proposal
 validation, abstention, review withdrawal, source changes and cited product reads.
 
-Core migration v3 originally added these tables and grants; the current core schema is v12.
+Core migration v3 originally added these tables; later migrations changed their grants
+(4 lifecycle views, 12 reviewer authority, 13 worker authority). See
+[current contracts](../STATUS.md#current-contracts) for the schema version.
 Published earlier SQL remains unchanged. Reader credentials cannot write
 proposals/reviews/products or read private review rationale. Preserve tables and history on
 rollback; disable optional manifests and workers to return to core reads. Do not downgrade

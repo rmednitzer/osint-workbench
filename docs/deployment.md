@@ -1,8 +1,9 @@
 # Reference process deployment
 
-The supplied systemd units cover Linux acquisition and an optional supervised
-chunk-worker/aggregate-health profile. They require separate revision-bound
-synthetic acceptance and operator provisioning before operational deployment.
+The supplied systemd units cover feed and API acquisition, an optional supervised
+chunk-worker/aggregate-health profile and opt-in local-API enrichment. They
+require separate revision-bound synthetic acceptance and operator provisioning
+before operational deployment.
 Native unit-parser verification checks
 syntax and dependency/executable resolution against an isolated filesystem.
 It does not exercise systemd's namespace, cgroup, credentials, timer, networking,
@@ -32,6 +33,9 @@ profile checks the collector sharing drop-in and worker/health service/timer pai
 The `api-credential` profile checks the API credential drop-in. Drop-ins are checked
 under the matching service's `.service.d` directory with their supplied filenames.
 The checker is shipped in the source checkout, not the application wheel.
+It compares the sharing drop-in only under `osint-workbench-collect.service.d/`.
+The copy under `osint-workbench-collect-api.service.d/` is not compared, and the
+`shared` profile reports the feed copy as `missing` on an API-only host.
 
 JSON contains only public template names and fixed states: `matches`, `changed`,
 `missing`, `unsafe`, `unavailable`, or `reference_unavailable_or_unsafe`. Exit 0
@@ -66,7 +70,8 @@ Provision separate non-login accounts `osint-workbench-worker` and
 `osint-workbench-evidence` read group and grant both accounts supplementary
 membership. The collector owns evidence; neither consumer joins its private
 account group or receives its acquisition credentials. These names are generic
-template identities, not an inventory of an operational host.
+template identities, not an inventory of an operational host. The account
+commands are under [supervised identities](#supervised-identities).
 
 Start from an empty, collector-owned evidence root with the evidence group's
 numeric GID and mode 2750. Provision parent traversal explicitly without making
@@ -92,6 +97,22 @@ collection workflow. Group members can read every object in this selected store;
 this is not document authorization. Keep unrelated workloads out of the evidence
 group.
 
+The application never repairs custody, but systemd does. The collector units use
+`StateDirectory=`. If the existing evidence root's owner or group differs from
+the unit's `User=` or `Group=`, systemd recursively changes ownership of the whole
+tree before the command runs. It also applies `StateDirectoryMode=` to the root.
+Never start a collector or API unit with the sharing drop-in against a private
+store, or without it against a shared store. Install the drop-in for every writer
+unit before its first start.
+
+For a new shared store, create the empty root explicitly:
+
+```sh
+sudo install -d -o root -g root -m 0755 /var/lib/osint-workbench
+sudo install -d -o osint-workbench -g osint-workbench-evidence -m 2750 \
+  /var/lib/osint-workbench/evidence
+```
+
 Install the worker's environment as root-owned mode 0600
 `/etc/osint-workbench-worker/runtime.env`, containing only its `OW_CHUNK_DSN`
 and any explicitly needed libpq configuration. Install the health environment
@@ -105,8 +126,8 @@ accounting or provider credentials into either environment.
 
 Copy the `osint-workbench-work` and `osint-workbench-health` service/timer pairs
 as root-owned system units and verify their syntax before enabling them. Each
-consumer mounts evidence read-only, cannot access the other roles' configuration
-directories and runs without capabilities. PostgreSQL connections may use Unix
+consumer mounts evidence read-only, cannot access the collector's or each
+other's configuration directory and runs without capabilities. PostgreSQL connections may use Unix
 or IP sockets; configure host egress policy separately. The core health template
 does not load an encoder. An operator-selected retrieval health profile requires
 a reviewed ExecStart override adding `--require-retrieval`, its encoder manifest
@@ -136,9 +157,10 @@ access; group membership alone is insufficient. See the
 ## Scheduled API profile
 
 The optional `osint-workbench-collect-api.service` and matching timer supervise
-one explicitly configured `bounded-json-pages/1` source. They use the existing
-collector account and evidence root; this is not credential or rights-domain
-isolation from that account. Provider-specific adapters, licensed-content
+one explicitly configured API source (`bounded-json-pages/1` or
+[`cisa-kev/1`](kev-acquisition.md)). They use the existing collector account and
+evidence root; this is not credential or rights-domain isolation from that
+account. Provider adapters other than the bounded KEV mapping, licensed-content
 restrictions and chargeable requests remain unsupported. See
 [ADR-0047](adr/0047-scheduled-api-service.md).
 
@@ -149,7 +171,8 @@ configuration and actual authentication context outside Git. A disabled source
 can be selected initially; starting the command still validates its database
 identity. The feed timer does not discover this file.
 
-For systemd bearer/API-key delivery, provision root-private
+For systemd delivery of a bearer token, API key or OAuth client secret,
+provision root-private
 `/etc/osint-workbench-secrets` mode 0700 and `provider-token` mode 0400/0600 without
 a trailing newline. The service account must not read this source file directly.
 Install `osint-workbench-api-credential.conf` as a root-owned drop-in in
@@ -209,6 +232,91 @@ with the [runtime verification limits](runtime-support.md). This profile uses on
 no model, GPU, cloud provider or runtime download is needed. Installing packages
 still requires a separately controlled dependency supply chain.
 
+### Install the wheel and locked dependencies
+
+On a build host, use the reviewed revision and the uv version pinned in the
+workflows. Export the hash-locked core dependencies. Build the wheel, or take the
+reviewed CI artifact for the same revision.
+
+```sh
+uv export --locked --no-dev --no-emit-project --output-file core-requirements.txt
+uv build --build-constraints build-constraints.txt --require-hashes
+```
+
+Copy the requirements file and the wheel to the target. Check the wheel hash
+against the reviewed value. Set `REVIEWED_WHEEL` to its path. Keep a `022` umask
+so the service accounts can read the root-owned environment.
+
+```sh
+umask 022
+sudo /usr/bin/python3 -m venv /opt/osint-workbench/venv
+sudo /opt/osint-workbench/venv/bin/pip install --only-binary=:all: \
+  --require-hashes -r core-requirements.txt
+sudo /opt/osint-workbench/venv/bin/pip install --no-deps "$REVIEWED_WHEEL"
+```
+
+Create the environment at this path. The unit files name it, and a moved virtual
+environment does not work. Optional retrieval needs the `retrieval` extra in the
+export and its own acceptance.
+
+### Supervised identities
+
+Each row is one `osint-workbench-NAME.service` with its `.timer`. Each database
+login is a member of exactly the group shown, without ADMIN OPTION.
+
+| `NAME` | OS account | Variable and environment file | Database group | Evidence access |
+| --- | --- | --- | --- | --- |
+| `collect` | `osint-workbench` | `OW_COLLECTOR_DSN` in `/etc/osint-workbench/collector.env` | `ow_collector` | Write |
+| `collect-api` | `osint-workbench` | `OW_COLLECTOR_DSN` in `/etc/osint-workbench/api.env` | `ow_collector` | Write |
+| `work` | `osint-workbench-worker` | `OW_CHUNK_DSN` in `/etc/osint-workbench-worker/runtime.env` | `ow_chunk_worker` | Read-only, shared store |
+| `health` | `osint-workbench-health` | `OW_READER_DSN` in `/etc/osint-workbench-health/runtime.env` | `ow_reader` | Read-only, shared store |
+| `enrich-local-api` | `osint-workbench-enrich` | `OW_ENRICHMENT_DSN` in `/etc/osint-workbench-enrich/runtime.env` | `ow_local_enricher`, plus an `ow.worker_kinds` row | Read-only, shared store |
+
+The drop-in `osint-workbench-collect-shared.conf` applies to `collect` and
+`collect-api`. The drop-in `osint-workbench-api-credential.conf` applies to
+`collect-api` only. MCP and review have no unit. They use `OW_READER_DSN` with
+`ow_reader` and `OW_REVIEWER_DSN` with `ow_reviewer`. All other commands and their
+credentials are in the [command reference](command-reference.md). The
+`ow.worker_kinds` row is described under
+[runtime capabilities](operational-profile.md#runtime-capabilities-and-evidence-allocation).
+
+Create only the accounts you deploy. A private collector-only store needs the
+first command alone.
+
+```sh
+sudo useradd --system --user-group --no-create-home \
+  --shell /usr/sbin/nologin osint-workbench
+sudo groupadd --system osint-workbench-evidence
+for name in worker health enrich; do
+  sudo useradd --system --user-group --no-create-home \
+    --shell /usr/sbin/nologin --groups osint-workbench-evidence "osint-workbench-$name"
+done
+```
+
+Every configuration directory is root-owned. Environment files and token files
+are root-only mode 0600. Where a service account must read a directory, source
+file or manifest, give it that account's private group: mode 0750 for
+directories and 0640 for files.
+
+All writers of one evidence store must use the same `OW_EVIDENCE_MAX_BYTES`
+(default 1 GiB). A separate limit of 100000 objects is fixed. See
+[evidence allocation](operational-profile.md#runtime-capabilities-and-evidence-allocation).
+
+Any login that can connect to the database, including a read-only one, can take
+the lifecycle advisory lock exclusively. New application connections then fail
+with `LIFECYCLE_BUSY` while that session lives. PostgreSQL grants CONNECT to
+PUBLIC by default: revoke it, grant it only to provisioned logins and monitor
+exclusive holders. Migrations, lifecycle changes, purge and garbage collection
+take this lock legitimately.
+
+```sql
+SELECT pid, mode, granted FROM pg_locks
+WHERE locktype = 'advisory' AND classid = 0 AND objid = 418287408
+  AND objsubid = 1 AND mode = 'ExclusiveLock';
+```
+
+### Collector account, configuration and storage
+
 Provision a dedicated non-login `osint-workbench` OS account and group. Its
 collector database login inherits only `ow_collector`, without ADMIN OPTION and
 with no administrative, reader, writer, lifecycle, purge, GC, recovery or migration
@@ -251,8 +359,11 @@ The application's HTTP address checks do not constitute an OS egress firewall.
 ## Bootstrap and enable
 
 1. Provision the database, TLS/authentication policy, account, installation and
-   private configuration using the target system's approved mechanism.
-2. Stop old collectors and application processes before a schema upgrade. Use a
+   private configuration using the target system's approved mechanism. Meet the
+   [PostgreSQL and pgvector minimum versions](runtime-support.md#postgresql-and-pgvector-minimum-versions).
+2. Stop old collectors and application processes before a schema upgrade. For an
+   existing installation, follow [stop, upgrade and rollback](#stop-upgrade-and-rollback),
+   which takes a checkpoint first. Use a
    separate operator environment with `OW_MIGRATION_DSN` to run
    `osint-workbench migrate`; run `migrate-retrieval` only if that optional profile
    is in use. Remove administrative credentials from the runtime environment.
@@ -293,8 +404,12 @@ observed; `systemctl` success alone cannot prove all intended sources were serve
 There is no MCP service unit. The MCP client starts
 `/opt/osint-workbench/venv/bin/osint-workbench mcp` as its stdio subprocess and
 owns its lifetime. A background systemd service would sever this transport.
-Use a different OS account/sandbox and a dedicated `ow_reader` login, supply only
-`OW_READER_DSN`, and mount evidence read-only with narrowly scoped read access.
+Use a different OS account/sandbox and a dedicated `ow_reader` login. Supply
+`OW_READER_DSN` as its only credential. Set `OW_EVIDENCE_ROOT` to the evidence
+store. Both are required; without the second, `mcp` exits with
+`INVALID_CONFIGURATION_OR_INPUT`. Set `OW_ENCODER_MANIFEST` or
+`OW_RERANKER_MANIFEST` only for an accepted retrieval profile. Mount evidence
+read-only with narrowly scoped read access.
 Do not grant it the collector's private account group, credentials or write access.
 The private 0700 store does not grant reader access. Explicitly provision the
 shared creation profile above and select its read group for this account, then
@@ -308,10 +423,11 @@ MCP clients must preserve stdout for protocol frames and capture diagnostics
 privately. The client itself can disclose retrieved content to its own model
 provider; read-only local access does not establish data sovereignty outside
 that client boundary. Remote authenticated MCP remains a separate unfinished
-profile. The optional worker pair schedules character chunking only. No model
-paths, inference processes, enrichment worker, index build, lifecycle mutation
-or GC is scheduled by these units. Those roles need independently reviewed
-credentials, resource limits and lifecycle supervision.
+profile. The optional worker pair schedules character chunking only. The only
+supervised enrichment is the opt-in [local-API unit](#optional-local-api-enrichment-supervision).
+No unit provisions a model or inference server, builds an index, mutates
+lifecycle state or runs GC. Those roles need independently reviewed credentials,
+resource limits and lifecycle supervision.
 
 ## Explicit hosted-runner checks
 
@@ -345,6 +461,9 @@ read-only shared evidence access, lexical reads, explicit health failure/recover
 and accelerated worker/health timer activation. It identifies the exact installed
 wheel and owned-unit cleanup. Production timer durations, sustained load, model
 quality and operational deployment remain outside this fixture.
+
+[STATUS](../STATUS.md) records which revision has service acceptance. Any other
+revision needs its own run or an explicit unchanged file and artifact comparison.
 
 The job must create a core installed-wheel virtual environment using the runner's
 `/usr/bin/python3`, not a home-directory-managed Python hidden by `ProtectHome`.
@@ -382,10 +501,12 @@ fallback.
 
 The optional `--operational-fixture` requires both fixture flags below and all
 disposable-runner guards. It provisions the explicit shared creation profile and
-separate worker/health accounts. It proves failed worker authentication leaves
-durable jobs untouched, successful chunking, idle restart without duplicate rows,
-new-object readability and write/configuration denial under the actual consumer
-units, lexical reader execution, failed and recovered health thresholds, and
+separate worker/health accounts. It also runs the local-API enrichment unit
+against a synthetic loopback backend, without testing model quality. It proves
+failed worker authentication leaves durable jobs untouched, successful chunking,
+idle restart without duplicate rows, new-object readability and
+write/configuration denial under the actual consumer units, lexical reader
+execution, failed and recovered health thresholds, and
 accelerated activation of both new timers. These are synthetic functional probes,
 not sustained capacity, representative recovery or operational deployment.
 
@@ -521,14 +642,83 @@ Journal retention, alerts for failed/stale acquisition, disk/inode capacity,
 backup custody and tested full-host rebuild remain operator responsibilities;
 this reference is not a completed observability or deployment acceptance profile.
 
+### Confinement limits
+
+No required check asserts the sandbox directives of these units.
+`tests/test_deployment.py` only runs the unit parser, and the service fixture is
+dispatched manually. Review every unit edit and override yourself, and compare
+the effective settings with the template.
+
+The templates do not set `SystemCallFilter=`, `SystemCallArchitectures=`,
+`ProtectProc=`, `ProcSubset=` or `RemoveIPC=`. Only the enrichment unit restricts
+IP addresses. The worker and health units do not mask
+`/etc/osint-workbench-enrich`; its ownership and mode are what protect it.
+
 ## Stop, upgrade and rollback
 
-Stop and disable the timer, then stop the service and verify its control group is
-empty before recovery, policy changes or an incompatible upgrade. Preserve failed
-run state and private diagnostics for investigation; do not delete CAS objects
-or reset due state merely to clear an alert. Install a new reviewed immutable
-wheel into a separately staged prefix or environment and switch only while all
-affected processes are stopped.
+Stop before recovery, policy changes or an incompatible upgrade. Find the
+installed units and name only those in the commands below. `systemctl` reports an
+error for a unit that does not exist.
+
+```sh
+systemctl list-unit-files 'osint-workbench-*'
+```
+
+Disable the timers first, so that no new tick starts.
+
+```sh
+sudo systemctl disable --now \
+  osint-workbench-collect.timer osint-workbench-collect-api.timer \
+  osint-workbench-work.timer osint-workbench-enrich-local-api.timer \
+  osint-workbench-health.timer
+```
+
+Let a running enrichment tick finish. Interrupting a local request can leave an
+[uncertain reservation](inference-marker-safety.md) that needs reconciliation.
+The command below prints `activating` while a tick runs.
+
+```sh
+systemctl is-active osint-workbench-enrich-local-api.service
+```
+
+Then stop the services. Verify that each listed service is `inactive` or `failed`
+with an empty `ControlGroup`. A unit that systemd has unloaded is not listed.
+
+```sh
+sudo systemctl stop \
+  osint-workbench-collect.service osint-workbench-collect-api.service \
+  osint-workbench-work.service osint-workbench-enrich-local-api.service \
+  osint-workbench-health.service
+systemctl show --property=Id,ActiveState,ControlGroup 'osint-workbench-*.service'
+```
+
+Also stop MCP clients, manual commands and every other writer or reader. Preserve
+failed run state and private diagnostics for investigation; do not delete CAS
+objects or reset due state merely to clear an alert.
+
+For an upgrade, continue in this order:
+
+1. With the installed version, take a matching database and evidence
+   [checkpoint](recovery.md) and export the current policy.
+2. Rename the old virtual environment to keep it for rollback. It runs again only
+   when renamed back to its original path. Create the new
+   one at `/opt/osint-workbench/venv` from the new reviewed immutable wheel and
+   lock, with the [installation commands](#install-the-wheel-and-locked-dependencies).
+   Switch only while all affected processes are stopped. Replace the unit files
+   and drop-ins with the reviewed templates and run `systemctl daemon-reload`.
+3. Run `osint-workbench migrate` with `OW_MIGRATION_DSN`, then `migrate-retrieval`
+   if that profile is installed.
+4. Provision what the new schema requires. From before core 12, add a separate
+   [reviewer login](reviewer-authority.md). From before core 13, replace
+   `ow_writer` service credentials with the scoped worker logins and
+   `ow.worker_kinds` rows described under
+   [runtime capabilities](operational-profile.md#runtime-capabilities-and-evidence-allocation).
+   Core 14 adds no unit credential.
+5. Run each service once by hand, inspect the results, then enable its timer.
+
+For a PostgreSQL or pgvector upgrade, follow the
+[version upgrade order](runtime-support.md#upgrade-order). A pgvector update
+changes which checkpoints can be restored.
 
 Revert units only to a known compatible reviewed version, reload the manager and
 repeat acceptance before enabling collection. Package rollback is safe only when
@@ -566,9 +756,10 @@ relabeling earlier receipts or proving every subsequent revision.
 ## Review authority
 
 The reference collection/chunk/health units do not receive reviewer credentials.
-Since core 12 the explicit review command requires `OW_REVIEWER_DSN`. Never add that
-secret to a producing worker or reader merely to share configuration. Provision
-and upgrade according to [reviewer authority](reviewer-authority.md). Optional
+Since core 12 the explicit review command requires `OW_REVIEWER_DSN`. So do
+`observation accept` and `observation history`. Never add that secret to a
+producing worker or reader merely to share configuration. Provision and upgrade
+according to [reviewer authority](reviewer-authority.md). Optional
 retrieval installations must apply profile 5 before current-profile recovery.
 
 

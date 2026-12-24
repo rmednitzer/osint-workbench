@@ -1,10 +1,11 @@
 # Python profile SBOM
 
-The foundation builds use the maintained CycloneDX Python generator, locked as
-`cyclonedx-bom` 7.5.0, to describe each actual installed runtime plus retrieval
-profile in CycloneDX 1.7 JSON. The generator executes in the development tool
-environment and inspects the dedicated runtime environment. Its own dependencies
-are not silently added to the runtime profile inventory.
+The foundation builds use the maintained CycloneDX Python generator,
+`cyclonedx-bom` 9.x (the exact version is in `uv.lock` and in the SBOM's
+`metadata.tools.components`), to describe each actual installed runtime plus
+retrieval profile in CycloneDX 1.7 JSON. The generator executes in the
+development tool environment and inspects the dedicated runtime environment. Its
+own dependencies are not silently added to the runtime profile inventory.
 
 This supplements [build integrity evidence](build-evidence.md); the older plain
 inventory remains useful for exact installed metadata and licence review. Neither
@@ -82,11 +83,11 @@ Tests cover that negative control, unknown schema properties, missing/dangling
 graph references, source binding, graph tampering and removal of private metadata.
 
 The generator's environment graph connects declared requirements to installed
-target distributions. Version 7.5.0 does not evaluate each requirement's marker
-or extra when selecting those edges. Treat them as a conservative declared
-requirement graph for the exact installed profile, not proof of active extras,
-import reachability or runtime calls. The document explicitly marks the overall
-application composition incomplete.
+target distributions. The generator (checked at 9.0.2) does not evaluate each
+requirement's marker or extra when selecting those edges. Treat them as a
+conservative declared requirement graph for the exact installed profile, not
+proof of active extras, import reachability or runtime calls. The document
+explicitly marks the overall application composition incomplete.
 
 ## Boundaries and rollback
 
@@ -96,6 +97,31 @@ packages, container layers, development/build dependencies, model weights or
 acquisition data. Complete native/OS/model supply-chain coverage and legal
 clearance remain separate work. The graph does not establish whether a component
 is exploitable in this application.
+
+Several locked wheels carry their own SBOM files under `.dist-info/sboms/`.
+This SBOM does not merge or check them; see
+[recorded native file review](native-inventory.md#publisher-sboms-inside-wheels).
+
+### Minimum-element coverage
+
+The table compares the projected `sbom.cdx.json` with element names from "2026
+Minimum Elements for a Software Bill of Materials" (CISA and partners,
+29 July 2026). It is not a conformance claim.
+
+| Element | Projected document |
+| --- | --- |
+| SBOM data format name and version | Present: `bomFormat`, `specVersion` 1.7 |
+| SBOM version | Present: `version`, always 1 |
+| SBOM tool name and version | Present: `metadata.tools.components` |
+| Component name and version | Present |
+| Component identifiers | PyPI package URL; the application has only a URN |
+| Component licence | Partial: recognized SPDX values; others marked unresolved |
+| Dependency relationship | Declared requirement graph; composition marked incomplete |
+| SBOM author and author signature | Absent; main builds add external provenance only |
+| Timestamp | Absent |
+| SBOM generation context | No `metadata.lifecycles`; source and run identity are properties |
+| Component hash value and algorithm | Absent |
+| Component producer | Absent |
 
 If a build workflow signs these JSON bytes with its provenance job, that is
 provenance signing of the SBOM file. It is not a separate CycloneDX SBOM predicate
@@ -107,23 +133,20 @@ application behavior and stored data remain unchanged. Remove the development
 tool dependency only with a reviewed lockfile update. Retain source-bound prior
 receipts rather than relabeling them as current evidence.
 
-Primary references: [generator usage](https://github.com/CycloneDX/cyclonedx-python/blob/v7.5.0/docs/usage.rst),
-[generator implementation](https://github.com/CycloneDX/cyclonedx-python/blob/v7.5.0/cyclonedx_py/_internal/environment.py)
+Primary references: [generator usage](https://github.com/CycloneDX/cyclonedx-python/blob/v9.0.2/docs/usage.rst),
+[generator implementation](https://github.com/CycloneDX/cyclonedx-python/blob/v9.0.2/cyclonedx_py/_internal/environment.py)
 and [CycloneDX Python library](https://github.com/CycloneDX/cyclonedx-python-lib).
 
 The successor [native ELF inventory](native-inventory.md) is a separate report,
 not additional verified component/version nodes in this Python SBOM. It records
 exact observed files and declared dynamic names while retaining incomplete
 composition. The v3 build receipt binds that report and the
-[two-package notice supplement](security/supplementary-notices.md) alongside the
+[tokenizers notice supplement](security/supplementary-notices.md) alongside the
 Python SBOM and licence review. Their presence does not change the graph's
 marker/extra limitations or clear native/OS/model redistribution obligations.
 
-## CycloneDX Python 8 tooling
+## Generator options
 
-The v8 environment-command change affects omitted interpreter selection with
-`-E`/`-S`. This repository supplies the target interpreter explicitly, keeps
-CycloneDX1.7 output explicit and validates the emitted inventory and dependency
-graph. The development-tool upgrade leaves the runtime/retrieval package records
-and their licence/native evidence unchanged; only the enclosing lock identity
-is refreshed. Installed/native CI remains required on both supported profiles.
+The target interpreter is always passed explicitly and CycloneDX 1.7 output is
+selected explicitly. The generator's `--add-python-runtime` option is not used,
+so the inventory has no component for the Python runtime itself.

@@ -2,8 +2,9 @@
 
 Acquisition supports the explicit `bounded-json-pages/1` contract and the
 [`cisa-kev/1` catalogue mapping](kev-acquisition.md), not a generic provider SDK
-or a Janes integration. Core schema **12**, optional retrieval profile **5**
-and checkpoint format **2** apply. Run the packaged migration before acquisition.
+or a Janes integration. The current core schema, retrieval profile and checkpoint
+format are listed in [STATUS](../STATUS.md#current-contracts). Run the packaged
+migration before acquisition.
 There are no bundled endpoints, credentials or enabled sources. An opt-in
 [single-source service/timer](deployment.md#scheduled-api-profile) is available.
 No operational deployment or provider subscription is implied.
@@ -30,13 +31,27 @@ Do not ingest licensed material whose permitted uses are narrower than this
 instance's existing consumers. Separate rights-domain instances/storage remain a
 future design, not an implemented restriction on downstream use.
 
+The application does not read `robots.txt` or other reservation signals. Checking
+them is part of the operator declaration.
+
 Use distinct source IDs for unrelated collections. A source ID shares the existing
-feed/API schedule, acquisition exclusion lock and history. Changing the profile
-invalidates continuation, validators and freshness; it does not delete old data.
-Do not use feed and API commands concurrently as competing configurations for one
-source ID.
+feed/API schedule, acquisition exclusion lock and history. Do not use feed and API
+commands concurrently as competing configurations for one source ID.
+
+The profile covers the whole validated source object, including `poll_seconds` and
+`freshness_seconds`. Changing any field, other than disabling and re-enabling an
+otherwise unchanged source, discards the continuation, cycle history, freshness
+and stored due time (including a server `Retry-After`). The source is then due
+immediately. Old data is not deleted.
 
 ## Configuration and command
+
+The configuration file is limited to 64 KiB and must be a regular file without a
+final symlink. File refusals reuse the model configuration codes, so they do not
+indicate a model problem: `MODEL_CONFIGURATION_UNAVAILABLE` (missing, unreadable or
+symlink), `MODEL_CONFIGURATION_TOO_LARGE` and `MODEL_CONFIGURATION_INVALID` (not a
+regular file). A file that fails validation reports
+`INVALID_CONFIGURATION_OR_INPUT`.
 
 The following endpoint is deliberately non-operational. Replace it only in private
 operator configuration with an authorized contract-compatible endpoint.
@@ -62,8 +77,8 @@ operator configuration with an authorized contract-compatible endpoint.
 `auth.kind` supports `none`, `bearer`, `api-key` and
 [`oauth-client-credentials`](oauth-acquisition.md). Authentication requires a
 credential reference and a non-`public` context identifier. The context identifies
-the operator's authentication scope/version; it is not a secret. API keys support
-only the fixed `X-API-Key` or `apiKey` header names. Arbitrary destinations, header
+the operator's authentication scope/version; it is not a secret. For `api-key`, set
+`auth.header` to `X-API-Key` (default) or `apiKey`. Arbitrary destinations, header
 names, query credentials, other OAuth flows and interactive sign-in are unsupported.
 OAuth additionally requires the private `auth.oauth` object; existing static modes
 refuse that object and omit it from serialization, preserving their profile hashes.
@@ -79,9 +94,10 @@ network/parser/admission deadline is greater than zero and at most 120 s,
 default 60 s. Remaining time is checked between documents and before page acceptance,
 with SQL statement/lock timeouts. Filesystem durability, database finalization and
 failure recording can extend total wall time; this is not a hard process deadline. `--restart` explicitly discards the current private continuation/history, clears
-freshness and makes the source due before beginning a new cycle. It preserves
-accepted historical documents and may refetch already observed records. Use it
-only after reconciling an expired cursor, cycle limit or changed upstream contract;
+freshness and makes the source due (overriding a server `Retry-After`) before
+beginning a new cycle. It preserves accepted historical documents and may refetch
+already observed records. Use it only after reconciling an expired or repeated
+cursor (`API_CURSOR_LOOP`), cycle limit or changed upstream contract;
 it does not establish that the abandoned cycle was complete. Without `--restart`,
 the durable schedule and continuation remain authoritative. `poll_seconds` is
 60–86400, independently of `freshness_seconds` (60–31536000). Disabled and
@@ -114,7 +130,9 @@ characters. An empty items list is valid and does not imply deletion.
 The parser runs in a subprocess with an environment stripped of caller secrets,
 CPU/address-space/output/file-descriptor limits, an eight-second-or-remaining
 wall timeout and a 16 MiB output bound. This is resource containment, not a
-filesystem/network sandbox against a compromised process with the same UID.
+filesystem/network sandbox against a compromised process with the same UID. A
+parser timeout reports `API_PARSE_TIMEOUT`. Every other parser failure (invalid
+page, result limit, crash or resource kill) reports `API_PARSE_FAILED`.
 
 ## Progress, failure and recovery
 
@@ -143,16 +161,32 @@ provider account or authorization scope changes.
 Failures retain committed progress and fixed diagnostic codes. Authentication,
 entitlement, redirect, media/schema, size, cursor and transport failures remain
 explicit. HTTP 429/503 may extend the reserved due time using bounded validated
-`Retry-After`; otherwise existing exponential per-source backoff applies. There
+`Retry-After`; otherwise existing exponential per-source backoff applies. The API
+collector applies the same seven-day cap as the
+[feed collector](scheduled-acquisition.md#server-requested-retry-delays) but does
+not report `SOURCE_RETRY_AFTER_CAPPED`: the run records `SOURCE_HTTP_ERROR`. There
 is no sleep/retry loop, provider-wide quota, charging ledger, watermark or deletion
-reconciliation. A source stuck at the cycle cap requires operator reconciliation and an explicit
-`--restart` if a new cycle is intended; no implicit reset skips the unresolved cycle.
+reconciliation.
+
+A repeated cursor (`API_CURSOR_LOOP`) or the cycle cap (`API_CYCLE_PAGE_LIMIT`)
+leaves the stored continuation in place, so later ticks fail again. Reconcile with
+the provider and use `--restart` if a new cycle is intended. No implicit reset
+skips the unresolved cycle.
+
+Two kinds of item pass the parser but cannot be stored: a NUL character in `title`
+or `text`, and distinct words that exceed PostgreSQL's 1,048,575-byte full-text
+index limit (possible below the 1,000,000-character cap, for example in a long list
+of hashes). Both report `API_BACKEND_FAILURE`. The whole page rolls back and the
+cursor does not advance, so ticks keep failing while the provider serves that item,
+also after `--restart`. Check the provider's data before treating this code as a
+database outage. Tracked in the [backlog](implementation-backlog.md).
 
 Checkpoints are private and include this state. Restore clears every API cursor,
 profile hash, page counter and cursor history, disables sources and requires
-operator reconciliation before collection. Exact published core 4–10 pairs retain
-explicit adoption rules. Core 11 is not backward compatible with older binaries;
-retain the matching database/evidence checkpoint when rolling back.
+operator reconciliation before collection. Older published core/profile pairs are
+adopted only as listed in [recovery](recovery.md). `migrate` and `collect-api` refuse
+a database with a newer core history; retain the matching database/evidence
+checkpoint when rolling back.
 
 ## Credential custody
 
@@ -209,6 +243,6 @@ records the passing disconnected two-LTS service path at its named revision. A
 parser, unit or synthetic service pass does not establish actual provider operation.
 
 Provider schemas beyond the bounded KEV mapping, other pagination, documented search POSTs, OAuth beyond client credentials, mTLS,
-signed requests, compressed documents, HTML/JSON-LD, JavaScript rendering,
+signed requests, compressed responses, HTML/JSON-LD, JavaScript rendering,
 webhooks/streaming, paid queries, source qualification, rights-domain enforcement,
 query-disclosure policy and broader real-provider acceptance remain outstanding.

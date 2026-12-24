@@ -19,3 +19,21 @@ Disable the remote profile and revoke its credentials/sessions while preserving 
 
 ## Verification
 R56-R58; E49-E51. No implementation evidence yet.
+
+## Successor context (2026-12-24)
+
+MCP specification 2026-07-28 is current and has no protocol-level sessions. A
+remote profile targeting it authorizes every request and binds any
+server-issued cross-call handle to the principal and workspace. It does not treat
+possession of a handle as authentication. The session wording above (bounded
+sessions, cross-session checks, session revocation) applies only if an earlier
+revision that has HTTP sessions, such as 2025-11-25, is deliberately served over
+HTTP. Whether to serve or refuse such clients is an open choice to record before
+implementation.
+
+The resource-server scope also includes Protected Resource Metadata (RFC 9728),
+audience-bound tokens (RFC 8707), no token passthrough, origin and
+`Mcp-Method`/`Mcp-Name` header validation, rate limits, revocation and disable.
+This record stays proposed. The shipped server is stdio only and has no remote
+transport; its stdio support for 2025-11-25 clients does not decide the HTTP
+choice.

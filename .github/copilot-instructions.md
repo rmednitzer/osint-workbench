@@ -19,5 +19,9 @@ do not resynchronize another agent's active verification environment.
 Run the relevant CONTRIBUTING.md checks. Distinguish checkout, installed-wheel,
 native integration and semantic-quality evidence. Missing mandatory dependencies
 are not a passing integration test. Do not alter published migrations, weaken
-checks, bypass protection or enable automerge to make a PR pass. Keep STATUS and
-runbooks current; historical receipts retain their original revision.
+checks, bypass protection or enable automerge to make a PR pass. Keep STATUS,
+runbooks and the backlog current; historical receipts retain their original revision.
+
+Commit metadata follows the approved identities and the attribution ban in
+AGENTS.md. Commits authored by the Copilot cloud agent do not pass that check; see
+[the maintenance policy](../docs/repository-maintenance.md#reproducible-copilot-development-setup).

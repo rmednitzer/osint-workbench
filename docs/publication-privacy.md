@@ -83,6 +83,29 @@ These checks cannot establish identity ownership or detect every encoding or
 way of assembling an address. Source fixtures and commit identities have
 different requirements. Use synthetic data for tests.
 
+Some Git clients and tools add co-author or attribution trailers, footers or
+session links by default. Remove them before committing. In commit messages, the
+required check reports an unapproved address as `metadata-email` and a link to an
+unlisted host as `unclassified-url`.
+
+## External links and credential patterns
+
+In source scans, an external `http` or `https` link passes only in files under
+`docs/` or named `LICENSE`, and only for a host in `DOCUMENTATION_HOSTS` in
+[the checker](../scripts/check_publication.py). Commit messages and planned
+messages use the same host list. The only other exceptions are a few fixed
+entries in the checker (for example the lock file and test fixtures) and hosts
+ending in `.invalid`. Root Markdown files and `.github` files therefore cite by
+name and link to a page under `docs/`.
+
+Credential matching is a small set of patterns: RSA, EC, OpenSSH and unlabelled
+private-key headers, `sk-` keys, `ghp_`, `gho_`, `ghu_`, `ghs_` and `ghr_`
+tokens, and AWS access key IDs with the `AKIA` prefix. It does not detect
+fine-grained GitHub tokens (`github_pat_`), the current longer form of `ghs_`
+tokens, encrypted, DSA or PGP private-key headers, or most other secret formats
+(SEC-4 in the [backlog](implementation-backlog.md)). A clean scan is not evidence
+that a file holds no secret.
+
 ## Protect a new clone
 
 Git does not copy local settings or client hooks from a remote repository.
@@ -97,6 +120,18 @@ cd osint-workbench
 git rev-parse --verify 'refs/remotes/origin/main^{commit}'
 ```
 
+An existing or hosted checkout needs three checks before installation, because
+the refusal message does not say which one failed:
+
+- If `git rev-parse --is-shallow-repository` prints `true`, run
+  `git fetch --unshallow origin` first.
+- Unset `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and
+  `GIT_COMMITTER_EMAIL` in the shell that installs and commits. They override the
+  clone's identity. `install` and `verify` require `Automated Contributor
+  <automation@example.invalid>` for both roles.
+- Run `install` and `verify` from the main working tree. Both refuse a linked
+  worktree.
+
 Confirm that the displayed commit is already public and trusted. Set
 `PUBLIC_BASE` to that full ID. Never use an unpublished tip as the exclusion
 boundary. In an existing clone, do the same check from the repository root.
@@ -109,6 +144,8 @@ python3 -I scripts/guard_commits.py verify --base "$PUBLIC_BASE"
 Installation sets the clone's Git name and email if absent. It refuses competing
 local identities, alternate hook paths and conflicting hook files. It installs
 private copies of the reviewed scripts and base in `.git/hooks/ow-publication`.
+It writes these before it checks the effective identity, so a refused `install`
+can leave the hooks active. Fix the cause and run `install` again.
 The three executable hooks use that snapshot and the installer's Python
 interpreter. Checking out a branch cannot replace those copies. No network
 access, account update or global Git configuration change is part of setup.
@@ -159,6 +196,11 @@ address GitHub will use next. Verify the resulting objects.
 CI checks new history, including the test merge on PRs, and scans PR title and
 body data directly from the event file. PR edits repeat the check. The
 workflow does not request the owner's private account data.
+
+The PR text scan checks addresses, credential patterns and private values but
+ignores links, so it does not detect session or tool links. Run `--message-file`
+on the planned title and body before submitting; see
+[preflight](#preflight-planned-public-messages).
 
 ### Review a single test merge
 

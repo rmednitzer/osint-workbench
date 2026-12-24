@@ -58,3 +58,9 @@ item reuse, explicit retrieval exclusions and remote accounting/settlement
 10/retrieval 4, with checkpoint format 2; only exact supported historical pairs
 have adoption paths. Follow the current [recovery runbook](../recovery.md),
 not an earlier record's schema numbers, and retain independent current policy.
+
+## Successor context (2026-12-24)
+
+The core 10/retrieval 4 pair named in the 2026-10-18 note above is no longer
+current. [STATUS](../../STATUS.md#current-contracts) lists the current versions;
+the [recovery runbook](../recovery.md) lists the supported adoption paths.

@@ -99,8 +99,8 @@ weights or acquisition data. The separately verified [CycloneDX Python SBOM](sbo
 profile coverage. The [native inventory](native-inventory.md) adds exact
 recorded ELF-file identity and declared dynamic names; it does not resolve the
 complete native component graph. The [notice supplement](security/supplementary-notices.md)
-supplies two separately retained upstream licence texts. All these mechanisms
-explicitly retain incomplete native/OS/model composition
+supplies one separately retained upstream licence text (tokenizers). All these
+mechanisms explicitly retain incomplete native/OS/model composition
 and unresolved redistribution obligations. They do not close those broader outcomes. Inventory scope
 also depends on correctly preparing the dedicated environment; the script cannot
 infer why a distribution was installed. Remove the workflow invocation and its
@@ -112,19 +112,23 @@ behavior and stored data are unaffected.
 The foundation matrix uploads each successfully tested distribution pair and
 verified v3 receipt and four supplementary files as a separate `build-evidence-` artifact, retained for 30 days.
 A failed test or publication scan prevents that upload. PR receipts identify the
-synthetic merge checkout; they are not signed main builds.
+synthetic merge checkout; they are not signed main builds. Artifacts expire after
+their retention period, and GitHub also deletes old workflow runs; see
+[evidence retention](repository-maintenance.md#evidence-retention).
 
-A separate job runs only after a successful push to protected main and all native
-matrix legs. It downloads only this run's artifacts, does not check out or execute
-repository code, and signs distributions, receipt files and supplementary file bytes with the SHA-pinned
-`actions/attest` action. Only that job has OIDC/attestation write permissions. Its
-portable Sigstore bundle is retained separately for 30 days; public attestations
-are also registered with GitHub and public Sigstore transparency infrastructure.
-Those records can be permanent. Only public source/artifact identities belong in
-them. Neither mechanism publishes a package release. Signing the SBOM JSON with this
-provenance predicate is not a separate CycloneDX SBOM-predicate attestation.
-Historical v1 and v2 receipts retain their original scope and source; v3 does
-not retroactively attach reports to older builds.
+A separate job runs only after a successful push to protected main, once every
+required job has passed (repository policy, Renovate policy, both installed
+matrix legs, and the advisory audit and Compose acceptance). It downloads only
+this run's artifacts, does not check out or execute repository code, and signs
+distributions, receipt files and supplementary file bytes with the SHA-pinned
+`actions/attest` action. Only that job has OIDC/attestation write permissions.
+Its portable Sigstore bundle is retained separately for 30 days; public
+attestations are also registered with GitHub and public Sigstore transparency
+infrastructure. Those records can be permanent. Only public source/artifact
+identities belong in them. Neither mechanism publishes a package release.
+Signing the SBOM JSON with this provenance predicate is not a separate CycloneDX
+SBOM-predicate attestation. Historical v1 and v2 receipts retain their original
+scope and source; v3 does not retroactively attach reports to older builds.
 
 Verify a downloaded distribution using the GitHub CLI, and inspect the returned
 source revision and workflow identity against the intended reviewed main run:
@@ -137,6 +141,37 @@ A valid signature binds the artifact digest to the identified workflow; it does
 not prove that code is vulnerability-free, that every dependency has a reviewed
 licence, or that the inventory is a complete SBOM. Preserve the artifacts and
 bundle elsewhere if a release needs retention longer than this CI policy.
+
+Receipts bind the run attempt. A rerun of failed jobs that does not rebuild both
+matrix legs is therefore refused: `attest-builds` or `verify-download` sees
+receipts from an earlier attempt. Unverified: a full rerun of the same run has
+not been exercised. Artifact names carry no attempt suffix, so its uploads can
+collide with those of the earlier attempt. A new push to `main` starts a new run
+with its own artifacts.
+
+## Provenance scope
+
+A successful push to protected main signs build provenance with `actions/attest`
+on a GitHub-hosted runner. This is consistent with the SLSA Build Level 2
+description as
+[GitHub documents it for artifact attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations).
+GitHub words that description against SLSA v1.0; the current specification is
+SLSA v1.2. This is not a conformance assessment. The following are not provided:
+
+- Build Level 3. Distributions are built in the reusable
+  `installed-profile.yml` workflow, but a separate job in `ci.yml` attests the
+  downloaded artifacts. The signing workflow is not an isolated builder.
+- A build isolated from shared caches. The job that builds the distributions
+  restores the GitHub Actions uv cache (the `setup-uv` default).
+  `--require-hashes` does not re-hash a build backend already unpacked in that
+  cache (observed in a local probe with uv 0.14.0, the version CI pins). Misuse
+  needs code that already runs in a main-scope job and writes the entry first;
+  the normally pruned cache does not hold the unpacked backend. Tracked in the
+  [backlog](implementation-backlog.md).
+- Provenance for PR, manual or Python 3.13 compatibility artifacts.
+- Any claim above SLSA Source Level 1. No source provenance attestations are
+  issued for this repository.
+- A package release. Signed artifacts are retained CI outputs only.
 
 
 ## Verify a downloaded complete build

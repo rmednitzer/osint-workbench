@@ -12,7 +12,7 @@ from a universal Python wheel or an available dependency wheel.
 Python 3.14 is not the application's minimum and is not required on Ubuntu 24.04.
 Use each LTS release's distribution-maintained system interpreter: Python 3.12 on
 24.04 and Python 3.14 on 26.04. The Ubuntu `python3` package catalogues were
-rechecked on 2026-10-19. Supporting 3.14 is necessary to accept the default 26.04
+rechecked on 2026-12-24. Supporting 3.14 is necessary to accept the default 26.04
 interpreter; requiring 3.14 everywhere would unnecessarily replace the 24.04
 runtime. Keep the package bound `>=3.12,<3.15` and the 3.12 language target.
 
@@ -27,13 +27,64 @@ sudo /usr/bin/python3 -m venv /opt/osint-workbench/venv
 ```
 
 Install the reviewed locked dependencies and application wheel into this venv
-under the [deployment procedure](deployment.md#scope-and-authority). Do not alter
-`/usr/bin/python3`, use interpreter alternatives to replace it, or install Python
-packages into the system environment. This is native Linux execution in a venv;
+with the
+[deployment commands](deployment.md#install-the-wheel-and-locked-dependencies).
+Do not alter `/usr/bin/python3`, use interpreter alternatives to replace it, or
+install Python packages into the system environment. This is native Linux execution in a venv;
 no container or separate managed interpreter is required for the reference service.
 The two required CI profiles below verify native LTS compatibility; they do not impose Python 3.14
 on 24.04. Optional native inference dependencies still need their declared
 artifacts and acceptance; creating a venv does not install the complete stack.
+
+## PostgreSQL and pgvector minimum versions
+
+The application does not check either version. Check them yourself.
+
+| Component | Minimum | Reason |
+| --- | --- | --- |
+| PostgreSQL | 18.7 in the 18 series | CVE-2026-120150 and CVE-2026-120151: a database user with low privileges can execute arbitrary code. Fixed in 18.7 |
+| pgvector, for optional retrieval | 0.8.2 | CVE-2026-3172: buffer overflow in parallel HNSW index build in 0.6.0 to 0.8.1. It can disclose data |
+
+The application uses exact scans and builds no HNSW index. Any database user who
+can build one is still exposed. The pinned CI image carries PostgreSQL 18.7 and
+pgvector 1.0.0.
+
+The Ubuntu archives do not meet these minimums in every case (checked
+2026-12-24). 24.04 ships only PostgreSQL 16, so PostgreSQL 18 there needs the PGDG
+repository or another reviewed source. 26.04 ships PostgreSQL 18.7. The archive
+pgvector packages are 0.6.0 on 24.04 and 0.8.1 on 26.04. Ubuntu listed
+CVE-2026-3172 as not yet triaged for both. Build or obtain 0.8.2 or later from a
+reviewed source. Rebuild a self-built pgvector against PostgreSQL 18.7 or later,
+because 18.7 requires rebuilt C extensions for its full protection.
+
+```sql
+SHOW server_version;
+SELECT extversion FROM pg_extension WHERE extname = 'vector';
+```
+
+`extversion` is the version recorded in the database catalogue, not the installed
+binary. Check the installed package or build version as well.
+
+### Upgrade order
+
+A checkpoint records the PostgreSQL major version and, with retrieval, the
+pgvector `extversion`. Restore refuses a different value with
+`RECOVERY_SCHEMA_MISMATCH`. A minor PostgreSQL update does not change this check.
+A pgvector update does.
+
+1. [Stop all units and clients](deployment.md#stop-upgrade-and-rollback).
+2. Take a checkpoint and current policy export with the old versions. Keep the
+   old packages available.
+3. Install PostgreSQL 18.7 or later and pgvector 0.8.2 or later. Restart
+   PostgreSQL.
+4. In each database that has the extension, run `ALTER EXTENSION vector UPDATE;`
+   as its owner or a superuser. Repeat the version checks.
+5. Take a new checkpoint and test its restore before relying on it.
+6. Start manual runs and timers again as in
+   [stop, upgrade and rollback](deployment.md#stop-upgrade-and-rollback).
+
+Checkpoints from before a pgvector update restore only into an isolated target
+that runs the old extension version. See [recovery](recovery.md).
 
 ## Required verification profiles
 
@@ -110,7 +161,12 @@ MCP and retained-state migrations are exercised across the runtime matrix.
 Optional CPU retrieval dependencies must resolve to reviewed compatible artifacts.
 Their availability is not pretrained model-quality or performance evidence.
 Python 3.15 requires a separate compatibility decision; a new upstream release
-does not silently extend this support range. See [ADR-0035](adr/0035-python-ubuntu-runtime-support.md).
+does not silently extend this support range. CPython 3.15.0 is a final release
+(2026-10-09), and 3.15.3 was current on 2026-12-24. It is not supported. The
+dependency probe of 2026-10-19 failed because the then locked `onnxruntime`
+1.31.0 had no CPython 3.15 wheel. The locked 1.32.0 has none either (checked
+2026-12-24). The bound stays `<3.15`. See
+[ADR-0035](adr/0035-python-ubuntu-runtime-support.md).
 
 ## Maintenance and rollback
 

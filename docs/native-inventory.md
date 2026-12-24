@@ -104,6 +104,17 @@ to the current 47 distribution components and retains its incomplete composition
 marker. Older source-bound receipts may describe the preceding 49-component
 profile; they are not current inventory evidence.
 
+## Publisher SBOMs inside wheels
+
+Several locked wheels ship publisher SBOM files under `.dist-info/sboms/`
+(PEP 770). In the CPython 3.12 x86_64 runtime and retrieval environment these are
+cryptography (including its OpenSSL), filelock (no components), hf-xet,
+psycopg-binary, pydantic-core, rpds-py and tokenizers. No check here retains,
+verifies or audits them. They are unverified publisher declarations and can be partial: the
+psycopg-binary file lists none of the libpq, OpenSSL, Kerberos or OpenLDAP
+libraries that the wheel bundles. NumPy and ONNX Runtime ship none. Do not treat
+these files as closing the native inventory or as advisory coverage.
+
 Rollback removes the native review invocation and corresponding supplementary
 artifact handling. Application behavior and stored data are unaffected. Preserve
 prior source-bound receipts; do not relabel them as current results.

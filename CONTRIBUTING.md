@@ -13,7 +13,8 @@ probes are separate from merge/signing requirements; see
 [runtime support](docs/runtime-support.md).
 The commands below use 3.12; reproduce the relevant CI profile with its interpreter.
 PostgreSQL integration targets PostgreSQL 18 with pgvector. Use the uv version
-pinned in the workflow when reproducing CI.
+pinned in the workflows. An older uv can rewrite `uv.lock` in an earlier lock
+revision, which changes the hash that both evidence policies record.
 
 ```sh
 uv sync --locked --extra retrieval --python 3.12
@@ -30,6 +31,14 @@ The checkout suite is a development check, not installed-artifact acceptance.
 Existing interpreters are preferable for review. Do not synchronize/install into
 another task's active environment; `uv run` can silently replace an installed wheel
 with the editable checkout. Record unavailable integration separately from passes.
+
+Two host conditions affect local results:
+
+- `tests/test_address_fallback.py` binds the IPv6 loopback address and fails on a
+  host or container without IPv6. Hosted CI provides it.
+- Several native tests use the default inference lock, one file per user in `/tmp`.
+  Another local inference process of the same user makes them fail with
+  `INFERENCE_BUSY`. Set `OW_INFERENCE_LOCK` to a private path for each concurrent run.
 
 ## Proportional test design
 
@@ -79,30 +88,41 @@ uv pip install --python "$ow_verify_dir/bin/python" --no-deps dist/*.whl
 ```
 
 Keep this environment unchanged until verification ends. Identify wheel/sdist and
-uv.lock with SHA-256. Each new clone needs the
-[local identity and hook setup](docs/publication-privacy.md#protect-a-new-clone)
-before the first commit. Use only the approved identities in branch history.
-Leave existing history intact.
+uv.lock with SHA-256.
 
 ## Full native integration
 
 The required gate is orchestrated by [.github/workflows/ci.yml](.github/workflows/ci.yml)
 and executes the same-commit [installed-profile workflow](.github/workflows/installed-profile.yml).
 It explicitly prepares source with `scripts/prepare_native.py`, verifies its
-archive digest, and builds the native CPU server with the exact flags in CI.
-This separate preparation requires network access; package imports and tests do
-not fetch it implicitly. Reuse a verified owned build by setting
+archive digest, and builds the native CPU server with the exact flags in the
+workflow step `Prepare pinned native CPU test dependency`. Copy the commands from
+there. This separate preparation requires network access; package imports and tests
+do not fetch it implicitly. Reuse a verified owned build by setting
 `OW_TEST_LLAMA_BIN` to its `llama-server` executable.
 
-Set `OW_TEST_ADMIN_DSN` privately to an isolated disposable database named
-`ow_test`. Its fixture administrator must be able to create/drop the randomly
-named `ow_test_restore_` databases owned by the recovery harness. Never use an
-operational database, data volume or fleet runner.
+Set `OW_TEST_ADMIN_DSN` to an isolated disposable database named `ow_test`; the
+fixtures refuse any other name. The administrator must be able to create/drop the
+randomly named `ow_test_restore_` databases owned by the recovery harness. Never use
+an operational database, data volume or fleet runner. With Docker, start the same
+image as CI on the loopback interface:
 
 ```sh
-# OW_TEST_ADMIN_DSN and OW_TEST_LLAMA_BIN must already name disposable fixtures.
+ow_image=$(grep -o 'pgvector/pgvector:[^ ]*' .github/workflows/installed-profile.yml)
+docker run --rm --detach --name ow-test-db --publish 127.0.0.1:5432:5432 \
+  --env POSTGRES_DB=ow_test --env POSTGRES_PASSWORD=ci-fixture-only "$ow_image"
+export OW_TEST_ADMIN_DSN=postgresql://postgres:ci-fixture-only@127.0.0.1:5432/ow_test
+```
+
+```sh
+# OW_TEST_LLAMA_BIN must already name the verified llama-server build.
 OW_TEST_RETRIEVAL=1 "$ow_verify_dir/bin/python" -m pytest --require-integration --import-mode=importlib
 ```
+
+`--require-integration` enforces only `OW_TEST_ADMIN_DSN`. Without
+`OW_TEST_LLAMA_BIN` or `OW_TEST_RETRIEVAL=1` the native generation or vector tests
+are skipped and the run still succeeds. Check the skip summary; a run with such
+skips is not full integration. Remove the fixture with `docker stop ow-test-db`.
 
 Missing mandatory native dependencies are not passes. ONNX/GGUF fixtures establish
 execution contracts, not pretrained quality. GPU, real provider, operational
@@ -115,7 +135,9 @@ guarded manual workflow requires an explicitly selected disposable GitHub runner
 `scripts/check_repository.py` checks tracked and new nonignored local Markdown links/headings, agent
 bridges and immutable action/image references. It also compares STATUS's explicit
 current schema/profile/checkpoint versions with source declarations, and its
-ADR/requirement/scenario counts with the actual numbered registers. This uses
+ADR/requirement/scenario counts with the actual numbered registers. Both evidence
+policies must record the SHA-256 of the current `uv.lock`; review the selected wheels
+before updating either value. The checks use
 standard-library AST parsing without importing application dependencies; historical
 receipt counts remain independent. It does not validate external link
 availability, prose truth, every Markdown construct or full workflow semantics.
@@ -136,6 +158,8 @@ Run `.venv/bin/python scripts/check_publication.py --local` before sharing
 changes. This also scans staged blobs, filenames and nonignored new files
 with redacted locations. Repeat with `--artifacts dist` after the build.
 See [local preflight](docs/publication-privacy.md#local-source-preflight).
+The scan admits only the top-level paths and files it lists. A new root file or a
+nonignored file under `.claude/` therefore fails with `local-input-refused`.
 Maintainers may set
 `OW_PRIVATE_DENYLIST` to an external private JSON array for additional exact-value
 checks; never commit or upload that file. Scan new Git metadata with an explicit
@@ -154,13 +178,15 @@ Python 3.12, independently of the native runtime matrix.
 
 The same command runs every Ruff `S` security rule against application Python
 source under `src/osint_workbench`. Exact line-level exemptions document reviewed
-heuristics: the fixed-interpreter parser subprocess, the descriptor-anchored
-inference lock protocol's intentional `/tmp` default, and SQL fragments selected
-only from internal constants in retrieval and cloud accounting. Review the
-adjacent rationale when changing any exempted operation; do not broaden its
-inputs. There are no file-wide security exemptions. The predictable
-lock still assumes a trusted service account; static analysis does not establish
-filesystem isolation, safe subprocess inputs or SQL authority by itself.
+heuristics: the two fixed-interpreter parser subprocesses (feed/HTML and API), the
+descriptor-anchored inference lock protocol's intentional `/tmp` default and its
+check of that parent directory, and SQL fragments selected only from internal
+constants in retrieval and cloud accounting. Review the adjacent rationale, or the
+code around an exemption that has none (SEC-14), when changing any exempted
+operation; do not broaden its inputs. There are no file-wide security exemptions.
+The predictable lock still assumes a trusted service account; static analysis does
+not establish filesystem isolation, safe subprocess inputs or SQL authority by
+itself.
 
 Every invocation also runs two disposable negative controls through the actual
 tools: an incorrect assignment inside an untyped function must fail mypy, and
@@ -180,10 +206,45 @@ or evidence hashes must fail until their actual wheel texts are reviewed.
 The [native policy](docs/security/native-components.md) also requires review of
 the complete recorded ELF file set and bytes for supported standard ABIs.
 Verify [supplementary notices](docs/security/supplementary-notices.md) independently;
-the two upstream texts do not establish complete native notices or source
-compliance. Do not copy new hashes merely to obtain green CI. CI retains the tested
+the supplement carries one missing upstream text and does not establish complete
+native notices or source compliance. Do not copy new hashes merely to obtain green CI. CI retains the tested
 distributions, receipts and four supplementary files for 30 days. Main-push signing
 runs separately with no repository code execution; PR artifacts remain unsigned.
+
+## Documentation changes
+
+Change the affected document together with the behavior it describes.
+
+| Information | Where it belongs |
+| --- | --- |
+| Implemented and tested scope | [STATUS](STATUS.md) |
+| Unfinished work, its priority and closure evidence | [Backlog](docs/implementation-backlog.md) |
+| Procedures, limits and errors of current behavior | The runbook in the [documentation map](docs/documentation-map.md) |
+| Commands, credentials and exit status | [Command reference](docs/command-reference.md) |
+| A design decision with alternatives | A new [ADR](docs/adr/README.md), plus its index row |
+| A dated observation or test result | A new file in `docs/testing/` with the tested revision |
+
+- Do not rewrite historical receipts, dated reviews or original ADR text. Append a
+  dated successor note. Published SQL files are immutable including their comments.
+- A receipt must contain the facts it relies on. A link to a hosted run is not
+  durable evidence; see [evidence retention](docs/repository-maintenance.md#evidence-retention).
+- External URLs are allowed only in files under `docs/` and in LICENSE, to hosts in
+  `DOCUMENTATION_HOSTS` of `scripts/check_publication.py`. Cite other sources by title
+  or identifier. Hosts ending in `.invalid` pass in any file, so use them in code and
+  fixtures. Names ending in `.internal`, `.lan` or `.local` are reported as internal
+  domains.
+- README.md is packaged as wheel metadata, so an edit changes reviewed evidence.
+  Follow the [wheel review](docs/security/dependency-licences.md#review-a-changed-application-wheel):
+  it updates the licence policy and the native policy with a dated receipt.
+
+## Commit identity
+
+Each new clone needs the
+[local identity and hook setup](docs/publication-privacy.md#protect-a-new-clone)
+before the first commit. Use only the approved identities in branch history and leave
+existing history intact. CI rejects commits and co-author trailers with any other
+address, including the defaults that coding assistants add. Omit tool attribution
+and session links from commits, PR text and merge messages.
 
 ## Review and merge
 
@@ -193,6 +254,8 @@ never authorizes an address in branch history or the final merge.
 Use the [PR template](.github/pull_request_template.md). Require current
 `repository-policy`, `renovate-policy`, `installed-artifact` and `acceptance` checks before merge.
 The `installed-artifact` aggregate requires every native matrix leg to succeed.
+A separate ruleset on `main` also requires
+[CodeQL results](docs/repository-maintenance.md#hosted-security-analysis).
 Use merge commits to retain tested source SHAs and their evidence ancestry. A solo
 maintainer does not need a fictitious second-person approval, but remains
 responsible for reviewing code, dependencies and failure evidence. Do not bypass
@@ -203,20 +266,18 @@ scope and receipts, adding explicit successor notes. Requirements and full targe
 acceptance scenarios remain open until their complete evidence exists. Follow
 the branch lifecycle in AGENTS.md and verify remote merge/post-merge outcomes.
 
-
 ## CI run ownership
 
-The PR-validation workflows updated here coalesce first attempts for the same PR.
-Manual reruns use separate run-ID/attempt groups, so rerunning an old revision
-cannot cancel or replace current-head validation. Non-PR invocations also use
-unique run-ID/attempt groups to preserve each revision's evidence.
+First attempts of the PR-validation workflows coalesce per PR: a new commit cancels
+the first attempt that still runs for the previous one. Manual reruns and non-PR runs
+use separate run-ID/attempt groups, so rerunning an old revision cannot cancel or
+replace current-head validation and every revision keeps its own evidence.
 GitHub does not guarantee chronological ordering of initial attempts: a late event
 can still interrupt another initial attempt. Required checks bind to the current
 head; a cancelled current-head check needs a successful rerun before merge.
-Explicit diagnostic/publication serialization in other workflows remains separate. Reusable
-workflows have distinct file prefixes to avoid cancelling a caller or sibling.
-Cancelling an obsolete PR run is not a successful check; the current head still
-needs all required results. Revision identity and signing gates remain separate.
-Publication workflows retain their existing serialization and cache isolation.
-Revert this repository's workflow change to restore the earlier scheduling;
-no service deployment or application-data migration is involved.
+Cancelling an obsolete PR run is not a successful check.
+
+Reusable workflows have distinct group prefixes, so they do not cancel their caller
+or a sibling. The manual service/encoder diagnostic runs one at a time per ref and
+profile. A new optional Python compatibility run replaces an older one for the same
+ref and profile. Revision identity and signing gates are separate from this scheduling.

@@ -134,3 +134,13 @@ Primary interfaces checked 2026-10-19:
 [Ollama compatibility](https://docs.ollama.com/api/openai-compatibility),
 [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs),
 [vLLM structured outputs](https://docs.vllm.ai/en/stable/features/structured_outputs/).
+
+## Successor context (2026-12-24)
+
+The "Writer worker" in the diagram above is no longer a writer login.
+[ADR-0064](0064-security-scan-control-boundaries.md) requires extraction to use
+`OW_ENRICHMENT_DSN`, a login holding only `ow_local_enricher` with a `local` row
+in `ow.worker_kinds`. Only enqueue still uses the operator's `ow_writer` login.
+[ADR-0063](0063-supervised-local-api-enrichment.md) adds the bounded `enrich work`
+command and an optional timer. See the
+[local API runbook](../local-inference-api.md).

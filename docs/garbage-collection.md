@@ -75,11 +75,78 @@ Scanning is streaming and limited to 10,000 total directory entries (shards coun
 too), 100,000 distinct references and 64 MiB of candidate data. Objects are bounded
 to 20 MiB; apply accepts a plan envelope of at most 8 MiB. These limits do not
 establish a whole-command wall-clock deadline. Unexpected names, staging leftovers,
-symlinks, hardlinks, non-regular files, cross-device objects and integrity mismatches require investigation; no
-implicit cleanup of those entries occurs. Recent/future-dated objects are retained.
+symlinks, hardlinks, non-regular files, cross-device objects and integrity
+mismatches require investigation; no implicit cleanup of those entries occurs.
+For staging leftovers, follow [abandoned staging files](#abandoned-staging-files).
+Recent/future-dated objects are retained.
 Plans and receipts are created with mode 0600, journals with mode 0700, without
 replacing existing files. Existing parent directory permissions remain the
 operator's responsibility.
+
+These are whole-plan limits, not batch sizes:
+
+- A store with more than 10,000 entries (shard directories and objects together)
+  cannot be planned at any age setting. The store itself admits up to 100,000
+  objects, so it can grow past what GC can plan.
+- More than 64 MiB of eligible candidates fails with `GC_LIMIT_EXCEEDED`. A larger
+  `--minimum-age-seconds` (at most 2678400, which is 31 days) helps only if enough
+  candidates are newer than that age. If more than 64 MiB is older than 31 days, no
+  plan can be made.
+
+## Abandoned staging files
+
+A writer that is killed while storing an object (out of memory, unit timeout, power
+loss) can leave a `.staging-<32 hex>` file in a two-hex shard directory. Until it
+is handled, every new object fails with `EVIDENCE_BUDGET_UNAVAILABLE` and `gc plan`
+fails with `GC_UNEXPECTED_ENTRY`. Storing bytes that already exist still works. No
+command removes these files.
+
+This is a manual change to private evidence. First stop every process that writes
+to the store: `collect`, `collect-api`, `import-text`, `observation record`, their
+timers, and any `restore` or `gc` run. A running writer's staging file looks the
+same as an abandoned one. Work as the account that owns the store.
+
+1. List the entries with link count, inode and type:
+
+   ```sh
+   find "$OW_EVIDENCE_ROOT" -mindepth 2 -maxdepth 2 -name '.staging-*' -printf '%n %i %y %p\n'
+   ```
+
+   Continue only with regular files (type `f`) named `.staging-` plus 32 hex digits.
+2. For each entry with **link count 2**, check which other name shares its inode.
+   Set `ENTRY` to the listed path and `INODE` to its inode number:
+
+   ```sh
+   find "$(dirname "$ENTRY")" -maxdepth 1 -inum "$INODE"
+   ```
+
+   The output must be exactly `$ENTRY` and one 64-hex object. Then remove only the
+   staging name. The object keeps its content.
+
+   ```sh
+   unlink "$ENTRY"
+   ```
+
+   Do not move this name aside on the same filesystem: the object would keep link
+   count 2 and GC would fail with `GC_UNSAFE_OBJECT`.
+3. For each entry with **link count 1**, move it to a private directory outside the
+   store. Set `QUARANTINE` to that directory, which must already exist:
+
+   ```sh
+   mv -n -- "$ENTRY" "${QUARANTINE:?}"/
+   ```
+
+4. Stop and preserve the store if anything else appears: another link count, a
+   second name that is not a 64-hex object in the same shard, or another file type.
+   **Never move, edit or remove a 64-hex object by hand.**
+5. Verify. This must print nothing:
+
+   ```sh
+   find "$OW_EVIDENCE_ROOT" -mindepth 2 -maxdepth 2 \( -name '.staging-*' -o -links +1 \)
+   ```
+
+Restart the producers, and make a new GC plan if you need one. Handle quarantined
+files as private data.
 
 ## Failure and recovery
 
@@ -103,5 +170,6 @@ already irreversible and do not affect retained database evidence.
 Never remove journals merely because an invocation failed. A completion receipt
 is historical evidence of the checked operation, not a continuous absence monitor.
 The separate [SQL purge](retired-record-purge.md) removes eligible retired records;
-it does not extend GC authority. All-copy erasure, backup expiry, staging-file recovery, distributed coordination,
+it does not extend GC authority. All-copy erasure, backup expiry, automated staging-file
+recovery, distributed coordination,
 physical storage sanitization and automatic scheduling remain outstanding.

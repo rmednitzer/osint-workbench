@@ -10,7 +10,7 @@ review baseline; candidate test results must be read from their exact CI revisio
 ## Reference identity and assessment vocabulary
 
 The selected source is OWASP ASVS **5.0.0**, English JSON at the upstream
-`v5.0.0` tag, linked in [S3](../references.md#s3). The retrieved file's SHA-256 is
+`v5.0.0_release` tag, linked in [S3](../references.md#s3). The retrieved file's SHA-256 is
 `bcdbec214d70abcfad9284a31d4f9e5134305831d628aad3aa85d7e26626cb35`.
 The identifiers below were checked against that file. Summaries are deliberately
 short; the versioned source defines the actual requirements.
@@ -36,6 +36,9 @@ Paths in the implementation column are under `src/osint_workbench/`.
 | V1.5.1 | Reject unsafe XML feed parsing | `feed_parser.py`; [entity and malformed-feed cases](../../tests/test_core.py), [native acquisition](../../tests/test_acquisition_audit.py) | Partial. Applicable to the bounded RSS/Atom parser; generic legal XML, archives and PDF are unimplemented and require separate controls. Resource limits do not establish hostile native-parser containment. |
 | V1.5.2 | Decode data into bounded declared types | `api_parser.py`, `contracts.py`, `recovery.py`; [strict API envelopes](../../tests/test_api_parser.py), [core contracts](../../tests/test_core.py), [recovery refusal](../../tests/test_recovery.py) | Partial. Source/wire/checkpoint data cannot select executable object constructors. This is not assurance of all native model formats or third-party transitive deserializers. |
 | V2.2.2 | Enforce validation inside trusted application paths | `mcp_server.py`, `api_acquisition.py`, `cli.py`; [actual MCP protocol errors](../../tests/test_mcp_protocol.py), [API admission](../../tests/test_api_acquisition.py), [operator file admission](../../tests/test_operator_input.py) | Partial. Unknown tools/fields and unsafe bounded inputs are refused before effects in tested paths. Remote authentication and principal/workspace isolation remain unimplemented. Separate reviewer SQL authority is implemented; human independence and deployment custody remain unqualified. |
+| V5.3.2 | Construct evidence file paths from validated digests | `evidence.py`; [digest refusal and symlink boundary, tampering](../../tests/test_core.py) | Partial. Object paths come from a checked SHA-256 digest under the store root. Operator-selected roots, manifests and checkpoint paths remain trusted input with parent-directory custody outside the claim. |
+| V13.2.2 | Least-privilege database accounts per component | `database.py` identity checks and migrations; [reader](../../tests/test_reader_authority.py), [collector](../../tests/test_collector_role.py), [reviewer](../../tests/test_reviewer_authority.py), [worker](../../tests/test_worker_authority.py) authority | Partial. The general `ow_writer` operator capability stays broad. A supervised dispatcher egress boundary, OS account provisioning on real hosts and database administrators are outside these tests. |
+| V16.5.1 | Return fixed error codes to MCP clients | `mcp_server.py`; [backend-failure canary and malformed parameters](../../tests/test_mcp_protocol.py) | Partial. Covers the stdio tool boundary. Other output surfaces are not assessed by this row. |
 
 ### Scoped evidence reads
 
@@ -92,6 +95,10 @@ hosted alerts is an observation, not proof of security. Python/native-file
 inventories and supplementary notices retain incomplete native/OS/model
 composition and unresolved redistribution outcomes.
 
+ASVS V15.1.1 asks for documented risk-based time frames for remediating
+vulnerable components and updating libraries. None are documented, so this
+control is open and not selected above. Choosing them is a maintainer decision.
+
 Before a broader profile or release claim, the maintainer must select its
 applicable controls, identify evidence and residuals, and perform the missing
 verification. In particular: human reviewer independence and credential custody,
@@ -115,3 +122,14 @@ Verification remains revision-bound to installed native tests and independent
 review. This targeted correction and the existing static gates do not establish
 complete coding-standard or ASVS conformance. Broader writer authority, historical
 output qualification and the backlog's hybrid-search expiry race remain open.
+
+Successor note, 2026-12-24:
+[ADR-0060](../adr/0060-expiry-safe-hybrid-pagination.md) closed the hybrid-search
+expiry race named above.
+[ADR-0064](../adr/0064-security-scan-control-boundaries.md) adds separate chunk,
+local enrichment and dispatcher SQL capabilities, exercised by
+[worker authority tests](../../tests/test_worker_authority.py); operator writer
+authority remains broad. [ADR-0068](../adr/0068-domain-observation-history.md)
+observation history adds bounded paths to V1.2.4 and V1.5.2, exercised by
+[observation tests](../../tests/test_observations.py). Historical chunk output
+qualification remains open and ASVS completeness is unchanged.

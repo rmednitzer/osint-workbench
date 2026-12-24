@@ -4,7 +4,7 @@
 
 ## Adopted references and claim limits
 
-Use NIST SSDF SP 800-218 v1.1 as a lifecycle practice reference [S2](../references.md#s2), selected OWASP ASVS 5.0.0 controls as a technical checklist [S3](../references.md#s3), and the chosen MCP specification/SDK security guidance [S4](../references.md#s4). These are engineering inputs, not claims of formal conformance. The initial [control evidence register](control-evidence.md) selects six technical controls from the versioned ASVS text and records bounded implementation/test evidence and unresolved scope. Complete applicability selection, ASVS level assessment, SSDF lifecycle assessment and independent verification remain open. Do not invent clause mappings or call a generic checklist an assessment. No regulatory applicability or certification claim is made.
+Use NIST SSDF SP 800-218 v1.1 as a lifecycle practice reference [S2](../references.md#s2), selected OWASP ASVS 5.0.0 controls as a technical checklist [S3](../references.md#s3), and the chosen MCP specification/SDK security guidance [S4](../references.md#s4). These are engineering inputs, not claims of formal conformance. The initial [control evidence register](control-evidence.md) selects nine technical controls from the versioned ASVS text and records bounded implementation/test evidence and unresolved scope. Complete applicability selection, ASVS level assessment, SSDF lifecycle assessment and independent verification remain open. Do not invent clause mappings or call a generic checklist an assessment. No regulatory applicability or certification claim is made.
 
 ## Coding rules
 
@@ -40,6 +40,12 @@ do not impose a physical deadline on regular-file I/O or sandbox operator files.
 | Build to public repository/artifacts | Tampering/disclosure: secrets, stale scans, malicious dependency | Locked inputs, provenance/manifest review, private scans and digest binding; E16/18 |
 | Operator to recovery | Integrity/availability: wrong-target restore or deletion | Isolated target checks, verified backup pair, reachability validation; E13 |
 
+In the shipped stdio server only the `search_documents` tool description states
+that results are untrusted. The other tools that return source-derived content do
+not say so, and the server sets no tool rate limit or invocation audit log. Treat
+every returned field as untrusted data in the client. The wording is advisory and
+is not a prompt-injection control.
+
 Privacy checks also consider linkability of source selection, identifiability in author/build metadata and disclosure through diagnostic logs. A local deployment does not prevent data disclosure by the chosen MCP client.
 
 ## Supply chain, CI and repository controls
@@ -49,6 +55,12 @@ Keep direct dependencies minimal: PostgreSQL driver, typed validation, maintaine
 Run formatting/lint, type checks, functional tests, selected static security analysis, dependency audit, license review and secret/publication checks. Supply local commands for every CI step. Scanner findings need reachability/exposure dispositions; no blanket ignore files or unreviewed auto-fixes. Narrow exceptions record rationale, owner and review condition. Unknown unresolved material findings block release.
 
 Use GitHub-hosted disposable CI for public synthetic tests or an equivalently isolated runner. Do not attach a public repository's untrusted PR jobs to private fleet runners. Use minimal workflow token permissions, pin third-party actions by reviewed full commit SHA, avoid privileged pull_request_target execution of PR code, and never expose release secrets to untrusted contributions. Public CI receives no private denylist, source registry or operational variables.
+
+Risk-based time frames for dependency and native component remediation are not
+defined. On 2026-12-24 no release or tag exists and GitHub immutable releases
+are off. Before the first tag or release, enable immutable releases, publish as
+a draft, attach the assets, publish, and record `gh release verify` with a
+settings read-back.
 
 Require relevant checks before merge where supported by the repository configuration. Protect release tags where available and verify observed enforcement rather than claiming it from settings files. Current repository controls are specified in [the maintenance policy](../repository-maintenance.md); actual settings require a dated API receipt. This target baseline alone is not enforcement evidence. No packaging registry publication is required for v0.1; a reviewed GitHub source release is sufficient if the clean build/install path is tested.
 

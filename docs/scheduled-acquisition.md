@@ -38,6 +38,18 @@ bounded per-source results, do not prevent independent attempts, and cause CLI
 exit status 1. No URL or raw response header is returned. Empty configuration
 remains an unconfigured, zero-dispatch outcome without database access.
 
+A text whose distinct words exceed PostgreSQL's 1,048,575-byte full-text index
+limit cannot be stored, although it is within the 1,000,000-character cap. The run
+fails with `COLLECT_BACKEND_FAILURE`. Items earlier in the feed are kept; that item
+and later ones are not accepted while the source serves it. Check the source
+content before treating this code as a database outage. Tracked in the
+[backlog](implementation-backlog.md).
+
+A feed that parses but has no entries counts as a success with zero documents. It
+clears the last error, and earlier versions stay current. Compare the document
+count over time if a source should never be empty. Tracked as ACQ-8 in the
+[backlog](implementation-backlog.md).
+
 The configuration is capped at 8 MiB and 1000 unique sources. Each HTTP request
 uses the existing 30 s total network deadline and 10 MiB limit; parsing retains
 its separate subprocess limits. A tick processes sources sequentially and has
@@ -131,6 +143,17 @@ new container is a change from the current head and is recorded as a new
 version. Core v8 grants the collector only the digests needed for this
 comparison; see [ADR-0040](adr/0040-feed-item-version-reuse.md).
 
+Entries that share an `id` (or, without an `id`, a link) within one feed are not
+detected. If they differ, each changed container re-versions them, adding documents
+and jobs, and only the last remains the current head.
+
+Feed text extraction breaks lines only at the start of `p`, `br`, `div`, `h1`, `h2`
+and `li`. Where the markup has no whitespace, words across other boundaries (table
+cells, `h3` to `h6`, `blockquote`, many closing tags) are joined. Search and
+quotations see the joined word. An identifier that directly follows another word in
+this way is not found: `<p>Fixed.</p><h3>CVE-2099-0002</h3>` is stored as
+`Fixed.CVE-2099-0002`. Tracked as ACQ-4 in the [backlog](implementation-backlog.md).
+
 Missing local cached evidence causes an unconditional fetch. Corrupt immutable files require explicit investigation;
 network re-fetch does not silently overwrite them. A missing prior object must
 be recovered with its exact hash before either scheduled or manual refresh can
@@ -147,7 +170,8 @@ and all policy/hash/target checks in [recovery](recovery.md).
 Core-v3/format-1 adoption remains unavailable.
 
 Remaining acquisition work includes redirect-response retry advice, shared-host rate limits,
-jitter, durable cursors, article selection beyond [bounded static HTML](static-html-acquisition.md) and additional formats. Real
+jitter, provider-specific cursors and watermarks, compressed responses, article
+selection beyond [bounded static HTML](static-html-acquisition.md) and additional formats. Real
 public-DNS/public-PKI interoperability, production timer cadence and larger-corpus operation
 need separate evidence. Synthetic installed-service/timer results are recorded
 separately in the collector deployment receipt. See ADR-0023 and the implementation backlog.
@@ -168,7 +192,9 @@ Transport failures use the installed HTTP library's documented exception familie
 and return bounded `SOURCE_UNAVAILABLE`/deadline errors. An explicit URL port zero
 is invalid; only configured/default ports 80 and 443 are admitted. HTTPS retains
 the original origin for hostname verification, SNI and HTTP Host while TCP uses
-a validated numeric DNS answer. Certificate verification remains enabled.
+a validated numeric DNS answer. Certificate verification remains enabled. Requests
+ask for identity encoding; a compressed response is refused
+(`UNSUPPORTED_CONTENT_ENCODING`).
 
 Resolver IPC uses bounded JSON rather than received pickle data. A result may
 contain at most 64 addresses, 64 ASCII characters per address and 4096 packet
@@ -178,6 +204,15 @@ a complete message, including partial frames. Cleanup terminates/joins the owned
 resolver and receiver and reports unconfirmed cleanup explicitly. Startup and up
 to three one-second cleanup joins are additional overhead; libc/NSS allocations
 before the returned Python result are outside these message limits.
+
+Translation and tunnelling ranges, including NAT64 `64:ff9b::/96` and
+`64:ff9b:1::/48`, 6to4 and Teredo, are refused even when the embedded IPv4 address
+is public. One refused answer rejects the whole set, so IPv4-only destinations
+cannot be collected through DNS64 that synthesizes addresses from those NAT64
+prefixes on an IPv6-only network. Admission relies on
+Python address properties, which admit `192.88.99.0/24` and `168.63.129.16`, and
+admit `3fff::/20` on some supported Python builds. Where that matters, block these
+destinations with host egress policy.
 
 Native TLS fixtures use ephemeral authored certificates, add their CA only to a
 test context, and route TCP only to loopback. They exercise real TLS, framing,

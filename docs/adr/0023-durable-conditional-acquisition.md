@@ -82,3 +82,9 @@ items. Every fetched container remains retained through collection-run evidence;
 accepted counts are observed items, not new versions. The original v5/profile2
 checkpoint statement is historical; use the current
 [recovery contract](../recovery.md) for the supported core10/profile4 state.
+
+## Successor context (2026-12-24)
+
+The core10/profile4 state named in the 2026-10-18 note above is no longer
+current. See [current contracts](../../STATUS.md#current-contracts) and the
+[recovery runbook](../recovery.md).

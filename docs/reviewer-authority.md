@@ -10,7 +10,8 @@ deployment; repository tests never alter an operational database.
 1. Create a dedicated nonprivileged PostgreSQL LOGIN using the deployment's
    private authentication and secret-delivery procedure.
 2. Grant only `ow_reviewer` to that login. Do not grant writer, reader, collector,
-   lifecycle, accounting, purger, schema ownership or role-administration authority.
+   worker, lifecycle, accounting, purger, schema ownership or role-administration
+   authority.
 3. Deliver its connection configuration privately as `OW_REVIEWER_DSN` to the
    review command. Do not put connection strings, passwords or login inventories
    in the repository, logs, public CI or shell history.
@@ -39,7 +40,7 @@ evidence access. Follow [the snapshot procedure](domain-observations.md) and
 qualify that filesystem access separately. Readers and collectors receive no
 new SQL privileges.
 
-## Upgrade core 11/profile 4
+## Upgrade from core 11/profile 4
 
 1. Stop producing/reviewing processes and quiesce readers for the maintenance window.
 2. Capture a matching private database/evidence backup and independently retained
@@ -51,9 +52,14 @@ new SQL privileges.
 6. Run `osint-workbench migrate-retrieval` with the same migration authority if the
    optional retrieval profile is installed.
 7. Provision the separate reviewer credential.
-8. Review the retained assertions again through the new credential before relying
+8. `migrate` also applies the later core versions, which require separate worker
+   logins. Before restarting producers and workers, provision the chunk,
+   local-enrichment and dispatcher logins you use, with `ow.worker_kinds`
+   assignments for the enrichment and dispatcher logins. See
+   [runtime capabilities](operational-profile.md#runtime-capabilities-and-evidence-allocation).
+9. Review the retained assertions again through the new credential before relying
    on their cited products. Preserve every original review as historical evidence.
-9. Verify reader health, source visibility, product validity and optional index
+10. Verify reader health, source visibility, product validity and optional index
    activation before resuming consumers and producers.
 
 Legacy reviews keep IDs, actor labels, rationale, decisions and timestamps. They

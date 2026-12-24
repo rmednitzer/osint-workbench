@@ -4,6 +4,11 @@ Scope: the public repository and its disposable synthetic CI. This is not
 authorization to modify operational deployments, disclose private configuration,
 call model providers or publish a package release.
 
+Re-assess the scope of Regulation (EU) 2024/2847 (Cyber Resilience Act) for this
+project before adding paid support, adding paid or donor-gated releases,
+monetising personal data, or moving publication to a legal person. This is a
+list of triggers for a review, not a determination about the current position.
+
 ## Coding assistant entry points
 
 | Client | Entry point | Shared content |
@@ -59,6 +64,16 @@ dependency dashboard is distinct from a mergeable update PR.
 - No private registry credentials, external source catalog, model inventory or
   custom post-upgrade execution is included in bot configuration.
 
+Recorded holds, observed 2026-12-24 (both tracked in the
+[backlog](implementation-backlog.md)):
+
+- `tokenizers>=0.21,<1` excludes 1.0.0, released 2026-12-15. The major waits for
+  evaluation of the pinned encoder, licence and native evidence and the notice
+  supplement, which pins 0.23.3. Do not approve it from the dashboard alone.
+- The hashed build closure has not been refreshed: Hatchling 1.32.4 (1.33.0
+  released 2026-10-28), packaging 26.3 (26.4, 2026-11-23) and tomlkit 0.15.2
+  (0.15.3, 2026-11-24).
+
 Use the built-in `docker:pinDigests` and `helpers:pinGitHubActionDigests` presets
 for container and action pinning; `:pinDigests` does not exist. The standalone
 schema validator does not resolve presets and previously missed that error.
@@ -81,6 +96,13 @@ the JSON config, locked build and test commands remain portable to self-hosted
 Renovate/CI. Do not send operational data through these services.
 
 ## Hosted Renovate schema compatibility
+
+The validator image is pinned by tag and digest in
+`.github/renovate.Dockerfile`. That file is authoritative for the version. The
+local validator does not establish hosted compatibility: after a validator or
+configuration change, check that the hosted dashboard refreshes and that no
+configuration-error issue opens. The rest of this section is the November 2026
+record.
 
 On 2026-11-14, the pinned 44.239.1 validator required migration of the
 flat dashboard options to an object, while hosted Renovate rejected that object
@@ -106,6 +128,10 @@ dashboard refresh and absence of configuration-error issues after merge; sibling
 repository evidence does not establish that postcondition. Rollback restores the
 validator, flat dashboard options and compatibility hold together through a PR.
 
+Successor note, 2026-12-24: the validator pin has moved since 44.246.3; read the
+Dockerfile. The dashboard was updated on 2026-12-24 and no configuration-error
+issue was open.
+
 ## Coupled build and runtime updates
 
 `pyproject.toml`, `uv.lock` and `build-constraints.txt` serve different purposes.
@@ -125,33 +151,44 @@ contract acceptance on the new profile. Model archives, native source revisions
 and their checksums require coordinated provenance/compatibility review; bots must
 not update one identity without the other. No runtime auto-download is authorized.
 
+Renovate updates the `setup-uv` `version` input but not its `checksum`. A uv
+update PR therefore fails at tool setup until a maintainer takes the SHA-256 of
+the Linux x86_64 archive from that Astral release and replaces all eight
+`checksum` values in the same PR. They are in six workflow files: `compose-core`,
+`copilot-setup-steps`, `dependency-audit`, `installed-profile` (two),
+`public-encoder-diagnostic` (two) and `python-compatibility`.
+
 ## CI and advisory auditing
 
-Main/PR/manual foundation CI has bounded timeouts and cancels superseded runs for
-the same PR/ref. Branch pushes without a PR do not run a duplicate native build.
-Before starting the two installed builds, `repository-policy` compares the SHA-256
-of `uv.lock` with the recorded hash in both the licence and native-component
-policies. A stale binding identifies the policy file that needs review. Review
-the selected wheels before updating either hash.
-Required checks are `repository-policy`, `renovate-policy` and
-`installed-artifact`, plus the `acceptance` aggregate for advisory auditing and
-disposable Compose execution. The installed-artifact check aggregates all required Ubuntu/Python native
-matrix jobs (24.04/3.12 and 26.04/3.14) and fails on incomplete required work;
-see [runtime support](runtime-support.md). Both call one same-commit reusable
-verifier. The separate weekly/manual 3.13 compatibility workflow has no signing
-permission or required-check dependency; its distinct artifacts are not admitted
-by the LTS signer. A manual 3.15 dependency-only probe does not extend support.
-Public diagnostics remain explicit manual activities;
-concurrency queues them rather than terminating a running supervised fixture.
+Main/PR/manual foundation CI has bounded timeouts. It cancels only superseded
+first-attempt runs for the same PR; reruns and non-PR runs are kept. Branch
+pushes without a PR do not run a duplicate native build. Before starting the two
+installed builds, `repository-policy` compares the SHA-256 of `uv.lock` with the
+recorded hash in both the licence and native-component policies. A stale binding
+identifies the policy file that needs review. Review the selected wheels before
+updating either hash. Required checks are `repository-policy`, `renovate-policy`
+and `installed-artifact`, plus the `acceptance` aggregate for advisory auditing
+and disposable Compose execution. The installed-artifact check aggregates all
+required Ubuntu/Python native matrix jobs (24.04/3.12 and 26.04/3.14) and fails
+on incomplete required work; see [runtime support](runtime-support.md). Both
+call one same-commit reusable verifier. The separate weekly/manual 3.13
+compatibility workflow has no signing permission or required-check dependency;
+its distinct artifacts are not admitted by the LTS signer. A manual 3.15
+dependency-only probe does not extend support. Public diagnostics remain
+explicit manual activities; concurrency queues them rather than terminating a
+running supervised fixture.
 
-The PR/main and weekly/manual dependency audit exports locked core and optional ML runtime
-packages and queries advisory data without resolving or fixing versions. It uses
-no private inventories or credentials. Findings and advisory-service/collection
-failure fail the audit; network failure is not a clean result. Reports are retained
-as public CI artifacts for 30 days. Development/build tooling and native/model
-components require separate review; this audit does not cover all supply chains
-or establish absence of vulnerabilities. The `acceptance` gate fails when advisory data cannot be collected; a network
-failure must be retried or investigated rather than reported as clean.
+The PR/main and weekly/manual dependency audit (Python 3.12, 3.13 and 3.14, all
+legs required through `acceptance` on PR and main runs) exports locked core and
+optional ML runtime packages and queries advisory data without resolving or
+fixing versions. It uses no private inventories or credentials. Findings and
+advisory-service/collection failure fail the audit; network failure is not a
+clean result. Reports are retained as public CI artifacts for 30 days.
+Development/build tooling and native/model components require separate review;
+this audit does not cover all supply chains or establish absence of
+vulnerabilities. The `acceptance` gate fails when advisory data cannot be
+collected; a network failure must be retried or investigated rather than
+reported as clean.
 
 Do not attach untrusted public PR jobs to private/self-hosted fleet runners.
 Build, test, diagnostic and advisory jobs use read-only workflow tokens and no
@@ -159,6 +196,14 @@ persisted checkout credentials. The isolated main-push attestation job alone has
 OIDC and attestation write permissions; it checks same-run evidence bytes without
 checking out or executing repository code. Actions and images are pinned to immutable identities. Repository settings should enforce the action allowlist and
 full action SHA pins, rather than relying solely on prose.
+
+Note, 2026-12-24: GitHub
+[workflow dependency lockfiles](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles)
+are generally available and are not adopted here. The five allowed actions are
+pinned by full SHA and run on node24 with no nested actions at those SHAs, so the
+main gain would be the commit-reachability check. Lockfiles do not pin reusable
+workflow calls. Revisit if a composite action is added. Adoption must keep the
+full-SHA check in `scripts/check_repository.py` passing.
 
 ## Repository settings and recovery
 
@@ -199,6 +244,42 @@ these defaults. Review queued messages explicitly. Keep exact-message preflight
 and post-merge scans; neither defaults nor a passing PR scan certify future Git
 metadata. Rollback values are in the receipt, but restoring automatic PR-body
 copying would restore the observed failure mode.
+
+## Evidence retention
+
+Since 2026-10-01 GitHub deletes workflow runs, checks and commit statuses once
+they are older than the repository's retention period, at most 90 days for a
+public repository (GitHub Changelog, 2026-08-27, "Actions retention will cover
+checks, workflow runs, and statuses"). The configured period is a repository
+setting; read it there rather than assuming a value. The oldest runs cited in
+this repository's records were created on 2026-10-17. With the maximum period they
+can disappear from 2027-01-15, and with a shorter one earlier. Run links in older
+records may then stop resolving.
+
+The [run export of 2026-12-24](testing/workflow-runs-2026-12-24.json) keeps the
+facts of every run cited in tracked files at commit `e9482111`: workflow, event,
+commit, jobs, conclusions, runner image, test totals and the digests printed in
+the logs. Look up a run there when its link no longer resolves. The export copies
+hosted observations. It is not a new test result or a signed statement, and it
+holds no complete logs.
+
+| Record | Lifetime |
+| --- | --- |
+| Workflow runs, job logs, checks, commit statuses | Repository retention, at most 90 days |
+| Build, distribution, audit, Compose and signature-bundle artifacts | 30 days |
+| Public diagnostic report artifacts | 14 days |
+| Receipts committed under `docs/testing/` | With Git history |
+| Signed attestations of main builds | Stored apart from runs; can be permanent |
+
+Committed receipts and attestations are the durable evidence. An attestation
+covers only successful main-push outputs and is useful only with the exact bytes,
+so keep the artifacts and bundle elsewhere if they must be verified later.
+
+A new receipt must contain the facts it relies on, not only a run link: run ID
+and attempt, workflow, event, source commit, job names and conclusions, and the
+relevant digests or results. A run that passed only after a rerun must say so.
+Do not rewrite old receipts. If a claim depended on a page that no longer
+resolves, say so in a dated successor note.
 
 ## Documentation maintenance
 
@@ -276,7 +357,8 @@ inspection, preserving unresolved outcomes. The maintained CycloneDX generator i
 a locked development tool; its packages do not belong to the runtime inventory.
 
 The [native evidence refinement](adr/0038-native-file-evidence-notices.md) adds an
-exact recorded-ELF variant policy and separate two-package notice supplement.
+exact recorded-ELF variant policy and a separate notice supplement, which now
+carries only the tokenizers text.
 Review actual wheel bytes before updating those variants; preserve unsupported
 ABI distinctions and unresolved static/native/OS/model composition. V3 receipts
 retain eight fixed files per leg, and the isolated main signer admits exactly
@@ -290,14 +372,19 @@ An updated lock also requires matching installed licence/native evidence,
 modern and legacy protocol acceptance and fresh protected CI. Keep dated
 currency observations separate from the revision-bound execution receipts.
 
-The documentation audit baseline is `d01f80ac88da50c9f826b1a15cb18c75bd1db75f`.
-Its [foundation run](https://github.com/rmednitzer/osint-workbench/actions/runs/39133727926)
-and [CodeQL run](https://github.com/rmednitzer/osint-workbench/actions/runs/39133727466)
-completed successfully. Those execution results supersede earlier pending-job
-statements for the merged code; dated receipts and earlier tool inventories
-retain their original revision and scope. Neither successful job status alone
-nor this prose proves zero open alerts, current mutable settings, an operational
-deployment or complete programme acceptance.
+An earlier documentation audit used the baseline
+`d01f80ac88da50c9f826b1a15cb18c75bd1db75f`.
+Its [foundation
+run](https://github.com/rmednitzer/osint-workbench/actions/runs/39133727926) and
+[CodeQL
+run](https://github.com/rmednitzer/osint-workbench/actions/runs/39133727466)
+completed successfully. (Successor note, 2026-12-24: these run links can stop
+resolving; see [evidence retention](#evidence-retention).) Those execution
+results supersede earlier pending-job statements for the merged code; dated
+receipts and earlier tool inventories retain their original revision and scope.
+Neither successful job status alone nor this prose proves zero open alerts,
+current mutable settings, an operational deployment or complete programme
+acceptance.
 
 
 ## Reproducible Copilot development setup
@@ -312,6 +399,12 @@ This is an editable development environment. Full installed-wheel/native accepta
 still runs in the existing two-LTS verifier; native test-source preparation remains
 explicit. Setup failure must be reported, because Copilot can continue after a
 failed setup. A setup pass is not installed-artifact or semantic-quality evidence.
+
+The publication gate rejects the Copilot cloud agent's commit identity, and that
+agent's commit messages link session logs, which `AGENTS.md` excludes. Do not
+merge an agent-authored branch. Reapply the reviewed change under an approved
+identity on a new branch, or first change the identity policy through a reviewed
+ADR.
 
 Foundation CI calls the same disposable Compose workflow on PRs and main. The
 manual entry still requires its acknowledgement; automatic execution is restricted

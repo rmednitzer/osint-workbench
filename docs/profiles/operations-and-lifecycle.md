@@ -11,17 +11,26 @@ and [retired-record SQL purge](../retired-record-purge.md). Those implementation
 do not establish this whole target profile: full-host/PITR recovery, copy expiry,
 metrics/dashboard/alert delivery and operational acceptance remain open.
 The [supervised profile](../operational-profile.md) also supplies bounded
-feed/API collection, chunk processing and aggregate health templates; their
-disposable systemd acceptance remains distinct from operational deployment.
+feed/API collection, chunk processing and aggregate health templates, plus an
+[opt-in local API enrichment](../local-inference-api.md#optional-bounded-supervised-worker)
+worker; their disposable systemd acceptance remains distinct from operational
+deployment. Also available are opt-in
+[readiness states](../operational-profile.md#profile-states-and-document-coverage),
+an [offline template comparison](../deployment.md#offline-template-comparison) and a
+[disposable Compose core test](../compose-core.md), which is not a deployment.
 
 ## Database and storage
 
 Use direct PostgreSQL repositories with explicit transaction ownership, foreign keys/unique constraints, query limits/timeouts and workload indexes supported by EXPLAIN/observed tests. Review extension ownership and migrations; do not run arbitrary privileged extension code from MCP. Separate DDL/collector/enrichment/vector/provider/accounting/reader roles and test actual grants/functions. RLS is an optional additional control, never a substitute for authenticating caller/workspace. Avoid SECURITY DEFINER by default; if necessary, pin owner/search_path/execute grants and review reachable writes.
 
-This is a target separation of concerns, not the current role inventory. Current
-enrichment, vector and provider workers use trusted writer authority; collection,
-lifecycle changes, purge, accounting settlement and reads have separate authority
-contracts. Current checkpoint/purge and relevant index/collector paths reject
+This is a target separation of concerns, not the current role inventory. Chunk,
+local-enrichment and remote-dispatch workers use separate `ow_chunk_worker`,
+`ow_local_enricher` and `ow_dispatcher` logins ([ADR-0064](../adr/0064-security-scan-control-boundaries.md)).
+The general writer still performs import, observation recording, enqueueing, job
+cancellation, index build and activation, briefing creation and exposure reads.
+Collection, review, lifecycle changes, purge, accounting settlement and reads have
+separate authority contracts. No supervised dispatcher service with its own egress
+boundary exists yet. Current checkpoint/purge and relevant index/collector paths reject
 unsupported row-level security rather than treating it as an implemented tenancy
 profile.
 

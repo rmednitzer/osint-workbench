@@ -1,7 +1,8 @@
 # Host-local inference markers
 
-The encoder, reranker and native generator share one operator-selected
-`OW_INFERENCE_LOCK` on one host and OS account. The default remains
+The encoder, reranker, native generator and [local API client](local-inference-api.md)
+share one operator-selected `OW_INFERENCE_LOCK` on one host and OS account. The
+default remains
 `/tmp/ow-inference-<uid>.lock`. This is cooperative admission, not isolation from
 malicious code running as that account or an administrator. Separate lock paths,
 users, hosts or mount namespaces do not coordinate inference.
@@ -33,7 +34,14 @@ paths, file contents or native exception messages.
 An open directory descriptor anchors lock and marker operations throughout the
 admission. The held lock inode is exclusively flocked. A second process gets
 `INFERENCE_BUSY`; any existing marker blocks normal admission with
-`INFERENCE_OUTCOME_UNKNOWN`, including malformed or unsafe markers.
+`INFERENCE_OUTCOME_UNKNOWN`, including malformed or unsafe markers. The marker is
+the lock path with `.unknown` appended.
+
+**If you have just hit `INFERENCE_OUTCOME_UNKNOWN` in enrichment, stop the workers
+first.** Each further `enrich work` tick or `enrich work-once` fails one more queued job
+terminally without sending it. Follow the
+[local API procedure](local-inference-api.md#ambiguous-outcome-and-explicit-resolution)
+or the [native procedure](local-intelligence.md#recover-from-inference_outcome_unknown).
 
 The persistent uncertain-work marker belongs to the externally managed local
 generation daemon, not disposable encoder/reranker calls. Those children bind

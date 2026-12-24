@@ -29,3 +29,10 @@ execution contracts. The exposed diagnostic under
 [ADR-0025](0025-frozen-offline-quality-diagnostics.md) is separate from independent
 held-out quality acceptance. Read current [STATUS](../../STATUS.md) and exact
 revision receipts; the original E01–E51 programme is not closed by those runs.
+
+## Successor context (2026-12-24)
+
+[ADR-0050](0050-required-lts-and-optional-python-profiles.md) supersedes the
+required runtime profiles of ADR-0035 named above. Ubuntu 24.04/CPython 3.12 and
+26.04/CPython 3.14 are required; CPython 3.13 is optional diagnostics. See
+[runtime support](../runtime-support.md).
