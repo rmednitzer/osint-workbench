@@ -29,9 +29,9 @@ def history(tmp_path):
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_CONFIG_GLOBAL": os.devnull,
         "GIT_AUTHOR_NAME": "Synthetic Author",
-        "GIT_AUTHOR_EMAIL": "author@example.invalid",
+        "GIT_AUTHOR_EMAIL": "automation@example.invalid",
         "GIT_COMMITTER_NAME": "Synthetic Committer",
-        "GIT_COMMITTER_EMAIL": "committer@example.invalid",
+        "GIT_COMMITTER_EMAIL": "automation@example.invalid",
         "GIT_AUTHOR_DATE": "2000-01-01T00:00:00+0000",
         "GIT_COMMITTER_DATE": "2000-01-01T00:00:00+0000",
     }
@@ -317,24 +317,25 @@ def test_private_metadata_canaries_fail_without_printing_values(checker, history
     else:
         message = "Synthetic change\n\nCo-authored-by: Synthetic <" + email + ">"
     head = commit(message, **overrides)
-    result = checker.scan_commit_metadata(repo, base, [canary], allow_base_identities=True)
+    result = checker.scan_commit_metadata(repo, base, [canary])
     assert {"commit": head, "category": "private-identifier"} in result["findings"]
     assert canary not in json.dumps(result) and email not in json.dumps(result)
 
 
-def test_base_identity_requires_explicit_opt_in_and_exact_match(checker, history):
+def test_base_cannot_grant_email_even_with_legacy_flag(checker, history, monkeypatch, capsys):
     repo, _, commit = history
     email = "synthetic-public@unapproved.example"
     base = commit(GIT_AUTHOR_EMAIL=email)
     commit("Synthetic change\n\nCo-authored-by: Synthetic <" + email + ">", GIT_AUTHOR_EMAIL=email)
     assert checker.scan_commit_metadata(repo, base)["findings"][0]["category"] == "metadata-email"
-    assert checker.scan_commit_metadata(repo, base, allow_base_identities=True)["findings"] == []
-    assert checker.scan_commit_metadata(repo, base, [email], allow_base_identities=True)["findings"]
-    commit(GIT_AUTHOR_EMAIL=email.upper())
-    assert any(
-        f["category"] == "metadata-email"
-        for f in checker.scan_commit_metadata(repo, base, allow_base_identities=True)["findings"]
+    monkeypatch.setattr(checker, "ROOT", repo)
+    monkeypatch.delenv("OW_PRIVATE_DENYLIST", raising=False)
+    monkeypatch.setattr(
+        "sys.argv", ["check_publication.py", "--base-revision", base, "--allow-base-identities"]
     )
+    assert checker.main() == 1
+    result = capsys.readouterr().out
+    assert email not in result and json.loads(result)["findings"][0]["category"] == "metadata-email"
 
 
 def test_identity_from_older_history_is_not_inherited(checker, history):
@@ -343,24 +344,23 @@ def test_identity_from_older_history_is_not_inherited(checker, history):
     commit(GIT_AUTHOR_EMAIL=email)
     base = commit()
     commit(GIT_AUTHOR_EMAIL=email)
-    result = checker.scan_commit_metadata(repo, base, allow_base_identities=True)
+    result = checker.scan_commit_metadata(repo, base)
     assert result["findings"][0]["category"] == "metadata-email"
 
 
 @pytest.mark.parametrize(
-    "email",
+    ("author", "committer"),
     [
-        "automation@example.invalid",
-        "web-flow@noreply.github.com",
-        "noreply" + "@github.com",
-        "123+synthetic[bot]@users.noreply.github.com",
+        ("automation@example.invalid", "automation@example.invalid"),
+        ("29139614+renovate[bot]@users.noreply.github.com", "noreply@github.com"),
     ],
 )
-def test_reserved_and_exact_github_noreply_identities_pass(checker, history, email):
+def test_exact_public_identities_pass_unless_privately_denied(checker, history, author, committer):
     repo, _, commit = history
     base = commit()
-    commit(GIT_AUTHOR_EMAIL=email, GIT_COMMITTER_EMAIL=email)
+    commit(GIT_AUTHOR_EMAIL=author, GIT_COMMITTER_EMAIL=committer)
     assert checker.scan_commit_metadata(repo, base)["findings"] == []
+    assert checker.scan_commit_metadata(repo, base, [author])["findings"]
 
 
 @pytest.mark.parametrize(
@@ -368,13 +368,36 @@ def test_reserved_and_exact_github_noreply_identities_pass(checker, history, ema
     [
         "synthetic@noreply.github.com.unapproved.example",
         "noreply" + "@github.com.unapproved.example",
+        "123+synthetic[bot]@users.noreply.github.com",
+        "Automation@example.invalid",
+        "other@example.invalid",
+        "web-flow@noreply.github.com",
     ],
 )
-def test_noreply_lookalike_is_not_admitted(checker, history, email):
+@pytest.mark.parametrize("role", ["author", "committer", "trailer"])
+def test_only_exact_addresses_are_admitted(checker, history, email, role):
     repo, _, commit = history
     base = commit()
-    commit(GIT_AUTHOR_EMAIL=email)
+    if role == "trailer":
+        commit(f"Synthetic change\n\nCo-authored-by: Synthetic <{email}>")
+    else:
+        commit(**{f"GIT_{role.upper()}_EMAIL": email})
     assert checker.scan_commit_metadata(repo, base)["findings"][0]["category"] == "metadata-email"
+
+
+def test_web_committer_only_and_split_literal_protection(checker, history):
+    repo, _, commit = history
+    base = commit()
+    commit(GIT_AUTHOR_EMAIL=checker.OWNER_NOREPLY, GIT_COMMITTER_EMAIL="noreply@github.com")
+    assert checker.scan_commit_metadata(repo, base)["findings"] == []
+    commit(GIT_AUTHOR_EMAIL="noreply@github.com")
+    assert checker.scan_commit_metadata(repo, base)["findings"][0]["category"] == "metadata-email"
+    last = commit("Synthetic change\n\nCo-authored-by: Synthetic <noreply@github.com>")
+    assert {"commit": last, "category": "metadata-email"} in checker.scan_commit_metadata(
+        repo, base
+    )["findings"]
+    split = 'email = "synthetic" + "@unapproved.example"'
+    assert "email" in checker.inspect_text("scripts/example.py", split)
 
 
 def test_invalid_or_nonancestor_revision_fails_safely(checker, history):
@@ -454,7 +477,9 @@ def test_cli_preflights_public_message_and_applies_private_policy(
     repo, _, commit = history
     commit()
     message = tmp_path / "synthetic-private-message-path"
-    message.write_text("Synthetic public fix\n\nCo-authored-by: Automation <bot@example.invalid>")
+    message.write_text(
+        "Synthetic public fix\n\nCo-authored-by: Automation <automation@example.invalid>"
+    )
     monkeypatch.setattr(checker, "ROOT", repo)
     monkeypatch.delenv("OW_PRIVATE_DENYLIST", raising=False)
     monkeypatch.setattr("sys.argv", ["check_publication.py", "--message-file", str(message)])
@@ -623,19 +648,4 @@ def test_policy_descriptor_is_closed_on_guard_rejection_parse_failure_and_succes
         os.fstat(opened[0])
     assert json.loads(capsys.readouterr().out)["findings"] == (
         [] if kind == "valid" else [{"category": "invalid-private-policy"}]
-    )
-
-
-def test_approved_connector_identity_is_metadata_only(checker, history):
-    repo, _, commit = history
-    email = "r.mednitzer" + "@outlook.com"
-    base = commit()
-    commit(GIT_AUTHOR_EMAIL=email, GIT_COMMITTER_EMAIL=email)
-    assert checker.scan_commit_metadata(repo, base)["findings"] == []
-    assert checker.scan_commit_metadata(repo, base, [email])["findings"]
-    assert "email" in checker.inspect_text("docs/synthetic.md", email)
-    commit(GIT_AUTHOR_EMAIL="other" + "@outlook.com")
-    assert any(
-        finding["category"] == "metadata-email"
-        for finding in checker.scan_commit_metadata(repo, base)["findings"]
     )

@@ -118,6 +118,8 @@ Python bounds or regenerate the hashed build closure implicitly.
 - Select an intentional public Git identity. Never use connector-default author
   metadata without checking it or rewrite public history without authorization.
   Agent files describe work; they do not grant user approval.
+- Follow [clone setup](docs/publication-privacy.md#protect-a-new-clone) before
+  committing. Check the identities used for [GitHub-generated commits](docs/publication-privacy.md#before-a-github-pull-request).
 - Exclude agent session/conversation links and private diagnostics from commit
   messages, trailers, PR descriptions and merge messages. Before publication,
   preflight the exact planned message with `scripts/check_publication.py
