@@ -187,10 +187,9 @@ runs separately with no repository code execution; PR artifacts remain unsigned.
 
 ## Review and merge
 
-Run `python3 -I scripts/guard_commits.py check-web` from the owner's trusted
-checkout before creating, editing or merging a PR. If it refuses the account,
-stop before GitHub creates a test merge. See the
-[web preflight](docs/publication-privacy.md#before-a-github-pull-request).
+Use approved identities for both the GitHub test merge and the final commit.
+See [GitHub commit identities](docs/publication-privacy.md#before-a-github-pull-request)
+for the optional owner diagnostic and its limits.
 Use the [PR template](.github/pull_request_template.md). Require current
 `repository-policy`, `renovate-policy`, `installed-artifact` and `acceptance` checks before merge.
 The `installed-artifact` aggregate requires every native matrix leg to succeed.

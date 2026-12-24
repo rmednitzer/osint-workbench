@@ -180,22 +180,23 @@ def test_changed_snapshot_refused_and_malformed_push_fails_closed(clone):
 
 
 @pytest.mark.parametrize(
-    "state",
+    ("state", "approved"),
     [
-        "private",
-        "unavailable",
-        "wrong-viewer",
-        "profile-visible",
-        "no-alias",
-        "extra",
-        "default",
-        "primary-public",
-        "public-list",
-        "missing-field",
-        "invalid",
+        ("owner-alias", True),
+        ("generic", True),
+        ("other-addresses", True),
+        ("personal", False),
+        ("wrong-viewer", False),
+        ("wrong-owner", False),
+        ("unavailable", False),
+        ("missing-field", False),
+        ("graphql-error", False),
+        ("invalid", False),
     ],
 )
-def test_web_check_requires_one_private_owner_alias(monkeypatch, capsys, state):
+def test_optional_web_diagnostic_uses_only_the_last_owner_identity(
+    monkeypatch, capsys, state, approved
+):
     import json
     from types import SimpleNamespace
 
@@ -204,43 +205,34 @@ def test_web_check_requires_one_private_owner_alias(monkeypatch, capsys, state):
 
     alias = guard.policy.OWNER_NOREPLY
     user_id, login = alias.split("@")[0].split("+")
-    viewer = {"login": login, "databaseId": int(user_id), "email": ""}
-    owner = {"login": login}
-    settings = {
-        "owner": owner,
-        "viewerDefaultCommitEmail": alias,
-        "viewerPossibleCommitEmails": [alias],
-    }
-    primary = {"visibility": "private", "verified": True, "primary": True, "email": CANARY}
-    public = []
+    viewer = {"login": login, "databaseId": int(user_id)}
+    settings = {"owner": {"login": login}, "viewerDefaultCommitEmail": alias}
+    if state == "generic":
+        settings["viewerDefaultCommitEmail"] = GENERIC
+    if state == "other-addresses":
+        viewer["email"] = CANARY
+        settings["viewerPossibleCommitEmails"] = [CANARY, alias]
+    if state == "personal":
+        settings["viewerDefaultCommitEmail"] = CANARY
     if state == "wrong-viewer":
         viewer["databaseId"] += 1
-    if state == "profile-visible":
-        viewer["email"] = CANARY
-    if state == "extra":
-        settings["viewerPossibleCommitEmails"].append(CANARY)
-    if state == "no-alias":
-        settings["viewerPossibleCommitEmails"] = [CANARY]
-    if state == "default":
-        settings["viewerDefaultCommitEmail"] = CANARY
-    if state == "primary-public":
-        primary["visibility"] = "public"
-    if state == "public-list":
-        public.append(primary)
+    if state == "wrong-owner":
+        settings["owner"]["login"] = "other"
     if state == "missing-field":
-        del viewer["email"]
+        del settings["viewerDefaultCommitEmail"]
 
     def fake_api(command, **kwargs):
         assert command[:4] == ["gh", "api", "--hostname", "github.com"]
         assert "--method" not in command and CANARY not in repr(command)
+        assert command[6] == "graphql"
+        assert "viewerPossibleCommitEmails" not in command[-1]
+        assert "email" not in command[-1].split()
         assert kwargs["capture_output"] and not kwargs["env"]["GH_DEBUG"]
         if state == "unavailable":
             raise FileNotFoundError
-        data = {
-            "graphql": {"data": {"viewer": viewer, "repository": settings}},
-            "user/emails?per_page=100": [primary],
-            "user/public_emails?per_page=100": public,
-        }[command[6]]
+        data = {"data": {"viewer": viewer, "repository": settings}}
+        if state == "graphql-error":
+            data["errors"] = [{"message": CANARY}]
         return SimpleNamespace(
             returncode=0, stdout=b"{" if state == "invalid" else json.dumps(data).encode()
         )
@@ -249,11 +241,11 @@ def test_web_check_requires_one_private_owner_alias(monkeypatch, capsys, state):
     monkeypatch.setattr(sys, "argv", [str(TOOL), "check-web"])
     old_mask = os.umask(0o077)
     try:
-        assert (guard.main() == 0) == (state == "private")
+        assert (guard.main() == 0) is approved
     finally:
         os.umask(old_mask)
     out = capsys.readouterr()
-    assert CANARY not in out.out + out.err
+    assert "@" not in out.out + out.err
 
 
 @pytest.mark.parametrize(

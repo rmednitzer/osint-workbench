@@ -26,39 +26,37 @@ def require(ok):
         raise ValueError
 
 
-def github(*args):
-    """Explicit owner preflight only. Never print account data or authentication errors."""
+def check_web():
+    """Report the owner's last commit identity without requesting account email settings."""
+    query = (
+        "query { viewer { login databaseId } "
+        'repository(owner:"rmednitzer",name:"osint-workbench") { '
+        "owner { login } viewerDefaultCommitEmail } }"
+    )
     result = subprocess.run(
-        ["gh", "api", "--hostname", "github.com", "-H", "Cache-Control: no-cache", *args],
+        [
+            "gh",
+            "api",
+            "--hostname",
+            "github.com",
+            "-H",
+            "Cache-Control: no-cache",
+            "graphql",
+            "-f",
+            "query=" + query,
+        ],
         capture_output=True,
         timeout=20,
         check=False,
         env={**os.environ, "GH_DEBUG": "", "GH_PROMPT_DISABLED": "1", "GH_NO_UPDATE_NOTIFIER": "1"},
     )
     require(result.returncode == 0)
-    return json.loads(result.stdout)
-
-
-def check_web():
-    response = github(
-        "graphql",
-        "-f",
-        "query=query { viewer { login databaseId email } "
-        'repository(owner:"rmednitzer",name:"osint-workbench") { '
-        "owner { login } viewerDefaultCommitEmail viewerPossibleCommitEmails } }",
-    )
+    response = json.loads(result.stdout)
     require(not response.get("errors"))
     viewer, repository = response["data"]["viewer"], response["data"]["repository"]
     alias = f"{viewer['databaseId']}+{viewer['login']}@users.noreply.github.com"
     require(alias == policy.OWNER_NOREPLY and repository["owner"]["login"] == viewer["login"])
-    require(not viewer["email"])
-    require(repository["viewerPossibleCommitEmails"] == [alias])
-    require(repository["viewerDefaultCommitEmail"] == alias)
-    emails = github("user/emails?per_page=100")
-    [primary] = [entry for entry in emails if entry["primary"]]
-    require(primary["visibility"] == "private" and primary["verified"] is True)
-    require(not any(entry["visibility"] == "public" for entry in emails))
-    require(github("user/public_emails?per_page=100") == [])
+    require(repository["viewerDefaultCommitEmail"] in (alias, policy.AUTOMATION_EMAIL))
 
 
 def git(*args, **kwargs):
@@ -243,9 +241,9 @@ def main():
             AttributeError,
             subprocess.TimeoutExpired,
         ):
-            print("Web identity unverified. Do not open or merge the PR.", file=sys.stderr)
+            print("Could not confirm an approved last commit email for the owner.", file=sys.stderr)
             return 1
-        print("Owner privacy and the approved GitHub no-reply address are active.")
+        print("The owner's last commit email reported by GitHub is approved.")
         return 0
     hook = sys.argv[1:2] == ["hook"]
     try:
@@ -253,7 +251,7 @@ def main():
             run_hook(sys.argv[2], sys.argv[3:])
         else:
             parser = argparse.ArgumentParser(
-                description=__doc__, epilog="Use check-web for a read-only GitHub owner preflight."
+                description=__doc__, epilog="Optional: check-web reports the last GitHub identity."
             )
             parser.add_argument("action", choices=("install", "verify"))
             parser.add_argument("--base", required=True, help="Reviewed public commit ID")

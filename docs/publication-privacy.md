@@ -135,25 +135,27 @@ from the reviewed version. Keep the approved local identity in place.
 when a PR is opened or updated. Its author can differ from the branch author.
 A passing CI result arrives too late to prevent that object being created.
 
-Before opening, editing or merging a PR, the owner should run this check in the
-same signed-in GitHub CLI session used for the operation.
+Use an approved identity for every commit the operation creates. An explicit
+choice for the final merge cannot control a test merge created earlier. Review
+[GitHub email privacy](https://docs.github.com/en/account-and-profile/how-tos/email-preferences/setting-your-commit-email-address)
+when relying on GitHub to choose an address.
+
+The owner can optionally inspect the last commit identity using GitHub CLI.
 
 ```sh
 python3 -I scripts/guard_commits.py check-web
 ```
 
-This explicit command makes read-only GitHub.com requests through `gh`.
-It checks the account and repository, profile visibility, primary email
-visibility, the public email list and the repository's available and default
-commit addresses. Only the owner's exact approved no-reply alias may be
-offered. The command keeps account responses out of diagnostics and writes no
-settings. Missing access, uncertainty or a mismatch means stop and resolve
-[GitHub email privacy](https://docs.github.com/en/account-and-profile/how-tos/email-preferences/setting-your-commit-email-address)
-before proceeding. Never add a personal address as a workaround.
+This read-only diagnostic checks the owner and the repository's
+[`viewerDefaultCommitEmail`](https://docs.github.com/en/graphql/reference/repos#repository).
+It exits successfully when GitHub reports the owner's approved no-reply address
+or the generic identity. It makes no requests for profile contact details,
+other available addresses or email visibility settings. It prints no addresses
+and changes no settings. Neither Git hooks nor CI require this command.
 
 Client hooks can be bypassed. A separate clone, an API client or a web action
-can operate without these checks. A preflight is a point-in-time observation
-and cannot bind the eventual web identity. Verify the resulting objects.
+can operate without these checks. The last commit email cannot establish which
+address GitHub will use next. Verify the resulting objects.
 CI checks new history, including the test merge on PRs, and scans PR title and
 body data directly from the event file. PR edits repeat the check. The
 workflow does not request the owner's private account data.
@@ -257,11 +259,3 @@ allowance only after the entire bundle matches independently rebuilt content
 from the pinned source texts and current reviewed policy. Matching a filename
 alone grants no allowance. Substituted content fails provenance and is still
 scanned for private identifiers. No private-value file is uploaded to public CI.
-
-
-The maintainer explicitly approved the verified GitHub connector author identity
-for publishing the security-controls review. The commit-metadata scanner admits
-that exact account email, recorded in its metadata-only policy. This does not
-admit other addresses at the same provider, relax source or artifact email checks,
-or override the private-value denylist. Recheck connector author and committer
-metadata before attaching new publication commits to a branch.
