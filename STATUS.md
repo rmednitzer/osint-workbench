@@ -71,6 +71,16 @@ parent traversal and symlinks in the selected directory path. Qualification
 requires results for the candidate being deployed. Existing receipts cover
 earlier code.
 
+## Commit privacy
+
+The [publication checks](docs/publication-privacy.md#protect-a-new-clone) use
+exact email identities. Each clone requires explicit setup. Installed hooks
+check commits, outgoing objects and new file versions before transport. The
+owner's separate web preflight checks the authenticated account before a PR
+operation. CI inspects the proposed text and actual test merge after GitHub
+creates it. These controls cannot intercept independent web actions or change
+previously published history.
+
 ## Current contracts
 
 Core schema **13**, retrieval profile **5**, checkpoint format **2**.

@@ -79,9 +79,10 @@ uv pip install --python "$ow_verify_dir/bin/python" --no-deps dist/*.whl
 ```
 
 Keep this environment unchanged until verification ends. Identify wheel/sdist and
-uv.lock with SHA-256. Public commits may use an explicit automation author with a
-reserved `.invalid` email. Select an intentional Git identity before committing;
-do not rewrite public history without authorization.
+uv.lock with SHA-256. Each new clone needs the
+[local identity and hook setup](docs/publication-privacy.md#protect-a-new-clone)
+before the first commit. Only the exact approved identities can appear in new
+commit metadata. Leave existing history intact.
 
 ## Full native integration
 
@@ -186,6 +187,10 @@ runs separately with no repository code execution; PR artifacts remain unsigned.
 
 ## Review and merge
 
+Run `python3 -I scripts/guard_commits.py check-web` from the owner's trusted
+checkout before creating, editing or merging a PR. If it refuses the account,
+stop before GitHub creates a test merge. See the
+[web preflight](docs/publication-privacy.md#before-a-github-pull-request).
 Use the [PR template](.github/pull_request_template.md). Require current
 `repository-policy`, `renovate-policy`, `installed-artifact` and `acceptance` checks before merge.
 The `installed-artifact` aggregate requires every native matrix leg to succeed.

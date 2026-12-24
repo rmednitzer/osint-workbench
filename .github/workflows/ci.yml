@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,10 +25,17 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - run: python3 scripts/check_repository.py
-      - name: Scan public files and new commit metadata
+      - name: Check public files, new commits, test merge and PR text
+        shell: bash
         env:
           PUBLICATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
-        run: python3 scripts/check_publication.py --base-revision "$PUBLICATION_BASE" --allow-base-identities
+        run: |
+          set -euo pipefail
+          args=(--base-revision "$PUBLICATION_BASE")
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            args+=(--pr-event "$GITHUB_EVENT_PATH")
+          fi
+          python3 -I scripts/check_publication.py "${args[@]}"
   renovate-policy:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
