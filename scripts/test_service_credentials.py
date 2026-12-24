@@ -1,10 +1,11 @@
 """Real credential delivery on explicitly disposable GitHub-hosted systemd runners.
 
 Never run this as ordinary pytest or on an operational host. It creates random
-synthetic credentials, distinct transient DynamicUser services and owned /run
-directories. The installed fixture venv is copied into its owned /run tree so
-services retain private temporary storage and strict filesystem protection. No provider
-requests, operational secrets or environment values are copied into services.
+synthetic credentials, distinct transient DynamicUser services and owned
+directories in /opt and /run. The installed fixture venv is copied into its owned
+/opt tree so services retain private temporary storage and strict filesystem
+protection. No provider requests, operational secrets or environment values are
+copied into services.
 """
 
 import argparse
@@ -22,6 +23,9 @@ from pathlib import Path
 
 COMMAND_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"}
 VENV = Path("/tmp/ow-reference-core")
+# The deployment executes from /opt. A host can mount /run with noexec, and native
+# extensions of a runtime copied there cannot be loaded.
+RUNTIME_PARENT = Path("/opt")
 
 # The installed wheel supplies the resolver. No repository source path is added.
 PROBE = r"""
@@ -135,10 +139,15 @@ def require(condition, code):
         raise Rejected(code)
 
 
+def permits_execution(path):
+    return not os.statvfs(path).f_flag & os.ST_NOEXEC
+
+
 def preflight(venv):
     require(os.geteuid() == 0, "ROOT_REQUIRED")
     require(os.environ.get("GITHUB_ACTIONS") == "true", "GITHUB_ACTIONS_REQUIRED")
     require(os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted", "HOSTED_RUNNER_REQUIRED")
+    require(permits_execution(RUNTIME_PARENT), "EXECUTABLE_RUNTIME_MOUNT_REQUIRED")
     require(Path("/proc/1/comm").read_text().strip() == "systemd", "SYSTEMD_PID1_REQUIRED")
     require(
         all(shutil.which(name) for name in ("systemd-run", "systemctl")), "SYSTEM_TOOLS_REQUIRED"
@@ -213,6 +222,7 @@ def report_structure(error):
 def acceptance(venv):
     root = Path(tempfile.mkdtemp(prefix="ow-credential-fixture-", dir="/run"))
     root.chmod(0o755)
+    trees = [root]
     token = secrets.token_urlsafe(32)
     expected = hashlib.sha256(token.encode()).hexdigest()
     # Keep the longest DynamicUser name within portable 31-byte account limits.
@@ -223,12 +233,13 @@ def acceptance(venv):
     failure = None
     try:
         # DynamicUser sandbox setup must not depend on the host /tmp view. Copy
-        # only the explicitly installed fixture runtime into this owned /run tree,
-        # as the reference-service harness does for its /opt installation. Preserve
+        # only the explicitly installed fixture runtime into an owned /opt tree,
+        # as the reference-service harness does for its installation. Preserve
         # the verified /usr interpreter symlink and make every copied inode
         # non-writable to group/other; services receive a read-only mount.
-        runtime = root / "runtime"
-        shutil.copytree(venv, runtime, symlinks=True)
+        runtime = Path(tempfile.mkdtemp(prefix="ow-credential-runtime-", dir=RUNTIME_PARENT))
+        trees.append(runtime)
+        shutil.copytree(venv, runtime, symlinks=True, dirs_exist_ok=True)
         for directory, directories, files in os.walk(runtime):
             for name in [*directories, *files]:
                 entry = Path(directory) / name
@@ -359,9 +370,10 @@ def acceptance(venv):
         if process is not None and process.poll() is None:
             process.kill()
             process.communicate(timeout=5)
-        # Only this mkdtemp tree is removed; credential mounts/runtime directories
+        # Only these mkdtemp trees are removed; credential mounts/runtime directories
         # remain systemd-owned and their disappearance is checked, not forced.
-        shutil.rmtree(root)
+        for tree in trees:
+            shutil.rmtree(tree)
         require(not state.exists(), "OWNED_RUNTIME_DIRECTORY_REMAINS")
     if failure is not None:
         raise failure
@@ -374,6 +386,8 @@ def acceptance(venv):
         "owned_units_stopped": True,
         "installed_wheel": True,
         "external_requests": False,
+        # True on a runner where a runtime in /run could not load native extensions.
+        "run_mount_noexec": not permits_execution("/run"),
     }
 
 

@@ -2,9 +2,11 @@
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -23,6 +25,7 @@ def _helper():
         (1000, "true", "github-hosted", "ROOT_REQUIRED"),
         (0, "false", "github-hosted", "GITHUB_ACTIONS_REQUIRED"),
         (0, "true", "self-hosted", "HOSTED_RUNNER_REQUIRED"),
+        (0, "true", "github-hosted", "EXECUTABLE_RUNTIME_MOUNT_REQUIRED"),
     ],
 )
 def test_harness_refuses_unguarded_execution_before_acceptance(
@@ -32,6 +35,8 @@ def test_harness_refuses_unguarded_execution_before_acceptance(
     monkeypatch.setattr(helper.os, "geteuid", lambda: uid)
     monkeypatch.setenv("GITHUB_ACTIONS", github)
     monkeypatch.setenv("RUNNER_ENVIRONMENT", runner)
+    noexec = SimpleNamespace(f_flag=os.ST_NOEXEC)
+    monkeypatch.setattr(helper.os, "statvfs", lambda path: noexec)
     monkeypatch.setattr(sys, "argv", ["fixture", "--core-venv", "/tmp/ow-reference-core"])
 
     def forbidden(*args, **kwargs):
