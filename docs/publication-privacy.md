@@ -239,7 +239,8 @@ access of such a session put its own footer at the end of every description it
 wrote, also behind the review line, and the check failed with `metadata-email`. Do
 not enter the line from such a session. A line that the description already contains
 does not count, so the owner then needs two edits: one that removes it and one that
-adds it again. A footer above the line does no harm.
+adds it again. A footer above the line does not affect this check, but the rules keep
+it out of PR text: remove it in a separate edit before you add the line.
 
 The digest identifies the object. Authorization depends on the trusted
 [Actions event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)

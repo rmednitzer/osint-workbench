@@ -229,14 +229,16 @@ all earlier ones used GitHub merge commits.
    [publication hooks](publication-privacy.md#protect-a-new-clone):
 
    ```sh
-   git fetch origin main
-   git merge-base --is-ancestor origin/main "$PR_HEAD" && git push origin "$PR_HEAD:refs/heads/main"
+   git fetch origin main "$PR_HEAD" &&
+     git merge-base --is-ancestor origin/main "$PR_HEAD" &&
+     git push origin "$PR_HEAD:refs/heads/main"
    ```
 
 4. Confirm that `git ls-remote origin refs/heads/main` prints `PR_HEAD` and that the
-   `Verify foundation` run on `main` succeeds. Only this run signs builds, and it is
-   the first one on the commit itself: the PR run tests GitHub's test merge, which
-   has another ID but the same files while the branch contains `main`.
+   `Verify foundation` run on `main` succeeds. Only this run signs builds. The PR run
+   does not test the commit itself: it tests GitHub's test merge, which has another ID
+   but the same files while the branch contains `main`. To test the commit itself
+   before the push, start a manual run on the branch.
 
 GitHub [refuses the push](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks)
 while a required check has not passed. It marks the PR as merged as soon as `main`
