@@ -93,6 +93,8 @@ def test_health_cli_requires_operator_thresholds_and_propagates_readiness(
             "max_failed_jobs": 0,
             "require_retrieval": True,
             "require_current_index": True,
+            "profile_states": False,
+            "require_complete_index": False,
         }
         return {"ready": ready, "reasons": [] if ready else ["HEALTH_UNAVAILABLE"]}
 

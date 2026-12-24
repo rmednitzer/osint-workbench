@@ -57,6 +57,16 @@ retain exposed-label, missing-population and provenance limits. Comparison does
 not run or adopt models, estimate population uncertainty or establish independent
 semantic quality; controlled labels and a frozen acceptance protocol remain open.
 
+## Profile readiness
+
+[ADR-0067](docs/adr/0067-profile-readiness.md) adds an optional
+[format 2 health report](docs/operational-profile.md#profile-states-and-document-coverage)
+for source attempts, successes, freshness, jobs and document-level index
+coverage. Operators can require a current nonempty generation with a vector
+for every visible head. The default format and thresholds are unchanged.
+Coverage measures vector presence. Deployment recovery, sustained service
+health and independent retrieval quality still need separate evidence.
+
 ## Scoped evidence reads
 
 [ADR-0066](docs/adr/0066-scoped-evidence-reads.md) adds source and publication
@@ -86,7 +96,7 @@ independent web actions or recall previously published data.
 ## Current contracts
 
 Core schema **13**, retrieval profile **5**, checkpoint format **2**.
-The programme contains 66 ADRs, 58 requirements and 51 full acceptance scenarios.
+The programme contains 67 ADRs, 58 requirements and 51 full acceptance scenarios.
 Native Ubuntu installs use the distro Python in a venv: 24.04/3.12 and
 26.04/3.14. Python 3.14 is not the global minimum; see
 [runtime support](docs/runtime-support.md#native-ubuntu-installation).
