@@ -6,6 +6,7 @@ Local preflight also inspects the index and new paths, with redacted locations.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -192,9 +193,12 @@ def _commit(root, revision):
     return text, emails, len(raw)
 
 
-def _metadata_categories(text, private_values, *, allowed=AUTHOR_EMAILS):
+def _metadata_categories(text, private_values, *, allowed=AUTHOR_EMAILS, reviewed_span=None):
     categories = set(inspect_text("docs/commit-metadata", text, private_values)) - {"email"}
-    if any(m[1] not in allowed for m in _METADATA_CANDIDATES.finditer(text)):
+    if any(
+        m[1] not in allowed and m.span(1) != reviewed_span
+        for m in _METADATA_CANDIDATES.finditer(text)
+    ):
         categories.add("metadata-email")
     return sorted(categories)
 
@@ -225,10 +229,11 @@ def scan_message_file(path, private_values=()):
 
 
 def scan_pr_event(path, private_values=()):
-    """Only inspect potential merge text, never print the event or inspect actor records."""
+    """Scan the text and retain the same event for the optional test-merge check."""
     try:
         raw = _working_bytes(path.parent, path.name, MAX_SOURCE_INVENTORY)
-        pr = json.loads(raw)["pull_request"]
+        event = json.loads(raw)
+        pr = event["pull_request"]
         title, body = pr["title"], pr["body"]
         if (
             not isinstance(title, str)
@@ -242,11 +247,65 @@ def scan_pr_event(path, private_values=()):
         # Links in upstream release notes are not copied into a blank merge body.
         categories = set(_metadata_categories(text, private_values)) - {"unclassified-url"}
     except (OSError, KeyError, TypeError, ValueError, RecursionError):
-        categories = {"pr-event-refused"}
-    return [{"path": "<pr-text>", "category": category} for category in sorted(categories)]
+        event, categories = None, {"pr-event-refused"}
+    findings = [{"path": "<pr-text>", "category": category} for category in sorted(categories)]
+    if findings or os.environ.get("GITHUB_EVENT_PATH") != str(path):
+        return findings, None
+    return findings, event
 
 
-def _scan_revisions(root, revisions, private_values):
+def _reviewed_test_head(event, base, revision):
+    """Only an owner body edit on the exact Actions PR merge ref can record review."""
+    env = os.environ
+    if (
+        event is None
+        or env.get("GITHUB_ACTIONS") != "true"
+        or env.get("GITHUB_EVENT_NAME") != "pull_request"
+        or env.get("GITHUB_SHA") != revision
+    ):
+        return None
+    try:
+        repo, pr = event["repository"], event["pull_request"]
+        owner, number = repo["owner"]["id"], pr["number"]
+        head = pr["head"]["sha"]
+        digest = hashlib.sha256(f"{repo['id']}:{number}:{revision}".encode()).hexdigest()
+        receipt = f"Reviewed GitHub test merge `sha256:{digest}`"
+        before = event["changes"]["body"]["from"].replace("\r\n", "\n").rstrip()
+        if (
+            event["action"] == "edited"
+            and repo["id"] == pr["base"]["repo"]["id"] == pr["head"]["repo"]["id"]
+            and str(repo["id"]) == env.get("GITHUB_REPOSITORY_ID")
+            and owner == event["sender"]["id"] == pr["user"]["id"] == 2254290
+            and str(owner) == env.get("GITHUB_ACTOR_ID") == env.get("GITHUB_REPOSITORY_OWNER_ID")
+            and env.get("GITHUB_REF") == f"refs/pull/{number}/merge"
+            and pr["base"]["sha"] == base
+            and re.fullmatch("[0-9a-f]{40}", head)
+            and receipt not in before
+            and pr["body"].replace("\r\n", "\n").rstrip() == before + "\n\n" + receipt
+        ):
+            return head
+    except (KeyError, TypeError, AttributeError):
+        pass
+    return None
+
+
+def _test_author_span(root, headers, body, base, head):
+    """Only the author address of the reviewed, content-preserving merge is in scope."""
+    if not head or body.rstrip("\n") != f"Merge {head} into {base}":
+        return None
+    tree = _git(root, ["rev-parse", "--verify", f"{head}^{{tree}}"]).decode().strip()
+    match = re.match(
+        rf"tree {tree}\nparent {base}\nparent {head}\n"
+        rf"author [^<>\n]* <({_METADATA_LOCAL}+@[A-Za-z0-9.-]+)> [0-9]+ [+-][0-9]{{4}}\n"
+        r"committer GitHub <noreply@github\.com> [0-9]+ [+-][0-9]{4}(?:\n|$)",
+        headers,
+    )
+    if match and match[1] not in COMMITTER_EMAILS and headers.count("\nparent ") == 2:
+        return match.span(1)
+    return None
+
+
+def _scan_revisions(root, revisions, private_values, *, test_merge=None):
     if len(revisions) > MAX_NEW_COMMITS:
         raise MetadataError("metadata-limit-exceeded")
     findings, total = [], 0
@@ -256,15 +315,22 @@ def _scan_revisions(root, revisions, private_values):
         if total > MAX_METADATA_BYTES:
             raise MetadataError("metadata-limit-exceeded")
         headers, body = text.split("\n\n", 1)
-        categories = set(_metadata_categories(headers, private_values, allowed=COMMITTER_EMAILS))
+        span = None
+        if test_merge and revision == test_merge[0]:
+            span = _test_author_span(root, headers, body, *test_merge[1:])
+        categories = set(
+            _metadata_categories(
+                headers, private_values, allowed=COMMITTER_EMAILS, reviewed_span=span
+            )
+        )
         categories.update(_metadata_categories(body, private_values))
-        if author not in AUTHOR_EMAILS or committer not in COMMITTER_EMAILS:
+        if (author not in AUTHOR_EMAILS and span is None) or committer not in COMMITTER_EMAILS:
             categories.add("metadata-email")
         findings.extend({"commit": revision, "category": c} for c in sorted(categories))
     return findings
 
 
-def scan_commit_metadata(root, base_revision, private_values=()):
+def scan_commit_metadata(root, base_revision, private_values=(), *, pr_event=None):
     """Scan every commit in base..HEAD. The reviewed base grants no identities."""
     try:
         base, head = _revision(root, base_revision), _revision(root, "HEAD")
@@ -274,7 +340,10 @@ def scan_commit_metadata(root, base_revision, private_values=()):
             .decode()
             .splitlines()
         )
-        findings = _scan_revisions(root, revisions, private_values)
+        reviewed = _reviewed_test_head(pr_event, base, head)
+        findings = _scan_revisions(
+            root, revisions, private_values, test_merge=(head, base, reviewed) if reviewed else None
+        )
         return {"scanned_commits": len(revisions), "findings": findings}
     except MetadataError as exc:
         return {"scanned_commits": 0, "findings": [{"category": str(exc)}]}
@@ -806,10 +875,12 @@ def main():
         findings.extend(scan_generated_evidence(directory, values))
     if args.message_file is not None:
         findings.extend(scan_message_file(args.message_file, values))
+    event = None
     if args.pr_event is not None:
-        findings.extend(scan_pr_event(args.pr_event, values))
+        pr_findings, event = scan_pr_event(args.pr_event, values)
+        findings.extend(pr_findings)
     metadata = (
-        scan_commit_metadata(ROOT, args.base_revision, values)
+        scan_commit_metadata(ROOT, args.base_revision, values, pr_event=event)
         if args.base_revision is not None
         else {"scanned_commits": None, "findings": []}
     )

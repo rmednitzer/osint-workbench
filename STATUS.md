@@ -77,9 +77,11 @@ The [publication checks](docs/publication-privacy.md#protect-a-new-clone) use
 exact email identities. Each clone requires explicit setup. Installed hooks
 check commits, outgoing objects and new file versions before transport. An
 optional diagnostic checks the owner's last commit email reported by GitHub.
-CI inspects the proposed text and actual test merge after GitHub
-creates it. These controls cannot intercept independent web actions or change
-previously published history.
+CI inspects the proposed text and actual test merge after GitHub creates it.
+An [owner review](docs/publication-privacy.md#review-a-single-test-merge) can
+cover the author field of one temporary test object. Every branch commit
+still requires the exact approved identities. These checks cannot intercept
+independent web actions or recall previously published data.
 
 ## Current contracts
 

@@ -160,6 +160,40 @@ CI checks new history, including the test merge on PRs, and scans PR title and
 body data directly from the event file. PR edits repeat the check. The
 workflow does not request the owner's private account data.
 
+### Review a single test merge
+
+Obtain permission for the specific public disclosure **before** opening or
+updating the PR. Prefer an approved no-reply address. GitHub can retain a
+test object after removing its ref. If you lack permission, stop before
+publication. The following review happens after GitHub creates the object.
+
+1. For an owner-authored PR in the same repository, read the current
+   `refs/pull/<number>/merge` using GitHub. Privately verify GitHub's signature,
+   owner attribution, exact authorized author address, system committer,
+   base and head parents, message and head tree. Stop on any mismatch.
+2. Compute the lowercase SHA-256 digest of the ASCII string
+   `<repository ID>:<PR number>:<test commit ID>` without a newline. Use
+   decimal IDs and the full lowercase Git object ID. No address goes into the
+   receipt. The owner appends a blank line and the following line to the
+   unchanged PR body, replacing `DIGEST` with that value.
+
+   ```text
+   Reviewed GitHub test merge `sha256:DIGEST`
+   ```
+
+3. Check the new run for that edit. The initial run can fail before review.
+   CI checks the owner, event, PR ref, exact object, parents, unchanged tree,
+   standard message and system committer. Only the author address field on
+   that object has a separate review. Other identities, names, message text,
+   private denials and all branch commits retain their normal checks.
+   A different object requires a fresh review. Recheck the live ref and all
+   required results before integrating the approved branch head.
+
+The digest identifies the object. Authorization depends on the trusted
+[Actions event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)
+and the owner's inspection. Local environment variables cannot establish
+GitHub identity. Push checks and Git hooks never consume this receipt.
+
 ## External private checks
 
 Maintainers may supply `OW_PRIVATE_DENYLIST` as an external private UTF-8 JSON

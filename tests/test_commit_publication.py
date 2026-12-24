@@ -1,5 +1,6 @@
 """Native temporary Git histories; no actual repository identities are read."""
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -398,6 +399,135 @@ def test_web_committer_only_and_split_literal_protection(checker, history):
     )["findings"]
     split = 'email = "synthetic" + "@unapproved.example"'
     assert "email" in checker.inspect_text("scripts/example.py", split)
+
+
+def test_only_owner_can_review_the_actual_actions_test_object(
+    checker, history, monkeypatch, tmp_path
+):
+    repo, git, commit = history
+    base = commit("Base")
+    head = commit("Topic")
+    canary = "reviewed@synthetic.example"
+    merge = git(
+        "commit-tree",
+        "HEAD^{tree}",
+        "-p",
+        base,
+        "-p",
+        head,
+        "-m",
+        f"Merge {head} into {base}",
+        overrides={
+            "GIT_AUTHOR_EMAIL": canary,
+            "GIT_COMMITTER_NAME": "GitHub",
+            "GIT_COMMITTER_EMAIL": "noreply@github.com",
+        },
+    )
+    git("update-ref", "HEAD", merge)
+    event = tmp_path / "event.json"
+    actor = 2254290
+    digest = hashlib.sha256(f"31:5:{merge}".encode()).hexdigest()
+    receipt = f"Reviewed GitHub test merge `sha256:{digest}`"
+    before = "Verify the topic."
+    pr = {
+        "title": "Update",
+        "body": before + "\r\n\r\n" + receipt,
+        "number": 5,
+        "user": {"id": actor},
+        "base": {"sha": base, "repo": {"id": 31}},
+        "head": {"sha": head, "repo": {"id": 31}},
+    }
+    data = {
+        "action": "edited",
+        "changes": {"body": {"from": before}},
+        "sender": {"id": actor},
+        "repository": {"id": 31, "owner": {"id": actor}},
+        "pull_request": pr,
+    }
+    context = {
+        "GITHUB_ACTIONS": "true",
+        "GITHUB_REPOSITORY_ID": "31",
+        "GITHUB_ACTOR_ID": str(actor),
+        "GITHUB_REPOSITORY_OWNER_ID": str(actor),
+        "GITHUB_EVENT_NAME": "pull_request",
+        "GITHUB_EVENT_PATH": str(event),
+        "GITHUB_SHA": merge,
+        "GITHUB_REF": "refs/pull/5/merge",
+    }
+    for key, value in context.items():
+        monkeypatch.setenv(key, value)
+
+    def check(count=2):
+        event.write_text(json.dumps(data))
+        findings, payload = checker.scan_pr_event(event)
+        assert not findings
+        result = checker.scan_commit_metadata(repo, base, pr_event=payload)
+        assert result["scanned_commits"] == count and canary not in json.dumps(result)
+        return result["findings"]
+
+    assert check() == []
+    refused = [{"commit": merge, "category": "metadata-email"}]
+    assert checker.scan_commit_metadata(repo, base)["findings"] == refused
+    assert checker.scan_commit_metadata(repo, base, [canary], pr_event=data)["findings"] == [
+        {"commit": merge, "category": "private-identifier"}
+    ]
+    for key in context:
+        with monkeypatch.context() as patch:
+            patch.delenv(key)
+            assert check() == refused
+    for target, key, value in [
+        (data["sender"], "id", 1),
+        (pr["user"], "id", 1),
+        (pr["head"]["repo"], "id", 32),
+        (pr["head"], "sha", base),
+        (pr["base"], "sha", head),
+        (pr, "number", 6),
+        (data, "action", "synchronize"),
+        (data, "changes", {}),
+        (pr, "body", before + "\n\n" + receipt.replace(digest, "a" * 64)),
+        (pr, "body", "Other changes\n\n" + receipt),
+        (data["changes"]["body"], "from", pr["body"]),
+    ]:
+        with monkeypatch.context() as patch:
+            patch.setitem(target, key, value)
+            assert check() == refused
+    commit("Permanent merge descendant")
+    assert check(count=3) == refused
+
+
+@pytest.mark.parametrize(
+    "case", ["side-commit", "extra-address", "message", "committer", "system-author", "tree"]
+)
+def test_review_does_not_admit_other_metadata_or_content(checker, history, case):
+    repo, git, commit = history
+    canary = "reviewed@synthetic.example"
+    base = commit("Base")
+    (repo / "README.md").write_text("Topic")
+    git("add", "README.md")
+    head = commit("Topic", **({"GIT_AUTHOR_EMAIL": canary} if case == "side-commit" else {}))
+    message = f"Merge {head} into {base}"
+    if case == "message":
+        message += "\n\nCo-authored-by: Synthetic <" + canary + ">"
+    merge = git(
+        "commit-tree",
+        (base if case == "tree" else head) + "^{tree}",
+        "-p",
+        base,
+        "-p",
+        head,
+        "-m",
+        message,
+        overrides={
+            "GIT_AUTHOR_EMAIL": "noreply@github.com" if case == "system-author" else canary,
+            "GIT_AUTHOR_NAME": canary if case == "extra-address" else "Fixture",
+            "GIT_COMMITTER_NAME": "GitHub",
+            "GIT_COMMITTER_EMAIL": canary if case == "committer" else "noreply@github.com",
+        },
+    )
+    findings = checker._scan_revisions(repo, [merge, head], [], test_merge=(merge, base, head))
+    assert findings == [
+        {"commit": head if case == "side-commit" else merge, "category": "metadata-email"}
+    ]
 
 
 def test_invalid_or_nonancestor_revision_fails_safely(checker, history):
