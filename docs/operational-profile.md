@@ -108,6 +108,56 @@ Check `excluded_documents` separately. A current index may still have explicit
 encoder exclusions. A null count means unavailable. On drift, review the
 [build limits and activation procedure](local-retrieval.md) before rebuilding.
 
+### Profile states and document coverage
+
+The default health report remains format 1. Add `--profile-states` to the same
+command for format 2. Keep the three explicit numeric limits. The new
+`profiles` object describes what was observed. The top-level `ready` value,
+exit status and `reasons` apply the operator's gates. For example, a lexical
+installation can be ready with retrieval `unconfigured`. An unmatched attempt
+can degrade acquisition while the last success still meets the age limit.
+
+| Profile | Interpreting the sample |
+| --- | --- |
+| `acquisition` | `unconfigured` means no enabled sources. Without a recorded success, the state is `unobserved` or `unavailable` if there is an error. With a recorded success, any gap in freshness, unmatched attempt or future attempt makes it `degraded`. Otherwise it is `ready`. |
+| `jobs` | `ready` means pending and failed counts are within the supplied limits. `degraded` means one or both limits were exceeded. `ready_jobs` and `running_jobs` split the all-kind pending count. A pass cannot establish worker progress. |
+| `retrieval` | `unconfigured` means no encoder or no active profile. An incompatible generation or required migration yields `unavailable`. A compatible generation is `ready` with complete document coverage and `degraded` otherwise. |
+
+Each source count in `facts` describes enabled sources at the sample, except
+`sources` which also includes disabled ones. Counts can overlap.
+
+- `attempted_sources` and `successful_sources` count sources with a recorded
+  attempt and a recorded success respectively. `unmatched_attempts` counts
+  sources whose latest attempt has no success at or after it. This can include
+  work in progress. `future_source_attempts` flags timestamps ahead of the
+  database statement clock. These are counts of sources, not an event history.
+- `fresh_sources` requires a fresh source state and a nonfuture success within
+  the supplied age. `retained_after_error_sources` counts errors alongside an
+  earlier success. `partial_sources` counts the current `API_PARTIAL` marker.
+  A retained success after an error does not count as fresh.
+- `coverage_state` compares `indexed_documents` with `active_documents` for
+  a compatible current generation in the same statement as the head sample.
+  Each visible head needs at least one visible vector for this generation and
+  no explicit exclusion. Additional chunks never fill a missing head. A
+  nonempty match is `complete`. Gaps give `partial`. Zero heads give `empty`.
+  For changed or unknown heads and unavailable profiles the state is
+  `unavailable` and both counts are null.
+
+Add `--require-complete-index` to require `complete` coverage. It implies
+`--profile-states`, `--require-current-index` and `--require-retrieval`.
+`HEALTH_INDEX_INCOMPLETE` means the head digest matched but coverage was
+partial or empty. Check exclusions, vector retention and the active generation
+before a reviewed rebuild or rollback. The probe never repairs the index.
+Vector presence cannot establish chunk integrity, encoder quality or recall.
+
+With valid thresholds, format 2 reports `HEALTH_UNAVAILABLE` on reader setup
+or query failure, `HEALTH_INVALID_STATUS` on invalid aggregate counts and
+`HEALTH_SCHEMA_MISMATCH` on a different core schema. In these cases each
+profile is `unavailable` and unmeasured counts are null. Restore the scoped
+reader and compatible configuration, then repeat the same probe.
+
+### Exit status and response
+
 Exit 0 means this metadata sample met all supplied limits. Exit 1 means failed
 readiness or a sanitized configuration/backend failure. Disabled sources do not
 fail freshness, but no enabled sources fails readiness. An enabled source with
