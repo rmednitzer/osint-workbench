@@ -66,21 +66,23 @@ class Jobs:
             raise WorkbenchError("STALE_JOB_LEASE")
         return row
 
-    def claimable(self, *, kinds: list[str] | None = None) -> bool:
-        """Report due work without taking it: no lease, attempt or event.
+    def due(self, *, kinds: list[str] | None = None, limit: int = 1) -> list[dict]:
+        """Return the payloads of the next due jobs without a lease, attempt or event.
 
-        The condition is the one in claim(). This is an observation, not a
+        Condition and order are those of claim(). This is an observation, not a
         reservation: a claim can still find nothing.
         """
         _kinds(kinds)
         with self.database.connect() as conn:
-            return conn.execute(
-                """SELECT EXISTS (SELECT 1 FROM ow.jobs WHERE
+            rows = conn.execute(
+                """SELECT payload FROM ow.jobs WHERE
                     ((status='ready' AND available_at<=clock_timestamp()) OR
                      (status='running' AND lease_until<=clock_timestamp()))
-                    AND (%s::text[] IS NULL OR kind=ANY(%s::text[]))) AS due""",
-                (kinds, kinds),
-            ).fetchone()["due"]
+                    AND (%s::text[] IS NULL OR kind=ANY(%s::text[]))
+                    ORDER BY available_at,created_at,job_id LIMIT %s""",
+                (kinds, kinds, limit),
+            ).fetchall()
+        return [row["payload"] for row in rows]
 
     def claim(self, *, kinds: list[str] | None = None, lease_seconds: int = 30):
         _seconds(lease_seconds)

@@ -146,10 +146,10 @@ parsers, regulatory semantics and publication receipts stay open.
 [ADR-0069](../adr/0069-readiness-before-claim.md) maps to subsets of E25, E26 and
 E46. `tests/test_enrichment_admission.py` uses real HTTP and Unix-socket servers,
 worker processes that are killed and the actual worker login. It covers each shared
-fault before the claim, a fault that appears after it, refusals of the job itself and
-the job of a killed worker for both adapters. The service acceptance repeats a server
-outage and an unresolved receipt under the installed unit. Other crash points of E25,
-fairness between generators and the behaviour of real inference servers stay open.
+fault before the claim, a server or an evidence store that fails after it, slow reads,
+refusals of the job itself and the job of a killed worker for both adapters. The service acceptance repeats a
+server outage and an unresolved receipt under the installed unit. Other crash points of
+E25, fairness between generators and the behaviour of real inference servers stay open.
 
 ## Test strata and proof limits
 

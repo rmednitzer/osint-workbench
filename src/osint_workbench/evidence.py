@@ -371,19 +371,24 @@ class EvidenceStore:
             os.unlink(temp, dir_fd=directory)
         return sha
 
-    def require_readable(self):
-        """Refuse an absent, unreadable or empty root before a job depends on it.
+    def require_any(self, digests):
+        """Refuse a store that can supply none of these objects.
 
-        An unmounted volume leaves an empty directory. One missing object is a
-        fault of its document, which only get() can report.
+        It is absent, unreadable for this account or out of date. One object that can
+        be read shows that the failure of another belongs to its own document.
         """
+        code = "EVIDENCE_UNAVAILABLE"
         try:
-            with self.admission() as root, os.scandir(root) as entries:
-                if any(re.fullmatch(r"[0-9a-f]{2}", entry.name) for entry in entries):
-                    return
+            with self.admission():
+                for sha in digests:
+                    try:
+                        self.get(sha)
+                        return
+                    except WorkbenchError as exc:
+                        code = exc.code
         except OSError:
             pass
-        raise WorkbenchError("EVIDENCE_UNAVAILABLE")
+        raise WorkbenchError(code)
 
     def get(self, sha: str) -> bytes:
         try:

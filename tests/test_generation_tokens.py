@@ -71,7 +71,7 @@ def test_unsafe_template_rejected_by_manifest(field, value):
 @pytest.mark.parametrize("source", ["source\x00text", "source\ud800text"])
 def test_unrepresentable_input_is_rejected_before_admission(monkeypatch, source):
     generator = LocalGenerator(manifest())
-    monkeypatch.setattr(generator, "_pool", lambda: pytest.fail("must not connect"))
+    monkeypatch.setattr(generator, "_pool", lambda *_: pytest.fail("must not connect"))
     with pytest.raises(WorkbenchError, match="INVALID_GENERATION_INPUT"):
         generator.generate(source, {"type": "object"})
 
@@ -90,7 +90,7 @@ def test_generation_submits_only_validated_ids_and_exact_context(monkeypatch):
         remove_marker=lambda receipt: markers.append("removed"),
     )
     monkeypatch.setattr(generation, "admission", lambda: contextlib.nullcontext(held))
-    monkeypatch.setattr(generator, "_pool", lambda: contextlib.nullcontext(None))
+    monkeypatch.setattr(generator, "_pool", lambda *_: contextlib.nullcontext(None))
     monkeypatch.setattr(generator, "_probe", lambda pool: None)
     generator._peer = {}
     replies = iter(([44, 45], [1, 44, 45], [], [2]))

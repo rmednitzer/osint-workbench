@@ -22,8 +22,6 @@ from .local_encoder import admission
 from .text import digest
 
 TOKENIZATION_POLICY = "literal-source-prefix-specials-v1"
-# Any short text shows whether the tokenizer and template can serve a prompt at all.
-READINESS_TEXT = "Readiness check."
 
 
 class GeneratorManifest(StrictModel):
@@ -139,7 +137,10 @@ class _UnixBackend(httpcore.SyncBackend):
                 != manifest.runtime_binary_sha256
             ):
                 raise WorkbenchError("INFERENCE_PEER_MISMATCH")
-            self.peer.update({"pid": pid, "start": _process_start(pid)})
+            observed = {"pid": pid, "start": _process_start(pid)}
+            if self.peer not in ({}, observed):
+                raise WorkbenchError("INFERENCE_PEER_MISMATCH")
+            self.peer.update(observed)
             return _Stream(stream, self.deadline)
         except Exception:
             stream.close()
@@ -173,13 +174,14 @@ class LocalGenerator:
                 content.extend(block)
             return json.loads(content)
 
-    def _pool(self):
-        self._peer: dict[str, int | str | None] = {}
+    def _pool(self, deadline=None, peer=None):
+        # Only the checked process may answer the later connections of one operation.
+        self._peer: dict[str, int | str | None] = {} if peer is None else peer
+        if deadline is None:
+            deadline = time.monotonic() + self.manifest.timeout_seconds
         return httpcore.ConnectionPool(
             uds=self.manifest.socket_path,
-            network_backend=_UnixBackend(
-                self.manifest, time.monotonic() + self.manifest.timeout_seconds, self._peer
-            ),
+            network_backend=_UnixBackend(self.manifest, deadline, self._peer),
             max_connections=1,
             max_keepalive_connections=1,
             retries=0,
@@ -254,28 +256,37 @@ class LocalGenerator:
             raise WorkbenchError("INVALID_GENERATION_INPUT") from None
 
     @contextmanager
-    def _admitted(self, sample=None):
+    def _admitted(self, smallest=None):
         # Its first import takes about a second, which must not count against the deadline.
         import_module("jsonschema")
-        with admission() as held, self._pool() as pool:
+        with admission() as held:
+            deadline = time.monotonic() + self.manifest.timeout_seconds
             try:
-                self._probe(pool)
-                if sample is not None:
-                    self._prompt_tokens(pool, sample)
+                with self._pool(deadline) as pool:
+                    self._probe(pool)
+                    if smallest is not None:
+                        self._prompt_tokens(pool, smallest)
+                left = _remaining(deadline)
             except WorkbenchError:
                 raise
             except Exception:
                 raise WorkbenchError("INFERENCE_UNAVAILABLE") from None
-            yield lambda prompt, schema: self._submit(held, pool, prompt, schema)
 
-    def ready(self):
-        """Check and hold what every job needs: lock, peer, model and tokenizer.
+            def submit(prompt, schema):
+                with self._pool(time.monotonic() + left, self._peer) as pool:
+                    return self._submit(held, pool, prompt, schema)
 
-        The worker enters this before it claims a job. It yields a callable with the
-        signature of generate() that submits under the same admission, connection
-        and absolute deadline.
+            yield submit
+
+    def ready(self, smallest):
+        """Check and hold what every job needs: lock, process, model and tokenizer.
+
+        The worker enters this before it claims a job, with the smallest prompt that a
+        job can have. It yields a callable with the signature of generate() that submits
+        under the same admission to the same process. The request gets the time that the
+        check left over, however long the worker takes in between.
         """
-        return self._admitted(READINESS_TEXT)
+        return self._admitted(smallest)
 
     def generate(self, prompt: str, schema: dict):
         self._check_input(prompt, schema)  # Refuse the input before any connection.

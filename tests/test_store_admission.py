@@ -7,6 +7,7 @@ import pytest
 from osint_workbench import evidence
 from osint_workbench.errors import WorkbenchError
 from osint_workbench.evidence import EvidenceStore
+from osint_workbench.text import digest
 
 
 def test_same_instance_thread_does_not_inherit_exclusive_admission(tmp_path, monkeypatch):
@@ -40,6 +41,15 @@ def test_independent_instance_and_alias_share_the_directory_inode(tmp_path, monk
         with pytest.raises(WorkbenchError, match="^EVIDENCE_STORE_BUSY$"):
             other.put(b"not admitted")
     assert other.get(other.put(b"admitted")) == b"admitted"
+
+
+def test_one_readable_object_shows_a_usable_store_whatever_its_position(tmp_path):
+    store = EvidenceStore(tmp_path / "objects")
+    kept, lost = store.put(b"synthetic evidence"), digest(b"never stored")
+    store.require_any([kept, lost])
+    store.require_any([lost, kept])
+    with pytest.raises(WorkbenchError, match="^EVIDENCE_UNAVAILABLE$"):
+        store.require_any([lost, lost])
 
 
 def test_upgrade_and_unowned_acceptance_fail_closed(tmp_path):

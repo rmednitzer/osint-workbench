@@ -171,6 +171,7 @@ def fixture_server(tmp_path, monkeypatch):
             "refused": set(),
             "tokens": lambda body: [1, 3, 4],
             "content": '{"answer":"verified"}',
+            "delay": 0,
             "calls": [],
             "entered": threading.Event(),
             "release": threading.Event(),
@@ -205,6 +206,7 @@ def fixture_server(tmp_path, monkeypatch):
                 elif self.path == "/tokenize":
                     value = {"tokens": state["tokens"](body)}
                 elif self.path == "/completion":
+                    time.sleep(state["delay"])
                     if state["mode"] == "hold":
                         state["entered"].set()
                         assert state["release"].wait(10)

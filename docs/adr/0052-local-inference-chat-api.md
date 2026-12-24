@@ -145,7 +145,8 @@ in `ow.worker_kinds`. Only enqueue still uses the operator's `ow_writer` login.
 command and an optional timer. See the
 [local API runbook](../local-inference-api.md).
 
-[ADR-0069](0069-readiness-before-claim.md) changes two points. A receipt or an
+[ADR-0069](0069-readiness-before-claim.md) changes three points. A receipt or an
 unusable server now stops the worker before it claims a job, so a job fails with
 `INFERENCE_OUTCOME_UNKNOWN` only if it was itself submitted. An operation with a
-resolution record is never submitted again.
+resolution record is never submitted again. The probe and the POST still share
+`timeout_seconds`, but the claim and the evidence reads between them do not count.

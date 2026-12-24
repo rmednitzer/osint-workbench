@@ -109,10 +109,11 @@ only if all of these checks pass:
 
 | Check | Codes if it fails |
 | --- | --- |
-| The evidence store is readable and not empty | `EVIDENCE_UNAVAILABLE`, `EVIDENCE_STORE_BUSY` |
+| `max_input_bytes` leaves room for the fixed instruction at the start of every prompt | `LOCAL_API_INPUT_LIMIT` |
 | The credential and the CA file can be used | `CREDENTIAL_UNAVAILABLE`, `CREDENTIAL_UNSAFE`, `CREDENTIAL_INVALID`, `LOCAL_API_TRUST_INVALID` |
 | Admission is free and no receipt is unresolved | `INFERENCE_BUSY`, `INFERENCE_OUTCOME_UNKNOWN`, `INFERENCE_LOCK_UNSAFE` |
-| The server answers in time and lists the configured alias | `LOCAL_API_UNAVAILABLE`, `LOCAL_API_HTTP_FAILURE`, `LOCAL_API_MODEL_UNAVAILABLE` |
+| The server answers in time and lists the configured alias | `LOCAL_API_UNAVAILABLE`, `LOCAL_API_HTTP_FAILURE`, `LOCAL_API_MODEL_UNAVAILABLE`, `FETCH_DEADLINE` |
+| The evidence store supplies the text of at least one of the next eight due jobs | `EVIDENCE_UNAVAILABLE`, `EVIDENCE_INTEGRITY_MISMATCH`, `EVIDENCE_STORE_BUSY` |
 
 If a check fails, `work-once` prints `{"status": "blocked", "error": "CODE"}`. No job
 is claimed and no attempt is used, so the queue continues when the cause is gone. An
@@ -121,17 +122,27 @@ server, still stop the timer and let a running tick finish: a server that stops
 during a request leaves an uncertain outcome. The reasons are in
 [ADR-0069](adr/0069-readiness-before-claim.md).
 
+For an evidence code, check the mount, `OW_EVIDENCE_ROOT` and the read access of the
+worker account first. If the store is right and only these documents are damaged,
+restore their objects or cancel their jobs with `osint-workbench job cancel JOB_ID`
+(`OW_WRITER_DSN`).
+
 After the claim, a refusal that belongs to the job is terminal. Examples are a denied
-data class, a missing evidence object and an invalid answer. A fault between the claim
-and the request returns the job to the queue with a delay and uses one of its five
-attempts. To redo a failed job, enqueue its document with a new `--operation-id`.
+data class, an invalid answer and a missing evidence object while the store still
+supplies another text. A fault of the server or the store between the claim and the
+request returns the job to the queue with a delay and uses one of its five attempts. So
+does maintenance that keeps a finished answer from being stored (`LIFECYCLE_BUSY`). A
+later attempt then requests it again. To redo a failed job, enqueue its document with a
+new `--operation-id`.
 
 The model-list probe checks the exact alias without submitting generation. It runs
 before the claim and carries the credential but no job data.
 The POST uses non-streaming structured chat, a fixed system message and separate
-user input, bounded input/request/response bytes and an output-token request. One
-absolute deadline of `timeout_seconds` covers the probe, the claim, the evidence
-reads and the POST. No tools/functions or automatic retries are sent.
+user input, bounded input/request/response bytes and an output-token request. The
+probe and the POST share `timeout_seconds`: the POST gets the time that the probe left
+over. The claim and the evidence reads do not count. If they take longer than 60
+seconds, the POST is not sent and the job returns to the queue with `FETCH_DEADLINE`.
+No tools/functions or automatic retries are sent.
 Application byte bounds are not a server memory quota or context-fit proof.
 Complete output must have one matching-model choice and a recognized terminal
 reason. Truncation, refusal, tool calls and invalid schema accept no proposals.
@@ -141,15 +152,17 @@ use the [separate reviewer credential](reviewer-authority.md).
 
 ## Ambiguous outcome and explicit resolution
 
-All cooperating local profiles use the same `OW_INFERENCE_LOCK` and private
-custody protocol. Before the POST, an API receipt records only operation UUID,
-generator identity and request hash. It contains no endpoint, credential, prompt
-or source body. The receipt is the lock path with `.unknown` appended. A timeout,
-disconnect, malformed/unrecognized completion or HTTP
-error after submission retains the reservation. Further cooperating inference is
-blocked even after the worker dies. A terminal application validation/refusal
-error after a recognized completion releases admission. Job fencing still
-prevents obsolete/cancelled results from being accepted.
+All cooperating local profiles use the same `OW_INFERENCE_LOCK` and private custody
+protocol. An API receipt is written when the connection for the POST is open,
+including TLS, and before anything is sent on it. A server that cannot be reached
+leaves no receipt. The receipt records only operation UUID, generator identity and
+request hash. It contains no endpoint, credential, prompt or source body. The
+receipt is the lock path with `.unknown` appended. A timeout, disconnect,
+malformed/unrecognized completion or HTTP error after submission retains the
+reservation. Further cooperating inference is blocked even after the worker dies. A
+terminal application validation/refusal error after a recognized completion releases
+admission. Job fencing still prevents obsolete/cancelled results from being
+accepted.
 
 **An unresolved receipt stops all enrichment on this lock path until you resolve
 it.** Each tick with due work ends as `blocked` with `INFERENCE_OUTCOME_UNKNOWN` and

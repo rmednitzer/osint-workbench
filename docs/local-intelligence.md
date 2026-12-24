@@ -23,8 +23,9 @@ world access. The workbench neither starts that deployment nor changes its setti
 The client hashes `/proc/PID/exe` of the server, and Linux permits that only after a
 ptrace read access check. Run the server with the same user and primary group as the
 worker, dumpable and without extra capabilities, or grant the worker
-`CAP_SYS_PTRACE`. Otherwise the job fails with `INFERENCE_ARTIFACT_UNAVAILABLE`,
-even when `peer_uid` names the server account correctly.
+`CAP_SYS_PTRACE`. Otherwise every pass ends as `blocked` with
+`INFERENCE_ARTIFACT_UNAVAILABLE`, even when `peer_uid` names the server account
+correctly.
 It never sends tool calls, shell commands or arbitrary model endpoints. No TCP route
 or cloud fallback exists in this adapter.
 
@@ -65,9 +66,16 @@ digest you declare, not its version.
 The adapter preflights native tokenization, reserves output tokens, uses a fixed native
 completion route and schema, and validates complete bounded output independently.
 It rejects context overflow, truncation, token-limit stops, wrong aliases, malformed
-JSON and schema errors. HTTP calls share an absolute deadline, identity encoding and
-a 1 MiB response bound. Generated text is bounded separately. No response exception
-text, prompt, source body or server metadata is written to diagnostic errors.
+JSON and schema errors. HTTP calls share a time limit, identity encoding and a 1 MiB
+response bound. Generated text is bounded separately. No response exception text,
+prompt, source body or server metadata is written to diagnostic errors.
+
+The time limit is `timeout_seconds` for the check before a claim and the request
+together. The request gets what the check left over. The claim and the evidence reads
+do not count, but if they take longer than 60 seconds, nothing is submitted and the job
+returns to the queue with `FETCH_DEADLINE`. The request goes only to the server process
+that was checked. If another one has taken its place by then, nothing is submitted and
+the job returns to the queue with `INFERENCE_PEER_MISMATCH`.
 
 Every request first hashes the whole model file, at most 32 GiB, inside
 `timeout_seconds` (default 45, at most 120). If hashing takes longer, every
@@ -184,18 +192,29 @@ is not silently repaired or stored as accepted fact.
 
 When a job is due, a local worker checks what would stop every job before it claims
 one ([ADR-0069](adr/0069-readiness-before-claim.md)). For the native server these are
-the evidence store, admission, an unresolved receipt, the server process, the model
-file and alias and, with a short sample text, the tokenizer and prompt template. If
+admission, an unresolved receipt, the server process, the model file and alias, and the
+tokenizer and prompt template with the fixed instruction that starts every prompt. Last,
+the evidence store must supply the text of at least one of the next eight due jobs. If
 a check fails, `enrich work-once` prints `{"status": "blocked", "error": "CODE"}` and
-exits 0. Codes include `EVIDENCE_UNAVAILABLE`, `INFERENCE_BUSY`,
-`INFERENCE_UNAVAILABLE`, `INFERENCE_HTTP_FAILURE`, `INFERENCE_ARTIFACT_UNAVAILABLE` and
-`INFERENCE_CAPABILITY_MISMATCH`. No job is claimed and no attempt is used.
+exits 0. No job is claimed and no attempt is used. Codes include:
 
-After the claim, a server fault before the request is reserved returns the job to the
-queue with a delay, up to five attempts. So do database or evidence store maintenance
-and an unclassified worker fault (`ENRICHMENT_BACKEND_FAILURE`). Refusals of the job
-itself are terminal, for example `GENERATION_CONTEXT_EXCEEDED` for a prompt that does
-not fit, `INVALID_MODEL_RESULT` and a missing evidence object.
+- `INFERENCE_BUSY`, `INFERENCE_UNAVAILABLE`, `INFERENCE_HTTP_FAILURE`,
+  `INFERENCE_ARTIFACT_UNAVAILABLE` and `INFERENCE_CAPABILITY_MISMATCH` for the lock and
+  the server.
+- `MODEL_INTEGRITY_MISMATCH` for a model file that does not match the manifest.
+- `GENERATION_CONTEXT_EXCEEDED` when `context_tokens` minus `max_output_tokens` leaves
+  no room for the instruction. Change the manifest, because no document can fit.
+- `EVIDENCE_UNAVAILABLE` and `EVIDENCE_INTEGRITY_MISMATCH` for the evidence store. The
+  [local API runbook](local-inference-api.md#enqueue-and-work) says what to check.
+
+After the claim, a fault of the server or the evidence store before the request is
+reserved returns the job to the queue with a delay, up to five attempts. So do database
+or evidence store maintenance and an unclassified worker fault
+(`ENRICHMENT_BACKEND_FAILURE`). If one of them keeps a finished answer from being
+stored, a later attempt requests it again. Refusals of the job itself are terminal, for
+example `GENERATION_CONTEXT_EXCEEDED` for a document that does not fit,
+`INVALID_MODEL_RESULT` and a missing evidence object while the store still supplies
+another text.
 
 A matching quotation proves its location, not truth or semantic entailment. Model proposals stay
 pending until an operator appends an accept/reject review using a separate

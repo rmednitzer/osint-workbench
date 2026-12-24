@@ -20,14 +20,16 @@ import pytest
 
 from osint_workbench import evidence, local_generation
 from osint_workbench import intelligence as intel
+from osint_workbench.contracts import DocumentInput
 from osint_workbench.database import Database
 from osint_workbench.evidence import EvidenceStore
 from osint_workbench.inference_state import admission
 from osint_workbench.jobs import Jobs
 from osint_workbench.local_api import LocalApiGenerator
 from osint_workbench.local_generation import LocalGenerator
+from osint_workbench.text import digest
 from tests.test_generation import fixture_server
-from tests.test_intelligence import setup
+from tests.test_intelligence import FixtureGenerator, setup
 from tests.test_local_api import api_peer, completion
 from tests.test_local_api import manifest as api_manifest
 
@@ -37,10 +39,12 @@ ABSTAIN = '{"claims":[]}'
 EMPTY = completion(
     choices=[{"finish_reason": "stop", "message": {"role": "assistant", "content": ABSTAIN}}]
 )
+MODELS = b'{"data":[{"id":"synthetic"}]}'
 EVIDENCE = "c" * 64
-# Readiness, claim, reads and request share one limit. A busy test machine must not
+# The server check and the request share one limit. A busy test machine must not
 # reach it, so only tests about time select a short one.
 PATIENT = 60
+CONTEXT = 4096  # Tokens of the native fixture server.
 
 
 class Queue:
@@ -62,6 +66,17 @@ class Queue:
             intel.enqueue(self.writer, generator, self.document, operation, data_class)
             for operation in operations
         ]
+
+    def ingest(self, text, original=None):
+        """Store another document and return its ID and the path of its original."""
+        original = original or text.encode()
+        document = self.writer.ingest(
+            DocumentInput(source_id="fixture", external_id=text, title="Synthetic", text=text),
+            original,
+            self.objects,
+        )
+        sha = digest(original)
+        return document, Path(self.objects.root) / sha[:2] / sha
 
     def sql(self, statement, *values):
         with psycopg.connect(self.roles["admin"]) as conn:
@@ -111,11 +126,15 @@ class InterruptedStore(EvidenceStore):
 
     def __init__(self, root, action):
         super().__init__(root, read_only=True)
-        self.action = action
+        self.action, self.checked = action, False
+
+    def require_any(self, digests):
+        super().require_any(digests)
+        self.checked = True  # The next read follows the claim.
 
     def get(self, sha):
-        action, self.action = self.action, None
-        if action is not None:
+        if self.checked and self.action is not None:
+            action, self.action = self.action, None
             action()
         return super().get(sha)
 
@@ -147,10 +166,15 @@ def posts(calls):
         ("alias", "LOCAL_API_MODEL_UNAVAILABLE"),
         ("credential", "CREDENTIAL_UNAVAILABLE"),
         ("trust", "LOCAL_API_TRUST_INVALID"),
-        ("evidence", "EVIDENCE_UNAVAILABLE"),
+        ("input-limit", "LOCAL_API_INPUT_LIMIT"),
+        ("unmounted-store", "EVIDENCE_UNAVAILABLE"),
+        ("stale-store", "EVIDENCE_UNAVAILABLE"),
+        ("busy-store", "EVIDENCE_STORE_BUSY"),
     ],
 )
-def test_local_api_fault_ends_the_tick_without_a_claim(queue, lock, tmp_path, fault, code):
+def test_local_api_fault_ends_the_tick_without_a_claim(
+    queue, lock, tmp_path, monkeypatch, fault, code
+):
     options = {
         "model-list": {"get_status": 503},
         "alias": {"models": {"data": [{"id": "other"}]}},
@@ -167,10 +191,20 @@ def test_local_api_fault_ends_the_tick_without_a_claim(queue, lock, tmp_path, fa
         elif fault == "trust":
             url = url.replace("http:", "https:")
             changes = {"ca_path": str(tmp_path / "absent.pem"), "ca_sha256": "a" * 64}
-        elif fault == "evidence":
-            # An unmounted volume leaves its empty mount point.
-            (tmp_path / "unmounted").mkdir()
-            store = EvidenceStore(tmp_path / "unmounted", read_only=True)
+        elif fault == "input-limit":
+            # Room for some text, but not for the instruction of every job.
+            changes = {"max_input_bytes": 64}
+        elif fault == "busy-store":
+            monkeypatch.setattr(evidence, "ADMISSION_SECONDS", 0.05)
+            held.enter_context(queue.objects.admission(exclusive=True))
+        elif fault.endswith("-store"):
+            # An unmounted volume leaves its empty mount point. An old one is readable,
+            # but it lacks the documents of the queue.
+            root = tmp_path / fault
+            root.mkdir(mode=0o700)
+            if fault == "stale-store":
+                EvidenceStore(root).put(b"Synthetic text of an earlier document")
+            store = EvidenceStore(root, read_only=True)
         elif fault == "receipt":
             with admission() as state:
                 state.create_api_marker("f" * 64, str(uuid.uuid4()), "d" * 64)
@@ -197,13 +231,14 @@ def test_local_api_fault_ends_the_tick_without_a_claim(queue, lock, tmp_path, fa
         ("http", "INFERENCE_HTTP_FAILURE"),
         ("model", "MODEL_INTEGRITY_MISMATCH"),
         ("tokenizer", "INFERENCE_CAPABILITY_MISMATCH"),
-        ("template", "GENERATION_CONTEXT_EXCEEDED"),
+        ("context", "GENERATION_CONTEXT_EXCEEDED"),
         ("hash-time", "FETCH_DEADLINE"),
     ],
 )
 def test_native_fault_leaves_every_job_unclaimed(queue, tmp_path, monkeypatch, fault, code):
     changes = {
-        "template": {"max_output_tokens": 4096},  # No text fits next to this reservation.
+        # A short text fits next to this reservation, the instruction of every job does not.
+        "context": {"max_output_tokens": CONTEXT - len(intel._prompt("", "")) + 1},
         "hash-time": {"timeout_seconds": 1},
     }.get(fault, {})
     with native_server(tmp_path, monkeypatch, **changes) as (generator, state, sock, root):
@@ -220,6 +255,8 @@ def test_native_fault_leaves_every_job_unclaimed(queue, tmp_path, monkeypatch, f
         elif fault == "tokenizer":
             # An end marker after the text instead of a start marker before it.
             state["tokens"] = lambda body: [3, 4, 2] if body["add_special"] else [3, 4]
+        elif fault == "context":
+            state["tokens"] = lambda body: [5] * len(body["content"])
         elif fault == "hash-time":
             original = local_generation.file_digest
 
@@ -243,7 +280,7 @@ def test_outage_during_a_tick_costs_no_queued_job(queue, lock):
 
     def forward(method, path, body):
         if method == "GET":
-            return 503 if down.is_set() else 200, b'{"data":[{"id":"synthetic"}]}'
+            return 503 if down.is_set() else 200, MODELS
         if next(stop_after_first):
             down.set()
         return 200, json.dumps(EMPTY).encode()
@@ -278,8 +315,10 @@ def test_refusal_of_the_job_itself_is_terminal(queue, lock):
 
 
 def test_document_over_the_native_context_is_terminal(queue, tmp_path, monkeypatch):
-    with native_server(tmp_path, monkeypatch, max_output_tokens=4000) as (generator, state, _, _):
-        # One token per character: the readiness text fits, the document does not.
+    # One token per character: the smallest prompt fits, that of the document does not.
+    reserved = CONTEXT - len(intel._prompt("", "")) - 10
+    with native_server(tmp_path, monkeypatch, max_output_tokens=reserved) as server:
+        generator, state, _, _ = server
         state["tokens"] = lambda body: [5] * len(body["content"])
         queue.fill(generator, "one", data_class=None)
         outcome = intel.enrich_once(queue.db, queue.store, generator)
@@ -288,22 +327,91 @@ def test_document_over_the_native_context_is_terminal(queue, tmp_path, monkeypat
 
 
 @pytest.mark.parametrize(
+    "damage,code",
+    [("lost", "EVIDENCE_UNAVAILABLE"), ("altered", "EVIDENCE_INTEGRITY_MISMATCH")],
+)
+def test_damaged_evidence_fails_its_job_once_the_store_serves_another(queue, lock, damage, code):
+    with api_peer(result=EMPTY) as (url, calls):
+        generator = LocalApiGenerator(manifest(url))
+        damaged, path = queue.ingest("Synthetic text whose evidence is damaged.")
+        path.unlink()
+        if damage == "altered":
+            path.write_bytes(b"Other text")
+        queue.fill(generator)
+        intel.enqueue(queue.writer, generator, damaged, "damaged", "public")
+        # Nothing shows yet whether the store or this document is at fault.
+        blocked = {"status": "blocked", "error": code}
+        assert intel.enrich_once(queue.db, queue.store, generator) == blocked
+        assert queue.rows() == [("ready", 0, None)]
+        intel.enqueue(queue.writer, generator, queue.document, "intact", "public")
+        outcome = intel.enrich_once(queue.db, queue.store, generator)
+        assert outcome == {"status": "failed", "error": code}
+        assert intel.enrich_once(queue.db, queue.store, generator)["status"] == "abstained"
+        assert queue.rows() == [("failed", 1, code), ("succeeded", 1, None)]
+        assert posts(calls) == 1
+
+
+def test_damaged_original_fails_its_job_because_the_store_serves_its_text(queue, lock):
+    with api_peer(result=EMPTY) as (url, calls):
+        generator = LocalApiGenerator(manifest(url))
+        document, original = queue.ingest("Synthetic text.", b"<p>Synthetic text.</p>")
+        original.unlink()
+        queue.fill(generator)
+        intel.enqueue(queue.writer, generator, document, "damaged", "public")
+        outcome = intel.enrich_once(queue.db, queue.store, generator)
+        assert outcome == {"status": "failed", "error": "EVIDENCE_UNAVAILABLE"}
+        assert queue.rows() == [("failed", 1, "EVIDENCE_UNAVAILABLE")] and posts(calls) == 0
+
+
+@pytest.mark.parametrize(
+    "fault,code", [("hidden", "DOCUMENT_NOT_FOUND"), ("payload", "INVALID_MODEL_RESULT")]
+)
+def test_job_without_a_visible_document_neither_blocks_nor_vouches_for_the_store(
+    queue, lock, tmp_path, fault, code
+):
+    with api_peer(result=EMPTY) as (url, calls):
+        generator = LocalApiGenerator(manifest(url))
+        queue.fill(generator, "intact")
+        if fault == "hidden":
+            hidden, _ = queue.ingest("Synthetic text past its retention.")
+            intel.enqueue(queue.writer, generator, hidden, "hidden", "public")
+            queue.sql(
+                "UPDATE ow.lifecycle_items i SET retain_until=statement_timestamp() "
+                "FROM ow.documents d WHERE d.document_id=%s AND d.external_key=i.external_key",
+                hidden,
+            )
+        else:
+            queue.writer.enqueue(intel._kind(generator), "malformed", {})
+        empty = EvidenceStore(tmp_path / "unmounted", read_only=True)
+        blocked = {"status": "blocked", "error": "EVIDENCE_UNAVAILABLE"}
+        assert intel.enrich_once(queue.db, empty, generator) == blocked
+        assert intel.enrich_once(queue.db, queue.store, generator)["status"] == "abstained"
+        # Its claim refuses it before anybody needs evidence for it.
+        outcome = intel.enrich_once(queue.db, empty, generator)
+        assert outcome == {"status": "failed", "error": code}
+        assert queue.rows() == [("succeeded", 1, None), ("failed", 1, code)]
+        assert posts(calls) == 1
+
+
+@pytest.mark.parametrize(
     "fault,code",
     [
-        ("deadline", "FETCH_DEADLINE"),
+        ("read-time", "FETCH_DEADLINE"),
         ("lock-path", "INFERENCE_LOCK_UNSAFE"),
         ("store", "EVIDENCE_STORE_BUSY"),
+        ("lost-store", "EVIDENCE_UNAVAILABLE"),
         ("maintenance", "LIFECYCLE_BUSY"),
     ],
 )
 def test_fault_between_claim_and_reservation_keeps_the_job(queue, lock, monkeypatch, fault, code):
-    store, document = queue.store, queue.db.document
-    limit = {"timeout_seconds": 3} if fault == "deadline" else {}
+    store, document, patience = queue.store, queue.db.document, intel.READ_SECONDS
+    root, moved = store.root, store.root.with_name("moved")
     with api_peer(result=EMPTY) as (url, calls), contextlib.ExitStack() as held:
-        generator = LocalApiGenerator(manifest(url, **limit))
+        generator = LocalApiGenerator(manifest(url))
         queue.fill(generator, "one")
-        if fault == "deadline":
-            store = InterruptedStore(store.root, lambda: time.sleep(3.1))
+        if fault == "read-time":
+            monkeypatch.setattr(intel, "READ_SECONDS", 0.1)
+            store = InterruptedStore(store.root, lambda: time.sleep(0.2))
         elif fault == "lock-path":
             store = InterruptedStore(store.root, lambda: lock.parent.chmod(0o777))
         elif fault == "store":
@@ -311,6 +419,9 @@ def test_fault_between_claim_and_reservation_keeps_the_job(queue, lock, monkeypa
             store = InterruptedStore(
                 store.root, lambda: held.enter_context(queue.objects.admission(exclusive=True))
             )
+        elif fault == "lost-store":
+            store = InterruptedStore(root, lambda: root.rename(moved))
+            held.callback(lambda: moved.rename(root))
         else:
 
             def contended(identifier):
@@ -323,11 +434,70 @@ def test_fault_between_claim_and_reservation_keeps_the_job(queue, lock, monkeypa
         assert queue.rows() == [("ready", 1, code)]
         held.close()
         monkeypatch.setattr(queue.db, "document", document)
+        monkeypatch.setattr(intel, "READ_SECONDS", patience)
         lock.parent.chmod(0o700)
         assert posts(calls) == 0 and not Path(str(lock) + ".unknown").exists()
         queue.make_due()
         assert intel.enrich_once(queue.db, queue.store, generator)["status"] == "abstained"
         assert queue.rows() == [("succeeded", 2, None)] and posts(calls) == 1
+
+
+def test_server_that_stops_after_the_check_leaves_no_receipt(queue, lock):
+    # A receipt for a request that was never sent would stop all later work.
+    with contextlib.ExitStack() as server:
+        url, calls = server.enter_context(api_peer(result=EMPTY))
+        generator = LocalApiGenerator(manifest(url))
+        queue.fill(generator, "one", "two")
+        store = InterruptedStore(queue.store.root, server.close)
+        outcome = intel.enrich_once(queue.db, store, generator)
+        assert outcome == {"status": "failed", "error": "LOCAL_API_UNAVAILABLE"}
+        assert queue.rows() == [("ready", 1, "LOCAL_API_UNAVAILABLE"), ("ready", 0, None)]
+        assert posts(calls) == 0 and not Path(str(lock) + ".unknown").exists()
+        before = queue.state()
+        outcome = intel.enrich_once(queue.db, queue.store, generator)
+        assert outcome == {"status": "blocked", "error": "LOCAL_API_UNAVAILABLE"}
+        assert queue.state() == before
+
+
+def test_result_that_maintenance_keeps_out_is_requested_again(queue, lock, monkeypatch):
+    over, fail = threading.Event(), Jobs.fail
+
+    def maintain():
+        # It gets its lock when the worker has the answer and closes its connection.
+        with Database(queue.roles["admin"]).connect(lifecycle_exclusive=True):
+            over.wait(30)
+
+    def failed(self, *args, **kwargs):
+        over.set()
+        return fail(self, *args, **kwargs)
+
+    maintenance = threading.Thread(target=maintain, daemon=True)
+
+    def forward(method, path, body):
+        if method == "GET":
+            return 200, MODELS
+        if not over.is_set():
+            maintenance.start()
+            for _ in range(500):
+                if queue.sql(
+                    "SELECT 1 FROM pg_locks l JOIN pg_database d ON d.oid=l.database "
+                    "WHERE d.datname=current_database() AND l.locktype='advisory' AND NOT granted"
+                ):
+                    break
+                time.sleep(0.01)
+        return 200, json.dumps(EMPTY).encode()
+
+    monkeypatch.setattr(Jobs, "fail", failed)
+    with api_peer(forward=forward) as (url, calls):
+        generator = LocalApiGenerator(manifest(url))
+        queue.fill(generator, "one")
+        outcome = intel.enrich_once(queue.db, queue.store, generator)
+        assert outcome == {"status": "failed", "error": "LIFECYCLE_BUSY"}
+        assert queue.rows() == [("ready", 1, "LIFECYCLE_BUSY")]
+        maintenance.join()
+        queue.make_due()
+        assert intel.enrich_once(queue.db, queue.store, generator)["status"] == "abstained"
+        assert queue.rows() == [("succeeded", 2, None)] and posts(calls) == 2
 
 
 def test_native_fault_after_the_claim_keeps_the_job(queue, tmp_path, monkeypatch):
@@ -346,14 +516,118 @@ def test_native_fault_after_the_claim_keeps_the_job(queue, tmp_path, monkeypatch
         assert [path for path, _ in state["calls"]].count("/completion") == 1
 
 
-def test_connection_closed_while_the_job_is_read_is_not_an_uncertain_request(queue, lock):
-    # Servers close idle connections. The worker reads the job after the probe.
-    with api_peer(result=EMPTY, keep_alive=0.2) as (url, calls):
+@contextlib.contextmanager
+def slow_server(adapter, tmp_path, monkeypatch, *, check, answer):
+    """A generator with a limit of 3 s whose server needs these seconds."""
+    if adapter == "api":
+        replies = {
+            "GET": (check, MODELS),
+            "POST": (answer, json.dumps(EMPTY).encode()),
+        }
+
+        def forward(method, path, body):
+            seconds, reply = replies[method]
+            time.sleep(seconds)
+            return 200, reply
+
+        with api_peer(forward=forward) as (url, _):
+            yield LocalApiGenerator(manifest(url, timeout_seconds=3))
+        return
+    original = local_generation.file_digest
+
+    def slow(path, *args, **kwargs):
+        if str(path).endswith(".gguf"):
+            time.sleep(check)
+        return original(path, *args, **kwargs)
+
+    with native_server(tmp_path, monkeypatch, timeout_seconds=3) as (generator, state, _, _):
+        monkeypatch.setattr(local_generation, "file_digest", slow)
+        state["content"], state["delay"] = ABSTAIN, answer
+        yield generator
+
+
+@pytest.mark.parametrize("adapter", ["api", "native"])
+def test_time_to_read_the_job_does_not_shorten_its_request(
+    queue, lock, tmp_path, monkeypatch, adapter
+):
+    # Reading and answering together take longer than the limit for the server.
+    with slow_server(adapter, tmp_path, monkeypatch, check=0, answer=1) as generator:
+        queue.fill(generator, "one")
+        store = InterruptedStore(queue.store.root, lambda: time.sleep(2.5))
+        assert intel.enrich_once(queue.db, store, generator)["status"] == "abstained"
+        assert queue.rows() == [("succeeded", 1, None)]
+
+
+@pytest.mark.parametrize("adapter", ["api", "native"])
+def test_server_check_and_request_share_one_limit(queue, lock, tmp_path, monkeypatch, adapter):
+    with slow_server(adapter, tmp_path, monkeypatch, check=1.5, answer=2.5) as generator:
+        queue.fill(generator, "one")
+        outcome = intel.enrich_once(queue.db, queue.store, generator)
+        assert outcome == {"status": "failed", "error": "INFERENCE_OUTCOME_UNKNOWN"}
+
+
+def test_store_that_disappears_during_the_server_check_costs_no_job(queue, lock):
+    root = queue.store.root
+
+    def forward(method, path, body):
+        root.rename(root.with_name("moved"))
+        return 200, MODELS
+
+    with api_peer(forward=forward) as (url, calls):
         generator = LocalApiGenerator(manifest(url))
         queue.fill(generator, "one")
-        store = InterruptedStore(queue.store.root, lambda: time.sleep(0.6))
-        assert intel.enrich_once(queue.db, store, generator)["status"] == "abstained"
-        assert posts(calls) == 1 and not Path(str(lock) + ".unknown").exists()
+        before = queue.state()
+        outcome = intel.enrich_once(queue.db, queue.store, generator)
+        assert outcome == {"status": "blocked", "error": "EVIDENCE_UNAVAILABLE"}
+        assert queue.state() == before and posts(calls) == 0
+
+
+def test_route_without_a_check_keeps_its_rules(queue, tmp_path, monkeypatch):
+    # Like the remote route, this generator has no check before the claim.
+    monkeypatch.setattr(intel, "READ_SECONDS", -1)
+    generator = FixtureGenerator([])
+    queue.fill(generator, "one", "two")
+    assert intel.enrich_once(queue.db, queue.store, generator)["status"] == "abstained"
+    unmounted = EvidenceStore(tmp_path / "unmounted", read_only=True)
+    outcome = intel.enrich_once(queue.db, unmounted, generator)
+    assert outcome == {"status": "failed", "error": "EVIDENCE_UNAVAILABLE"}
+    assert queue.rows() == [("succeeded", 1, None), ("failed", 1, "EVIDENCE_UNAVAILABLE")]
+
+
+# It takes the path over with the same account and program, but nobody checked its model.
+REPLACEMENT = """import os, socket, sys
+os.umask(0o177)
+with socket.socket(socket.AF_UNIX) as server:
+    server.bind(sys.argv[1])
+    server.listen()
+    print("ready", flush=True)
+    sys.stdin.read()
+"""
+
+
+def test_native_request_goes_only_to_the_process_that_was_checked(queue, tmp_path, monkeypatch):
+    with (
+        native_server(tmp_path, monkeypatch) as (generator, _, sock, root),
+        contextlib.ExitStack() as held,
+    ):
+        queue.fill(generator, "one", data_class=None)
+
+        def replace():
+            sock.unlink()
+            child = held.enter_context(
+                subprocess.Popen(
+                    [sys.executable, "-c", REPLACEMENT, str(sock)],
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                )
+            )
+            assert child.stdout.readline() == b"ready\n"
+
+        store = InterruptedStore(queue.store.root, replace)
+        outcome = intel.enrich_once(queue.db, store, generator)
+        assert outcome == {"status": "failed", "error": "INFERENCE_PEER_MISMATCH"}
+        assert queue.rows() == [("ready", 1, "INFERENCE_PEER_MISMATCH")]
+        assert not (root / "admission.lock.unknown").exists()
 
 
 def test_shared_admission_is_free_while_an_outcome_is_stored(queue, lock, monkeypatch):
@@ -402,7 +676,7 @@ def test_slow_first_import_costs_neither_an_attempt_nor_the_deadline(
             generator, _, _, _ = held.enter_context(server)
         monkeypatch.delitem(sys.modules, "jsonschema")
         monkeypatch.setattr(sys, "meta_path", [SlowImport(), *sys.meta_path])
-        with generator.ready():
+        with generator.ready("Synthetic"):
             assert "jsonschema" in sys.modules
 
 
@@ -414,30 +688,40 @@ def test_empty_queue_needs_neither_lock_nor_server(queue, lock):
     assert calls == []
 
 
-def test_claimable_agrees_with_claim_and_changes_nothing(queue, lock):
+def test_due_agrees_with_claim_and_changes_nothing(queue, lock):
     generator = LocalApiGenerator(manifest())
     jobs, kinds = Jobs(queue.db), [intel._kind(generator)]
 
-    def agrees(expected):
+    def agrees(*operations):
+        """The jobs that are due, in the order in which they are claimed."""
         before = queue.state()
-        assert jobs.claimable(kinds=kinds) is expected
+        due = jobs.due(kinds=kinds, limit=8)
+        assert [payload["operation_id"] for payload in due] == list(operations)
+        assert jobs.due(kinds=kinds) == due[:1]
         assert queue.state() == before
         claimed = jobs.claim(kinds=kinds)
-        assert (claimed is not None) is expected
+        assert ([claimed["payload"]] if claimed else []) == due[:1]
         return claimed
 
     queue.fill(generator)
-    agrees(False)
-    intel.enqueue(queue.writer, generator, queue.document, "one", "public")
-    agrees(True)
-    agrees(False)  # Another worker holds a live lease.
+    agrees()
+    for operation in ("one", "two"):
+        intel.enqueue(queue.writer, generator, queue.document, operation, "public")
+    # The later entry waits longer, so neither age nor storage order decides.
+    queue.sql(
+        "UPDATE ow.jobs SET available_at=available_at-interval '1 h' "
+        "WHERE payload->>'operation_id'='two'"
+    )
+    agrees("two", "one")
+    agrees("one")
+    agrees()  # Other workers hold live leases.
     queue.expire_lease()
-    job = agrees(True)
+    job = agrees("two", "one")
     jobs.fail(job["job_id"], job["fence"], "FIXTURE_FAILURE")
-    agrees(False)  # The retry delay has not passed.
+    agrees("one")  # The retry delay of the other has not passed.
     queue.make_due()
-    assert not jobs.claimable(kinds=["document.enrich/" + "0" * 64])
-    agrees(True)
+    assert jobs.due(kinds=["document.enrich/" + "0" * 64], limit=8) == []
+    agrees("two")
 
 
 def _worker(queue, tmp_path, action, selected, *flags):

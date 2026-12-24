@@ -127,8 +127,9 @@ establish the native generation acceptance boundary.
 
 [ADR-0052](adr/0052-local-inference-chat-api.md) preserves the native receipt shape
 and adds a distinct `local-api-operation/1` shape with operation UUID, generator
-identity and request hash. Both reserve the same stable lock. API receipts contain
-no native peer PID/start claim. Neither adapter may reconcile another format.
+identity and request hash. Both reserve the same stable lock. An API receipt is
+written only when the connection for its request is open, and it contains no native
+peer PID/start claim. Neither adapter may reconcile another format.
 The [API runbook](local-inference-api.md#ambiguous-outcome-and-explicit-resolution)
 requires explicit operator termination confirmation and an evidence digest,
 retaining a private exclusive resolution record before marker removal. A retry

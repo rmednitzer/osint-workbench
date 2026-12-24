@@ -197,8 +197,8 @@ class LocalApiGenerator:
     def __init__(self, manifest):
         self.manifest = manifest
 
-    def _request(self, pool, url, headers, body=None):
-        with pool.stream(
+    def _request(self, connection, url, headers, body=None):
+        with connection.stream(
             "POST" if body is not None else "GET",
             url,
             headers=[
@@ -281,17 +281,29 @@ class LocalApiGenerator:
         except Exception:
             raise WorkbenchError("INVALID_GENERATION_INPUT") from None
 
+    def _connect(self, trust, deadline):
+        """Open one connection to the declared server, including its TLS handshake."""
+        origin = httpcore.URL(self.manifest.endpoint).origin
+        stream = _Backend(self.manifest, deadline).connect_tcp(origin.host, origin.port)
+        if origin.scheme != b"http":
+            trust.set_alpn_protocols(["http/1.1"])
+            stream = stream.start_tls(trust, origin.host.decode("ascii"))
+        return httpcore.HTTP11Connection(origin, stream)
+
     @contextmanager
-    def ready(self):
+    def ready(self, smallest):
         """Check and hold what every job needs: credential, trust, lock and model.
 
-        The worker enters this before it claims a job. It yields a callable with the
-        signature of generate() that submits under the same admission, connection
-        and absolute deadline.
+        The worker enters this before it claims a job, with the smallest prompt that a
+        job can have. It yields a callable with the signature of generate() that submits
+        under the same admission. The request gets the time that the check left over,
+        however long the worker takes in between.
         """
         # Its first import takes about a second, which must not count against either.
         import_module("jsonschema")
         manifest = self.manifest
+        if len(smallest.encode()) > manifest.max_input_bytes:
+            raise WorkbenchError("LOCAL_API_INPUT_LIMIT")
         credential = resolve_credential(manifest.credential) if manifest.credential else None
         headers = (
             []
@@ -302,18 +314,10 @@ class LocalApiGenerator:
         part, _ = _endpoint(manifest.endpoint)
         origin = part.scheme + "://" + part.netloc
         deadline = time.monotonic() + manifest.timeout_seconds
-        with (
-            admission() as held,
-            httpcore.ConnectionPool(
-                ssl_context=trust,
-                network_backend=_Backend(manifest, deadline),
-                max_connections=1,
-                max_keepalive_connections=1,
-                retries=0,
-            ) as pool,
-        ):
+        with admission() as held:
             try:
-                models = self._request(pool, origin + "/v1/models", headers)
+                with self._connect(trust, deadline) as connection:
+                    models = self._request(connection, origin + "/v1/models", headers)
                 rows = models.get("data") if isinstance(models, dict) else None
                 if (
                     not isinstance(rows, list)
@@ -323,32 +327,36 @@ class LocalApiGenerator:
                     )
                 ):
                     raise WorkbenchError("LOCAL_API_MODEL_UNAVAILABLE")
+                left = _remaining(deadline)
             except WorkbenchError:
                 raise
             except Exception:
                 raise WorkbenchError("LOCAL_API_UNAVAILABLE") from None
 
             def submit(prompt, schema, *, operation):
-                return self._submit(
-                    held, pool, headers, credential, deadline, prompt, schema, operation
-                )
+                body = self._body(prompt, schema, operation)
+                try:
+                    # Before the receipt: a server that is gone by now must not leave one.
+                    connection = self._connect(trust, time.monotonic() + left)
+                except Exception:
+                    raise NotSubmittedError("LOCAL_API_UNAVAILABLE") from None
+                with connection:
+                    return self._submit(
+                        held, connection, headers, credential, body, prompt, schema, operation
+                    )
 
             yield submit
 
     def generate(self, prompt, schema, *, operation):
         self._body(prompt, schema, operation)  # Refuse the input before any connection.
-        with self.ready() as submit:
+        with self.ready(prompt) as submit:
             return submit(prompt, schema, operation=operation)
 
-    def _submit(self, held, pool, headers, credential, deadline, prompt, schema, operation):
+    def _submit(self, held, connection, headers, credential, body, prompt, schema, operation):
         from jsonschema import Draft202012Validator
 
         manifest = self.manifest
-        body = self._body(prompt, schema, operation)
         try:
-            # The worker reads the job between the probe and this point. Do not
-            # reserve a request that has no time left to be sent.
-            _remaining(deadline)
             receipt = held.create_api_marker(
                 manifest.identity(), operation["operation_id"], digest(body)
             )
@@ -359,7 +367,7 @@ class LocalApiGenerator:
             raise NotSubmittedError(exc.code) from None
         submitted = True
         try:
-            result = self._request(pool, manifest.endpoint, headers, body)
+            result = self._request(connection, manifest.endpoint, headers, body)
             # Only recognized complete terminal responses release admission.
             if not isinstance(result, dict) or result.get("model") != manifest.model:
                 raise ValueError

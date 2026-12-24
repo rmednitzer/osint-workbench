@@ -278,7 +278,7 @@ close the full enrichment/domain roadmap. Its persistent uncertainty and loaded
 credential custody require separate provisioning; the timer is never enabled by
 installation. Current revision-bound service evidence belongs in STATUS.
 
-An unreachable server, an unresolved receipt or an unreadable evidence store fails
+An unreachable server, an unresolved receipt or an unusable evidence store fails
 the unit and leaves the queue as it is. `failed_jobs` then stays the same and
 `pending_jobs` can grow, so monitor the state of the unit as well. The tick prints the
 code in `blocked` to the journal.

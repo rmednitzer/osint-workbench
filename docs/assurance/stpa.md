@@ -1169,13 +1169,19 @@ has an effect that the worker cannot undo: it uses one attempt of the job.
 
 | UCA | Contextual unsafe control action | Hazard / constraint | Scenario and verification |
 | --- | --- | --- | --- |
-| U113 | CA10/P or T: claim a job while admission, an unresolved receipt, the server or the evidence store would stop every job | H6; C113 check these conditions before the claim and hold them for the claimed job; a fault before submission never ends a job at once | A receipt or an outage lasts for hours while the timer keeps ticking; `tests/test_enrichment_admission.py`: each shared fault leaves every job ready with unchanged attempts |
+| U113 | CA10/P or T: claim a job while admission, an unresolved receipt, the server or the evidence store would stop every job | H6; C113 check these conditions before the claim and hold them for the claimed job; a fault before the request is reserved never ends a job at once | A receipt or an outage lasts for hours while the timer keeps ticking; `tests/test_enrichment_admission.py`: each shared fault leaves every job ready with unchanged attempts |
 | U114 | CA10/P: send the job of a killed worker again under the same operation after an operator attested the end of its first request | H9; C114 one attestation covers one request, so an operation with a resolution record is never reserved again; a native repeat needs termination that the server confirms | The repeated request ends uncertain again, its existing record cannot take new evidence and the lock stays blocked; same file: a killed worker for each adapter |
 | U115 | CA10/N: leave the queue alone during a fault without reporting it, so that a stopped pipeline looks idle | H2,H6; C115 name the cause in `blocked`, exit nonzero from the supervised tick and keep the jobs in the pending count | A monitor that reads only the failed-job count sees no change; same file and the service acceptance |
+| U116 | CA11/T: send a request with too little time for its answer because the claim and the evidence reads used it, or let the lease end before the request does | H6; C116 give the request all the time that the server check left over, limit the reads separately and let the lease outlast both | A slow store cuts off an answer. The outcome is then uncertain, and one receipt blocks every later tick; same file: slow reads for each adapter |
+| U117 | CA11/T: reserve a request before its connection is open, so that a failed connection leaves a receipt | H6; C117 open the connection, including TLS, before the receipt is written, and write the receipt before the first byte is sent | The server stops while the job is read. The receipt of a request that was never sent blocks every later tick, and no evidence can show its end; same file: a server that stops after the check; `tests/test_local_api.py`: a handshake that never finishes |
 
 The check is an observation, not a reservation of the server. A fault that starts after
-it still costs an attempt. The probe sends the credential to the one destination that the
-manifest fixes, before the data class of the job is known, and it carries no job data.
+it still costs an attempt. A server that accepts a connection and stops before it reads
+the request still leaves a receipt, because the client cannot tell. The probe sends the
+credential to the one destination that the manifest fixes, before the data class of the
+job is known, and it carries no job data. The evidence check samples the next eight due
+jobs. If all of them are damaged, the worker stays blocked although later documents are
+intact.
 
 ## AI and MCP threat list mapping (2026-12-24)
 

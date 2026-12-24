@@ -13,7 +13,7 @@ import psycopg
 import pytest
 from pydantic import ValidationError
 
-from osint_workbench.errors import WorkbenchError
+from osint_workbench.errors import NotSubmittedError, WorkbenchError
 from osint_workbench.inference_state import admission
 from osint_workbench.local_api import LocalApiGenerator, LocalApiManifest
 from osint_workbench.text import digest
@@ -77,15 +77,10 @@ def api_peer(
     entered=None,
     release=None,
     forward=None,
-    keep_alive=None,
 ):
     calls = []
 
     class Handler(BaseHTTPRequestHandler):
-        if keep_alive is not None:
-            # Persistent connections that the server closes after this idle time.
-            protocol_version, timeout = "HTTP/1.1", keep_alive
-
         def log_message(self, *args):
             pass
 
@@ -453,19 +448,24 @@ def test_actual_tls_private_trust_and_peer_identity(lock, tmp_path):
             self.end_headers()
             self.wfile.write(body)
 
+        def record(self):
+            protocol = self.connection.selected_alpn_protocol()
+            calls.append((self.headers.get("Authorization"), protocol))
+
         def do_GET(self):
-            calls.append((self.path, self.headers.get("Authorization")))
+            self.record()
             self.respond({"data": [{"id": "synthetic"}]})
 
         def do_POST(self):
             self.rfile.read(int(self.headers["Content-Length"]))
-            calls.append((self.path, self.headers.get("Authorization")))
+            self.record()
             self.respond(completion())
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(cert, key)
+    context.set_alpn_protocols(["h2", "http/1.1"])
     server.socket = context.wrap_socket(server.socket, server_side=True)
     thread = threading.Thread(
         target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True
@@ -485,7 +485,7 @@ def test_actual_tls_private_trust_and_peer_identity(lock, tmp_path):
         assert LocalApiGenerator(selected).generate("Synthetic", SCHEMA, operation=OPERATION)[
             "output"
         ] == {"answer": "verified"}
-        assert len(calls) == 2 and all(h == "Bearer synthetic-tls-token" for _, h in calls)
+        assert calls == [("Bearer synthetic-tls-token", "http/1.1")] * 2
         with pytest.raises(WorkbenchError, match="LOCAL_API_TRUST_INVALID"):
             LocalApiGenerator(manifest(endpoint, ca_path=str(cert), ca_sha256="f" * 64)).generate(
                 "Synthetic", SCHEMA, operation=OPERATION
@@ -494,6 +494,13 @@ def test_actual_tls_private_trust_and_peer_identity(lock, tmp_path):
         with pytest.raises(WorkbenchError, match="LOCAL_API_UNAVAILABLE"):
             LocalApiGenerator(manifest(endpoint)).generate("Synthetic", SCHEMA, operation=OPERATION)
         assert len(calls) == 2
+        # The server hangs after the check. Without a finished handshake nothing is reserved.
+        generator = LocalApiGenerator(selected.model_copy(update={"timeout_seconds": 3}))
+        with generator.ready("Synthetic") as submit:
+            server.shutdown()
+            with pytest.raises(NotSubmittedError, match="^LOCAL_API_UNAVAILABLE$"):
+                submit("Synthetic", SCHEMA, operation=OPERATION)
+        assert len(calls) == 3 and not Path(str(lock) + ".unknown").exists()
     finally:
         server.shutdown()
         server.server_close()
