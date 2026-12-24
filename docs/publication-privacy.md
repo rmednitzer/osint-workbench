@@ -69,32 +69,136 @@ and artifact hashes, then repeat the checks if anything changes.
 
 ## Email identities and private policy
 
-The bounded metadata policy permits reserved `.invalid` addresses and the exact
-GitHub `noreply.github.com` and `users.noreply.github.com` domains. This is an
-admission policy; the exact GitHub system committer (`noreply` at `github.com`)
-is also admitted, without allowing other addresses on that domain. This is not
-proof of account ownership, signature validity or anonymity.
-Author/committer names and free-form text can still identify people. Email
-admission also applies to detected addresses in messages, including coauthor
-trailers; it is not a complete RFC email-address parser.
+The allowlist in [the checker](../scripts/check_publication.py) is exact and
+case-sensitive. It contains the generic identity used for local commits, the
+repository owner's ID-based GitHub no-reply address, and the established
+Renovate bot address. GitHub's system address is admitted only as a committer.
+The checker evaluates both Git roles, detected addresses in names and messages,
+and co-author credits. A familiar domain, a verified personal address or an
+identity in the reviewed base cannot add an exception. The legacy
+`--allow-base-identities` flag grants no additional access.
 
-An operator may explicitly inherit the exact author/committer email addresses
-from the resolved base commit itself:
+The source scan also checks Python literals split at the email separator.
+These checks cannot establish identity ownership or detect every encoding or
+way of assembling an address. Source fixtures and commit identities have
+different requirements. Use synthetic data for tests.
+
+## Protect a new clone
+
+Git does not copy local settings or client hooks from a remote repository.
+Start with a full clone. The two clone options below set only this repository's
+defaults. Review the two scripts before installing them.
 
 ```sh
-python scripts/check_publication.py --base-revision "$REVIEWED_BASE_SHA" --allow-base-identities
+git clone --config 'user.name=Automated Contributor' \
+  --config user.email=automation@example.invalid \
+  https://github.com/rmednitzer/osint-workbench.git
+cd osint-workbench
+git rev-parse --verify 'refs/remotes/origin/main^{commit}'
 ```
 
-Use that option only when the base is independently reviewed public history and
-reusing those identities is intentional for this repository/change. It admits
-neither all historical addresses nor a general future identity preference. Exact
-matching is required; a changed address is not inherited. New personal email
-addresses require a separate deliberate policy decision; they are not silently
-admitted because a contributor or connector supplied them.
+Confirm that the displayed commit is already public and trusted. Set
+`PUBLIC_BASE` to that full ID. Never use an unpublished tip as the exclusion
+boundary. In an existing clone, do the same check from the repository root.
+
+```sh
+python3 -I scripts/guard_commits.py install --base "$PUBLIC_BASE"
+python3 -I scripts/guard_commits.py verify --base "$PUBLIC_BASE"
+```
+
+Installation sets the clone's Git name and email if absent. It refuses competing
+local identities, alternate hook paths and conflicting hook files. It installs
+private copies of the reviewed scripts and base in `.git/hooks/ow-publication`.
+The three executable hooks use that snapshot and the installer's Python
+interpreter. Checking out a branch cannot replace those copies. No network
+access, account update or global Git configuration change is part of setup.
+
+- `prepare-commit-msg` checks the effective author and committer, including
+  command-line and environment overrides. `commit-msg` also checks the message.
+- `pre-push` checks the actual outgoing branch and tag tips together. It scans
+  all commits outside the pinned public history, including merged work and
+  intermediate file versions, even when the working tree is clean. It checks
+  annotated tags pointing directly at commits. Unsupported objects, shallow
+  history, missing data or excessive input stop the push. Deletions carry no
+  new object. The hook does not trust a moving tracking branch as a baseline.
+
+The hook allows up to 100 updates per push. The commit and source limits below
+also apply. Review a new baseline before replacing a stale snapshot. Run
+`verify` with the original ID after changing interpreters or upgrading the
+scripts. To recover, preserve unrelated hooks and settings. Move only the
+three verified wrappers and their snapshot to a private backup, then reinstall
+from the reviewed version. Keep the approved local identity in place.
+
+## Before a GitHub pull request
+
+[GitHub can create a test merge](https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request)
+when a PR is opened or updated. Its author can differ from the branch author.
+A passing CI result arrives too late to prevent that object being created.
+
+Use an approved identity for every commit the operation creates. An explicit
+choice for the final merge cannot control a test merge created earlier. Review
+[GitHub email privacy](https://docs.github.com/en/account-and-profile/how-tos/email-preferences/setting-your-commit-email-address)
+when relying on GitHub to choose an address.
+
+The owner can optionally inspect the last commit identity using GitHub CLI.
+
+```sh
+python3 -I scripts/guard_commits.py check-web
+```
+
+This read-only diagnostic checks the owner and the repository's
+[`viewerDefaultCommitEmail`](https://docs.github.com/en/graphql/reference/repos#repository).
+It exits successfully when GitHub reports the owner's approved no-reply address
+or the generic identity. It makes no requests for profile contact details,
+other available addresses or email visibility settings. It prints no addresses
+and changes no settings. Neither Git hooks nor CI require this command.
+
+Client hooks can be bypassed. A separate clone, an API client or a web action
+can operate without these checks. The last commit email cannot establish which
+address GitHub will use next. Verify the resulting objects.
+CI checks new history, including the test merge on PRs, and scans PR title and
+body data directly from the event file. PR edits repeat the check. The
+workflow does not request the owner's private account data.
+
+### Review a single test merge
+
+Obtain permission for the specific public disclosure **before** opening or
+updating the PR. Prefer an approved no-reply address. GitHub can retain a
+test object after removing its ref. If you lack permission, stop before
+publication. The following review happens after GitHub creates the object.
+
+1. For an owner-authored PR in the same repository, read the current
+   `refs/pull/<number>/merge` using GitHub. Privately verify GitHub's signature,
+   owner attribution, exact authorized author address, system committer,
+   base and head parents, message and head tree. Stop on any mismatch.
+2. Compute the lowercase SHA-256 digest of the ASCII string
+   `<repository ID>:<PR number>:<test commit ID>` without a newline. Use
+   decimal IDs and the full lowercase Git object ID. No address goes into the
+   receipt. The owner appends a blank line and the following line to the
+   unchanged PR body, replacing `DIGEST` with that value.
+
+   ```text
+   Reviewed GitHub test merge `sha256:DIGEST`
+   ```
+
+3. Check the new run for that edit. The initial run can fail before review.
+   CI checks the owner, event, PR ref, exact object, parents, unchanged tree,
+   standard message and system committer. Only the author address field on
+   that object has a separate review. Other identities, names, message text,
+   private denials and all branch commits retain their normal checks.
+   A different object requires a fresh review. Recheck the live ref and all
+   required results before integrating the approved branch head.
+
+The digest identifies the object. Authorization depends on the trusted
+[Actions event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)
+and the owner's inspection. Local environment variables cannot establish
+GitHub identity. Push checks and Git hooks never consume this receipt.
+
+## External private checks
 
 Maintainers may supply `OW_PRIVATE_DENYLIST` as an external private UTF-8 JSON
 array of exact strings. Matching is case-insensitive over the original text and
-overrides email admission, including inherited base identities. Keep this file
+overrides email admission, including the approved public identities. Keep this file
 outside Git and public CI; do not upload it in support logs or artifacts. Public
 CI uses generic pattern/email checks, never the private catalogue. The private
 check remains a separately required local publication responsibility.
@@ -121,14 +225,13 @@ external policy is bounded to 1 MiB, 10000 strings and 4096 characters per strin
 
 Synthetic native-Git tests exercise new versus excluded historical metadata,
 merged side commits, author/committer names and emails, full messages/trailers,
-base-identity opt-in and exactness, denylist precedence, malformed commits,
+base-identity rejection and exact matching, denylist precedence, malformed commits,
 invalid/nonancestor revisions, limits and redacted CLI failures. Those tests do
 not establish a review of this repository's actual private identifiers.
 
-This increment does not automatically scan annotated tag text, Git notes, PR
-bodies, remote settings or all prior reachable history. It neither removes already published
-metadata nor authorizes history rewriting. Wider history/identity remediation
-requires its own reviewed scope and trusted inputs.
+The default source scan excludes Git notes, remote settings and prior history.
+The optional hooks and PR workflow have the additional coverage described above.
+Changing historical identities requires separate review and authorization.
 
 Foundation PR CI explicitly selects the PR base SHA and fetches complete history.
 Push CI uses the event's previous SHA; manual runs select `HEAD^`. A manual check
@@ -152,8 +255,7 @@ files. Parent-directory custody and stability through publication remain the
 operator's responsibility; the reader does not lock the selected file against
 edits. Findings contain a fixed label and categories, never its path or content.
 The external private denylist applies. Optional email trailers must use the
-reserved public identities admitted by the metadata policy; base-identity
-inheritance does not apply to this preflight. Public documentation URLs still
+approved author identities. Base identities grant no exceptions. Public documentation URLs still
 follow the existing host policy; this is not a ban on all reference links.
 
 Pass an explicit reviewed subject and body when merging. Scan the title and body
@@ -191,11 +293,3 @@ allowance only after the entire bundle matches independently rebuilt content
 from the pinned source texts and current reviewed policy. Matching a filename
 alone grants no allowance. Substituted content fails provenance and is still
 scanned for private identifiers. No private-value file is uploaded to public CI.
-
-
-The maintainer explicitly approved the verified GitHub connector author identity
-for publishing the security-controls review. The commit-metadata scanner admits
-that exact account email, recorded in its metadata-only policy. This does not
-admit other addresses at the same provider, relax source or artifact email checks,
-or override the private-value denylist. Recheck connector author and committer
-metadata before attaching new publication commits to a branch.

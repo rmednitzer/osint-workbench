@@ -102,3 +102,22 @@ existing publication boundary without granting signing, deployment or MCP author
 Synthetic source/run/file/signature refusals and actual signed-main consumption
 provide scoped evidence. Reverting the consumer must not merge signing and code
 execution into one privileged job. Operational safety acceptance remains separate.
+
+## Review of GitHub test merges (2026-12-24)
+
+GitHub creates a temporary commit independently of the final merge. Treating
+every address in earlier history as trusted would grant lasting exceptions.
+Omitting the test commit would miss changes to its metadata. The
+[single-object review](../publication-privacy.md#review-a-single-test-merge)
+records the owner's decision for one public test author field through
+an authenticated PR body edit. It supersedes the earlier base-identity reuse
+rule. No address or credential enters the review receipt.
+
+The owner must authorize disclosure before publication and check the actual
+object privately. CI binds the receipt to that object using the existing
+read-only event and checkout. It trusts GitHub's runner context. A compromised
+owner or workflow can invalidate this assurance. A copied receipt, changed
+tree, side commit or unsafe credit must fail the
+[Git history tests](../../tests/test_commit_publication.py). Removing receipt
+support restores exact list checks on all test commits. Reversion cannot
+recall an object GitHub has already published.

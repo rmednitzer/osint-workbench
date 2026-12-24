@@ -71,6 +71,18 @@ parent traversal and symlinks in the selected directory path. Qualification
 requires results for the candidate being deployed. Existing receipts cover
 earlier code.
 
+## Commit privacy
+
+The [publication checks](docs/publication-privacy.md#protect-a-new-clone) use
+exact email identities. Each clone requires explicit setup. Installed hooks
+check commits, outgoing objects and new file versions before transport. An
+optional diagnostic checks the owner's last commit email reported by GitHub.
+CI inspects the proposed text and actual test merge after GitHub creates it.
+An [owner review](docs/publication-privacy.md#review-a-single-test-merge) can
+cover the author field of one temporary test object. Every branch commit
+still requires the exact approved identities. These checks cannot intercept
+independent web actions or recall previously published data.
+
 ## Current contracts
 
 Core schema **13**, retrieval profile **5**, checkpoint format **2**.

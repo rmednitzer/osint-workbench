@@ -6,6 +6,7 @@ Local preflight also inspects the index and new paths, with redacted locations.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -102,6 +103,13 @@ MAX_SOURCE_FILES = 10000
 MAX_SOURCE_BYTES = 8 * 1024 * 1024
 MAX_SOURCE_TOTAL = 64 * 1024 * 1024
 MAX_SOURCE_INVENTORY = 4 * 1024 * 1024
+AUTOMATION_NAME = "Automated Contributor"
+AUTOMATION_EMAIL = "automation@example.invalid"
+# Exact public identities. No address is approved just because it appeared in history.
+OWNER_NOREPLY = "2254290+rmednitzer@users.noreply.github.com"
+RENOVATE_NOREPLY = "29139614+renovate[bot]@users.noreply.github.com"
+AUTHOR_EMAILS = frozenset({AUTOMATION_EMAIL, OWNER_NOREPLY, RENOVATE_NOREPLY})
+COMMITTER_EMAILS = AUTHOR_EMAILS | {"noreply@github.com"}
 
 
 class MetadataError(Exception):
@@ -185,25 +193,12 @@ def _commit(root, revision):
     return text, emails, len(raw)
 
 
-def _public_email(email, base_emails):
-    if len(email) > 254 or METADATA_EMAILS.fullmatch(email) is None:
-        return False
-    local, domain = email.rsplit("@", 1)
-    if len(local) > 64 or not domain or any(not label for label in domain.split(".")):
-        return False
-    return (
-        email in base_emails
-        or email == "noreply" + "@github.com"
-        or (
-            domain.casefold().endswith(".invalid")
-            or domain.casefold() in {"noreply.github.com", "users.noreply.github.com"}
-        )
-    )
-
-
-def _metadata_categories(text, private_values, base_emails=()):
+def _metadata_categories(text, private_values, *, allowed=AUTHOR_EMAILS, reviewed_span=None):
     categories = set(inspect_text("docs/commit-metadata", text, private_values)) - {"email"}
-    if any(not _public_email(m[1], base_emails) for m in _METADATA_CANDIDATES.finditer(text)):
+    if any(
+        m[1] not in allowed and m.span(1) != reviewed_span
+        for m in _METADATA_CANDIDATES.finditer(text)
+    ):
         categories.add("metadata-email")
     return sorted(categories)
 
@@ -212,7 +207,7 @@ def scan_message_file(path, private_values=()):
     """Preflight an exact planned public message without creating a Git object.
 
     Final-component guard only; callers protect parents and custody through use.
-    No identity inheritance: use reserved public identities in optional trailers.
+    Use only the approved public identities in optional trailers.
     Diagnostics never reproduce the selected path or message.
     """
     try:
@@ -233,13 +228,110 @@ def scan_message_file(path, private_values=()):
     return [{"path": "<planned-message>", "category": category} for category in categories]
 
 
-def scan_commit_metadata(root, base_revision, private_values=(), *, allow_base_identities=False):
-    """Only commits newly reachable from HEAD, excluding an explicitly trusted base.
+def scan_pr_event(path, private_values=()):
+    """Scan the text and retain the same event for the optional test-merge check."""
+    try:
+        raw = _working_bytes(path.parent, path.name, MAX_SOURCE_INVENTORY)
+        event = json.loads(raw)
+        pr = event["pull_request"]
+        title, body = pr["title"], pr["body"]
+        if (
+            not isinstance(title, str)
+            or not title
+            or (body is not None and not isinstance(body, str))
+        ):
+            raise ValueError
+        text = title + "\n\n" + (body or "")
+        if "\0" in text or len(text.encode()) > MAX_COMMIT_BYTES:
+            raise ValueError
+        # Links in upstream release notes are not copied into a blank merge body.
+        categories = set(_metadata_categories(text, private_values)) - {"unclassified-url"}
+    except (OSError, KeyError, TypeError, ValueError, RecursionError):
+        event, categories = None, {"pr-event-refused"}
+    findings = [{"path": "<pr-text>", "category": category} for category in sorted(categories)]
+    if findings or os.environ.get("GITHUB_EVENT_PATH") != str(path):
+        return findings, None
+    return findings, event
 
-    Optional inherited emails come from the base commit itself, never all history.
-    The denylist still scans the original complete text before email admission.
-    """
-    findings: list[dict[str, str]]
+
+def _reviewed_test_head(event, base, revision):
+    """Only an owner body edit on the exact Actions PR merge ref can record review."""
+    env = os.environ
+    if (
+        event is None
+        or env.get("GITHUB_ACTIONS") != "true"
+        or env.get("GITHUB_EVENT_NAME") != "pull_request"
+        or env.get("GITHUB_SHA") != revision
+    ):
+        return None
+    try:
+        repo, pr = event["repository"], event["pull_request"]
+        owner, number = repo["owner"]["id"], pr["number"]
+        head = pr["head"]["sha"]
+        digest = hashlib.sha256(f"{repo['id']}:{number}:{revision}".encode()).hexdigest()
+        receipt = f"Reviewed GitHub test merge `sha256:{digest}`"
+        before = event["changes"]["body"]["from"].replace("\r\n", "\n").rstrip()
+        if (
+            event["action"] == "edited"
+            and repo["id"] == pr["base"]["repo"]["id"] == pr["head"]["repo"]["id"]
+            and str(repo["id"]) == env.get("GITHUB_REPOSITORY_ID")
+            and owner == event["sender"]["id"] == pr["user"]["id"] == 2254290
+            and str(owner) == env.get("GITHUB_ACTOR_ID") == env.get("GITHUB_REPOSITORY_OWNER_ID")
+            and env.get("GITHUB_REF") == f"refs/pull/{number}/merge"
+            and pr["base"]["sha"] == base
+            and re.fullmatch("[0-9a-f]{40}", head)
+            and receipt not in before
+            and pr["body"].replace("\r\n", "\n").rstrip() == before + "\n\n" + receipt
+        ):
+            return head
+    except (KeyError, TypeError, AttributeError):
+        pass
+    return None
+
+
+def _test_author_span(root, headers, body, base, head):
+    """Only the author address of the reviewed, content-preserving merge is in scope."""
+    if not head or body.rstrip("\n") != f"Merge {head} into {base}":
+        return None
+    tree = _git(root, ["rev-parse", "--verify", f"{head}^{{tree}}"]).decode().strip()
+    match = re.match(
+        rf"tree {tree}\nparent {base}\nparent {head}\n"
+        rf"author [^<>\n]* <({_METADATA_LOCAL}+@[A-Za-z0-9.-]+)> [0-9]+ [+-][0-9]{{4}}\n"
+        r"committer GitHub <noreply@github\.com> [0-9]+ [+-][0-9]{4}(?:\n|$)",
+        headers,
+    )
+    if match and match[1] not in COMMITTER_EMAILS and headers.count("\nparent ") == 2:
+        return match.span(1)
+    return None
+
+
+def _scan_revisions(root, revisions, private_values, *, test_merge=None):
+    if len(revisions) > MAX_NEW_COMMITS:
+        raise MetadataError("metadata-limit-exceeded")
+    findings, total = [], 0
+    for revision in revisions:
+        text, (author, committer), size = _commit(root, revision)
+        total += size
+        if total > MAX_METADATA_BYTES:
+            raise MetadataError("metadata-limit-exceeded")
+        headers, body = text.split("\n\n", 1)
+        span = None
+        if test_merge and revision == test_merge[0]:
+            span = _test_author_span(root, headers, body, *test_merge[1:])
+        categories = set(
+            _metadata_categories(
+                headers, private_values, allowed=COMMITTER_EMAILS, reviewed_span=span
+            )
+        )
+        categories.update(_metadata_categories(body, private_values))
+        if (author not in AUTHOR_EMAILS and span is None) or committer not in COMMITTER_EMAILS:
+            categories.add("metadata-email")
+        findings.extend({"commit": revision, "category": c} for c in sorted(categories))
+    return findings
+
+
+def scan_commit_metadata(root, base_revision, private_values=(), *, pr_event=None):
+    """Scan every commit in base..HEAD. The reviewed base grants no identities."""
     try:
         base, head = _revision(root, base_revision), _revision(root, "HEAD")
         _git(root, ["merge-base", "--is-ancestor", base, head])
@@ -248,22 +340,10 @@ def scan_commit_metadata(root, base_revision, private_values=(), *, allow_base_i
             .decode()
             .splitlines()
         )
-        if len(revisions) > MAX_NEW_COMMITS:
-            raise MetadataError("metadata-limit-exceeded")
-        base_emails = set(_commit(root, base)[1]) if allow_base_identities else set()
-        # Explicitly approved public connector author; no domain-wide allowance.
-        # This exception is confined to Git metadata, never source/artifact scans.
-        base_emails.add("r.mednitzer" + "@outlook.com")
-        findings, total = [], 0
-        for revision in revisions:
-            text, identities, size = _commit(root, revision)
-            total += size
-            if total > MAX_METADATA_BYTES:
-                raise MetadataError("metadata-limit-exceeded")
-            categories = set(_metadata_categories(text, private_values, base_emails))
-            if any(not _public_email(e, base_emails) for e in identities):
-                categories.add("metadata-email")
-            findings.extend({"commit": revision, "category": c} for c in sorted(categories))
+        reviewed = _reviewed_test_head(pr_event, base, head)
+        findings = _scan_revisions(
+            root, revisions, private_values, test_merge=(head, base, reviewed) if reviewed else None
+        )
         return {"scanned_commits": len(revisions), "findings": findings}
     except MetadataError as exc:
         return {"scanned_commits": 0, "findings": [{"category": str(exc)}]}
@@ -286,9 +366,13 @@ def inspect_text(name: str, content: str, private_values=(), *, verified_notice=
         )
     if re.search(r"(?<![\w.-])[\w.-]+\.(?:internal|lan|local)\b", domain_text, re.IGNORECASE):
         findings.append("internal-domain")
-    for email in EMAILS.findall(content) if "@" in content else ():
+    # Also check a local part and domain joined across Python string literals.
+    email_text = content
+    if name.endswith(".py") and "@" in content:
+        email_text = re.sub(r"""(?<=[\w.%+-])["']\s*(?:\+\s*)?["'](?=@)""", "", content)
+    for email in EMAILS.findall(email_text) if "@" in email_text else ():
         if (
-            email != "noreply" + "@github.com"
+            email not in COMMITTER_EMAILS
             and not email.endswith((".invalid", "@noreply.github.com"))
             and not (name.startswith("tests/") and email.endswith(".example"))
         ):
@@ -724,24 +808,7 @@ def scan_tracked_sources(private_values):
     return {"scanned_files": len(files), "findings": findings}
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--local",
-        dest="local_preflight",
-        action="store_true",
-        help="Check index blobs, worktree and nonignored new files with redacted locations",
-    )
-    parser.add_argument("--artifacts", type=Path)
-    parser.add_argument("--evidence", type=Path, action="append", default=[])
-    parser.add_argument("--base-revision", help="Explicit reviewed ancestor; scan only base..HEAD")
-    parser.add_argument("--allow-base-identities", action="store_true")
-    parser.add_argument(
-        "--message-file", type=Path, help="Preflight an exact planned public message"
-    )
-    args = parser.parse_args()
-    if args.allow_base_identities and args.base_revision is None:
-        parser.error("--allow-base-identities requires --base-revision")
+def read_private_policy():
     private_file = os.environ.get("OW_PRIVATE_DENYLIST")
     try:
         if private_file:
@@ -765,7 +832,37 @@ def main():
             or any(not isinstance(v, str) or len(v) > 4096 for v in values)
         ):
             raise ValueError
+        return values
     except (OSError, ValueError, UnicodeError, RecursionError):
+        raise ValueError("invalid-private-policy") from None
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--local",
+        dest="local_preflight",
+        action="store_true",
+        help="Check index blobs, worktree and nonignored new files with redacted locations",
+    )
+    parser.add_argument("--artifacts", type=Path)
+    parser.add_argument("--evidence", type=Path, action="append", default=[])
+    parser.add_argument("--base-revision", help="Explicit reviewed ancestor; scan only base..HEAD")
+    parser.add_argument("--pr-event", type=Path, help="Check GitHub PR title and body for email")
+    parser.add_argument(
+        "--allow-base-identities",
+        action="store_true",
+        help="Compatibility only. Base identities cannot extend the approved list.",
+    )
+    parser.add_argument(
+        "--message-file", type=Path, help="Preflight an exact planned public message"
+    )
+    args = parser.parse_args()
+    if args.allow_base_identities and args.base_revision is None:
+        parser.error("--allow-base-identities requires --base-revision")
+    try:
+        values = read_private_policy()
+    except ValueError:
         print(json.dumps({"findings": [{"category": "invalid-private-policy"}]}))
         return 1
     source = (
@@ -778,10 +875,12 @@ def main():
         findings.extend(scan_generated_evidence(directory, values))
     if args.message_file is not None:
         findings.extend(scan_message_file(args.message_file, values))
+    event = None
+    if args.pr_event is not None:
+        pr_findings, event = scan_pr_event(args.pr_event, values)
+        findings.extend(pr_findings)
     metadata = (
-        scan_commit_metadata(
-            ROOT, args.base_revision, values, allow_base_identities=args.allow_base_identities
-        )
+        scan_commit_metadata(ROOT, args.base_revision, values, pr_event=event)
         if args.base_revision is not None
         else {"scanned_commits": None, "findings": []}
     )
