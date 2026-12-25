@@ -84,3 +84,9 @@ the exact relation.
 | [0069](0069-readiness-before-claim.md) | Check shared readiness before claiming local enrichment | ACCEPTED for the two local enrichment adapters |  |
 | [0070](0070-text-storage-limits.md) | Bound the full-text index and refuse unstorable items one by one | ACCEPTED for document acceptance and acquisition |  |
 | [0071](0071-feed-entries-and-block-breaks.md) | Accept incomplete feed entries and break lines at block elements | ACCEPTED for feed and static HTML extraction |  |
+| [0072](0072-identifier-search.md) | Index CVE and GHSA identifiers without word positions | ACCEPTED for lexical search and hybrid lexical candidates |  |
+| [0073](0073-staging-file-quarantine.md) | Clear abandoned staging files under exclusive store admission | ACCEPTED for the local evidence store |  |
+| [0074](0074-job-repair.md) | Repair failed jobs, and count only unfinished work | ACCEPTED |  |
+| [0075](0075-holds-after-retirement-and-capacity-report.md) | Hold retired records and report usage against the dataset ceilings | ACCEPTED for the reference lifecycle and diagnostics |  |
+| [0076](0076-quality-targets.md) | Numeric quality targets before candidate evaluation | PROPOSED |  |
+| [0077](0077-closure-purge-and-run-history-pruning.md) | Purge reads only its target, and run history can be pruned | ACCEPTED for the reference maintenance commands |  |

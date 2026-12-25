@@ -14,7 +14,7 @@ governs which question. Requirements, proposed ADRs and the
 ## Current contracts
 
 Core schema **15**, retrieval profile **5**, checkpoint format **2**.
-The programme contains 71 ADRs, 58 requirements and 51 full acceptance scenarios.
+The programme contains 77 ADRs, 58 requirements and 51 full acceptance scenarios.
 
 - Python: the package accepts `>=3.12,<3.15`. Required tests run on Ubuntu 24.04
   with Python 3.12 and on Ubuntu 26.04 with Python 3.14. See

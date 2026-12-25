@@ -153,6 +153,11 @@ with a space behind each `<`, or their index carried the mark.
 This addresses part of E04, E05, E10 and E13. Real sources and the upgrade time of a
 large table stay unproved.
 
-Successor note, 2026-12-25: [ADR-0071](0071-feed-entries-and-block-breaks.md) replaces
-the part of rule 7 that refuses a whole feed for one entry without a title, a text or
-an identity.
+## Successor context (2026-12-25)
+
+[ADR-0071](0071-feed-entries-and-block-breaks.md) replaces the part of rule 7 that
+refuses a whole feed for one entry without a title, a text or an identity.
+
+[ADR-0072](0072-identifier-search.md) indexes CVE and GHSA identifiers of the whole
+title and text, also behind the indexed part. Core schema 16 rebuilds the index. The
+other limits above stay.
