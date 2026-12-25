@@ -10,6 +10,7 @@ import sys
 from html.parser import HTMLParser
 
 from .errors import WorkbenchError
+from .text import BLOCK_ELEMENTS
 
 MAX_HTML = 10 * 1024 * 1024
 MAX_RESULT = 16 * 1024 * 1024
@@ -29,29 +30,6 @@ _VOID = {
     "source",
     "track",
     "wbr",
-}
-_BREAKS = {
-    "p",
-    "br",
-    "div",
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "h5",
-    "h6",
-    "li",
-    "tr",
-    "td",
-    "th",
-    "section",
-    "article",
-    "header",
-    "footer",
-    "nav",
-    "aside",
-    "blockquote",
-    "pre",
 }
 
 
@@ -104,7 +82,7 @@ class _Document(HTMLParser):
                 self.invalid()
             self.body_count += 1
             self.body = True
-        elif self.body and tag in _BREAKS:
+        elif self.body and tag in BLOCK_ELEMENTS:
             self.body_parts.append("\n")
 
     def handle_endtag(self, tag):
@@ -126,7 +104,7 @@ class _Document(HTMLParser):
             if not self.body:
                 self.invalid()
             self.body = False
-        elif self.body and tag in _BREAKS:
+        elif self.body and tag in BLOCK_ELEMENTS:
             self.body_parts.append("\n")
 
     def handle_data(self, data):

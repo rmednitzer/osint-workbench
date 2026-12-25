@@ -162,6 +162,13 @@ statement timeout. It also covers the refusal count of a failed run, the upgrade
 `tests/test_api_parser.py` separates a defect of one item from a defect of its page.
 Identifiers in long documents, real sources and the upgrade of a large table stay open.
 
+## Feed entries and line breaks (ADR-0071)
+
+[ADR-0071](../adr/0071-feed-entries-and-block-breaks.md) maps to subsets of E03, E04,
+E05 and E10. `tests/test_feed_extraction.py` covers incomplete feed entries, block
+elements in both extractors and two collections across new extractor labels. Real feeds
+stay unproved, and the hosted runs do not cover this change yet.
+
 ## Test strata and proof limits
 
 Unit/property/parser tests establish narrow functional boundaries. Integration tests use real disposable PostgreSQL, evidence stores, job workers, actual installed adapters and HTTP fixtures. Full E2E installs built wheel/container artifacts, uses a real MCP client, real local generation/embedding/rerank models and the complete data-to-product path. Provider fixture E2E runs actual client code against a fake server; live-provider verification is separate and pending. GPU-specific claims need actual declared hardware; CPU evidence cannot prove GPU behaviour. Static/source assertions and schema success do not establish semantic quality.

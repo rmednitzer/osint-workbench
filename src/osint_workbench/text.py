@@ -4,6 +4,16 @@ from html.parser import HTMLParser
 
 from .errors import WorkbenchError
 
+# Elements that the rendering rules of the HTML standard set apart from the text around
+# them: display block, list item and table caption, row and cell, and br. Every other
+# element is inline, also an unknown one, so markup inside a word does not split it.
+BLOCK_ELEMENTS = frozenset(
+    """address article aside blockquote body br caption center dd details dialog dir div
+    dl dt fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr html
+    legend li listing main menu nav ol optgroup option p plaintext pre search section
+    summary table tbody td tfoot th thead tr ul xmp""".split()
+)
+
 
 def digest(data: bytes | bytearray) -> str:
     return hashlib.sha256(data).hexdigest()
@@ -18,12 +28,14 @@ class _Text(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag in {"script", "style", "iframe", "object", "template"}:
             self.hidden += 1
-        elif not self.hidden and tag in {"p", "br", "div", "h1", "h2", "li"}:
+        elif not self.hidden and tag in BLOCK_ELEMENTS:
             self.parts.append("\n")
 
     def handle_endtag(self, tag):
         if tag in {"script", "style", "iframe", "object", "template"} and self.hidden:
             self.hidden -= 1
+        elif not self.hidden and tag in BLOCK_ELEMENTS:
+            self.parts.append("\n")
 
     def handle_data(self, data):
         if not self.hidden:

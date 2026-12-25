@@ -446,7 +446,16 @@ class Database:
 
     @staticmethod
     def ingest_stored(
-        conn, doc, raw_sha, text_sha, extractor, *, store, observed_current=False, describe=False
+        conn,
+        doc,
+        raw_sha,
+        text_sha,
+        extractor,
+        *,
+        store,
+        observed_current=False,
+        previous_extractors=(),
+        describe=False,
     ):
         """Internal transaction boundary; caller has durably verified both objects."""
         store.require_transaction(conn)
@@ -469,18 +478,20 @@ class Database:
             # every unchanged item. Recompute this item's identity inside the
             # current head's container; equality proves identical text, title,
             # date and extractor without granting the collector read access to
-            # them. The new body stays referenced by its run record.
+            # them. The new body stays referenced by its run record. A head from a
+            # compatible earlier extractor counts if only the label differs.
             head = conn.execute(
                 """SELECT h.document_id,s.raw_sha256 FROM ow.document_heads h
                 JOIN ow.documents d USING(document_id) JOIN ow.snapshots s USING(snapshot_id)
                 WHERE h.source_id=%s AND h.external_key=%s""",
                 (doc.source_id, external),
             ).fetchone()
-            if head and head["raw_sha256"] != raw_sha:
-                prior = Database._version_ids(
-                    doc, external, head["raw_sha256"], text_sha, extractor
-                )
-                if prior[1] == head["document_id"]:
+            if head:
+                if any(
+                    Database._version_ids(doc, external, head["raw_sha256"], text_sha, label)[1]
+                    == head["document_id"]
+                    for label in (extractor, *previous_extractors)
+                ):
                     return Database._ingest_disposition(
                         head["document_id"], "current_item_reused", describe=describe
                     )

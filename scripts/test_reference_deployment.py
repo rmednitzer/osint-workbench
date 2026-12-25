@@ -1088,7 +1088,7 @@ def html_service_acceptance(account, network, *, operational_accounts=None):
             expected_text = digest(doc["body"].encode())
             expected_snapshot = digest(
                 json.dumps(
-                    [source_id, digest(expected_raw), expected_text, "static-html/1"]
+                    [source_id, digest(expected_raw), expected_text, "static-html/2"]
                 ).encode()
             )
             expected_document = digest(
@@ -1106,7 +1106,7 @@ def html_service_acceptance(account, network, *, operational_accounts=None):
                 doc["external_key"] == digest(network.url.encode())
                 and doc["title"] == "Synthetic HTML"
                 and doc["published_at"] is None
-                and snapshot["extractor"] == "static-html/1"
+                and snapshot["extractor"] == "static-html/2"
                 and snapshot["snapshot_id"] == expected_snapshot
                 and doc["document_id"] == expected_document
                 and snapshot["text_sha256"] == expected_text
@@ -1239,7 +1239,7 @@ document = service.document(rows[0]['document_id'])
 assert document['text'] == 'Static HTML evidence\nChanged HTML text.'
 assert document['integrity'] == 'verified'
 proof = service.evidence(document['snapshot_id'])
-assert proof['extractor'] == 'static-html/1' and proof['integrity'] == 'verified'
+assert proof['extractor'] == 'static-html/2' and proof['integrity'] == 'verified'
 print(json.dumps({'kind': 'html_reader_probe', 'verified': True}))
 """
 

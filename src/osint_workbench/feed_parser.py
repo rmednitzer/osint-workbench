@@ -1,6 +1,7 @@
 """Disposable feed parser process. Receives bytes, returns a bounded typed document list.
 
-The list holds None for an entry whose content no document can hold.
+The list holds None for an entry that is refused alone: it has nothing to identify or to
+store, or no document can hold its content.
 """
 
 import calendar
@@ -11,15 +12,35 @@ from io import BytesIO
 
 from .contracts import DocumentInput, admit_document
 from .errors import WorkbenchError
-from .text import html_text
+from .text import BLOCK_ELEMENTS, html_text
 
 MAX_FEED = 10 * 1024 * 1024
 MAX_RESULT = 16 * 1024 * 1024
+# Says that the publisher gave no title. A title made from the text would look like theirs.
+NO_TITLE = "[no title]"
+# Block elements that feedparser's sanitizer is left to remove. Behind these obsolete tags
+# the Python parser reads text, so comments and attribute values would be stored.
+RAW_TEXT_ELEMENTS = frozenset({"plaintext", "xmp"})
+
+
+def _fields(entry) -> tuple[str, str, str]:
+    """Identity, title and text of one entry. An empty string is a missing field."""
+    title = html_text(str(entry.get("title", "")))
+    content = entry.get("content") or []
+    text = html_text(str(content[0].get("value", ""))) if content else ""
+    text = text or html_text(str(entry.get("summary", "")))
+    return str(entry.get("id") or entry.get("link") or ""), title, text
 
 
 def parse(raw: bytes, source_id: str) -> list[DocumentInput | None]:
     import feedparser
+    from feedparser.sanitizer import _HTMLSanitizer
 
+    # The sanitizer removes the tags that it does not know and joins the words around
+    # them. It has to keep the block elements until html_text has seen them.
+    _HTMLSanitizer.acceptable_elements = _HTMLSanitizer.acceptable_elements | (
+        BLOCK_ELEMENTS - RAW_TEXT_ELEMENTS
+    )
     if not isinstance(raw, bytes):
         raise WorkbenchError("FEED_PARSE_FAILED")
     if len(raw) > MAX_FEED:
@@ -31,15 +52,19 @@ def parse(raw: bytes, source_id: str) -> list[DocumentInput | None]:
         raise WorkbenchError("FEED_PARSE_FAILED")
     if len(parsed.entries) > 10000:
         raise WorkbenchError("FEED_ENTRY_LIMIT")
+    entries = [(entry, *_fields(entry)) for entry in parsed.entries]
+    offered = [bool(identity and (title or text)) for _, identity, title, text in entries]
+    # A field that every entry lacks points at the feed or its provider, not at one
+    # entry. So does a feed with no entry to offer. A successful run would hide that.
+    if entries and not (
+        any(offered) and all(any(row[field] for row in entries) for field in (1, 2, 3))
+    ):
+        raise WorkbenchError("FEED_INVALID_ENTRY")
     documents = []
-    for entry in parsed.entries:
-        title = html_text(str(entry.get("title", "")))
-        content = entry.get("content") or []
-        text = html_text(str(content[0].get("value", "") if content else entry.get("summary", "")))
-        identity = str(entry.get("id") or entry.get("link") or "")
-        # A malformed item makes acquisition visibly fail; do not silently drop evidence.
-        if not title or not text or not identity:
-            raise WorkbenchError("FEED_INVALID_ENTRY")
+    for (entry, identity, title, text), complete in zip(entries, offered, strict=True):
+        if not complete:
+            documents.append(None)
+            continue
         published = None
         if entry.get("published_parsed"):
             try:
@@ -50,8 +75,9 @@ def parse(raw: bytes, source_id: str) -> list[DocumentInput | None]:
             admit_document(
                 source_id=source_id,
                 external_id=identity,
-                title=title[:2000],
-                text=text,
+                title=(title or NO_TITLE)[:2000],
+                # A headline is all that some entries say, and it is the publisher's.
+                text=text or title,
                 published_at=published,
             )
         )

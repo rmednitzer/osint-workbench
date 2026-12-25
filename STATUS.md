@@ -14,7 +14,7 @@ governs which question. Requirements, proposed ADRs and the
 ## Current contracts
 
 Core schema **15**, retrieval profile **5**, checkpoint format **2**.
-The programme contains 70 ADRs, 58 requirements and 51 full acceptance scenarios.
+The programme contains 71 ADRs, 58 requirements and 51 full acceptance scenarios.
 
 - Python: the package accepts `>=3.12,<3.15`. Required tests run on Ubuntu 24.04
   with Python 3.12 and on Ubuntu 26.04 with Python 3.14. See
@@ -36,7 +36,7 @@ runbook has the full contract.
 | Area | Implemented | Limits |
 | --- | --- | --- |
 | [Storage and evidence](docs/architecture.md) | External typed configuration, an empty bundled source list, immutable raw and normalized versions, current document heads, content-addressed objects with integrity checks and a store budget | One operator, no tenancy. Objects are private unless group reading is configured. Text with NUL or more than 1,000,000 characters is refused |
-| [Feeds](docs/scheduled-acquisition.md) and [static HTML](docs/static-html-acquisition.md) | RSS, Atom and one-page static HTML over public HTTP(S), pinned address resolution, checks on every redirect, byte and time limits, conditional requests, due ticks, backoff, bounded `Retry-After`. An entry that no document can hold is [refused alone](docs/adr/0070-text-storage-limits.md) | Refused entries are only counted. No JavaScript, crawling, PDF or archives. Compressed responses are refused. Limits are per source, not per host. Rights are declared by the operator; `robots.txt` is not read |
+| [Feeds](docs/scheduled-acquisition.md) and [static HTML](docs/static-html-acquisition.md) | RSS, Atom and one-page static HTML over public HTTP(S), pinned address resolution, checks on every redirect, byte and time limits, conditional requests, due ticks, backoff, bounded `Retry-After`. An entry that no document can hold is [refused alone](docs/adr/0070-text-storage-limits.md). An entry without a title or a text is [stored or refused by rule](docs/adr/0071-feed-entries-and-block-breaks.md), and both extractors end lines at block elements | Refused entries are only counted. No JavaScript, crawling, PDF or archives. Compressed responses are refused. Limits are per source, not per host. Rights are declared by the operator; `robots.txt` is not read |
 | [JSON APIs](docs/api-acquisition.md), [KEV format](docs/kev-acquisition.md), [OAuth](docs/oauth-acquisition.md) | HTTPS GET pages with atomic continuation and the same refusal of single items, a KEV catalogue adapter, credentials by reference, bearer, API key and client-credentials authentication | One page per tick. Only sources declared unmetered and free for all existing uses. No other provider adapter or OAuth flow |
 | [Jobs](docs/workflows.md) | Leases, fencing, bounded retries, renewal, cancellation, operation-bound chunk requests, verified chunk output, separate SQL identities for chunking, local enrichment and remote dispatch | Cancellation stops acceptance, not computation or remote cost. `document.chunked` jobs have no consumer. Failed jobs cannot be listed, requeued or acknowledged |
 | [MCP and CLI reads](docs/mcp-read-contract.md) | Seven read-only stdio tools with strict schemas, a 64 KiB result limit, source and publication filters, a references view, exact document ranges and an exact reader-grant check | Live pages, no snapshot across calls. No rate limit. No remote transport. No assistant client has been tested |
@@ -56,8 +56,8 @@ its exactly selected generator identity. Every other kind stays queued.
 
 ## Evidence for the current code
 
-Application code and SQL are those of commit `87e801b0` (2026-12-25). Since then only
-documentation changed.
+The hosted runs cover the application code and SQL of commit `87e801b0` (2026-12-25).
+They do not cover [ADR-0071](docs/adr/0071-feed-entries-and-block-breaks.md) yet.
 
 | Check | Commit | Run | Result |
 | --- | --- | --- | --- |
@@ -87,8 +87,6 @@ lower priority.
 
 | Backlog item | Effect |
 | --- | --- |
-| [ACQ-19](docs/implementation-backlog.md#acq-19-one-entry-without-a-title-or-a-text-blocks-its-feed) | One valid feed entry without a title or a text refuses its whole feed. Nothing from that source is accepted while the entry stays in it |
-| [ACQ-4](docs/implementation-backlog.md#acq-4-text-extraction-hides-identifiers-from-search) | Feed text joins words across table cells, most headings and definition lists, so search misses an identifier that follows another word there |
 | [RET-1](docs/implementation-backlog.md#ret-1-exact-identifier-search-misses-stored-identifiers) | Lexical search can miss an identifier that a long document contains, for example behind the indexed part of a partial index |
 | [EVD-1](docs/implementation-backlog.md#evd-1-one-abandoned-staging-file-stops-new-evidence) | A staging file left by a killed writer blocks new evidence and orphan collection |
 | [JOB-1](docs/implementation-backlog.md#job-1-failed-jobs-cannot-be-listed-requeued-or-acknowledged) | Failed jobs count against the health threshold until their document is retired and purged |

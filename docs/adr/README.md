@@ -83,3 +83,4 @@ the exact relation.
 | [0068](0068-domain-observation-history.md) | Keep domain observations separate from accepted state | ACCEPTED for bounded offline snapshots |  |
 | [0069](0069-readiness-before-claim.md) | Check shared readiness before claiming local enrichment | ACCEPTED for the two local enrichment adapters |  |
 | [0070](0070-text-storage-limits.md) | Bound the full-text index and refuse unstorable items one by one | ACCEPTED for document acceptance and acquisition |  |
+| [0071](0071-feed-entries-and-block-breaks.md) | Accept incomplete feed entries and break lines at block elements | ACCEPTED for feed and static HTML extraction |  |

@@ -88,7 +88,17 @@ def _validated_source(source):
 
 
 def extractor(source):
-    return "feedparser-html/2" if source.adapter == "rss-atom/1" else "static-html/1"
+    return "feedparser-html/3" if source.adapter == "rss-atom/1" else "static-html/2"
+
+
+# The earlier labels whose heads stay current while text, title and date are the same, so
+# that a new label re-versions only the items that it changes. A kept head keeps its old
+# label, so the next label adds to the tuple and does not replace it. Leave out a label
+# whose extraction of an unchanged text had another meaning than the current one.
+PREVIOUS_EXTRACTORS = {
+    "feedparser-html/3": ("feedparser-html/2",),
+    "static-html/2": ("static-html/1",),
+}
 
 
 def resource_identity(source):
@@ -313,6 +323,7 @@ def collect(source: Source, db: Database, store: EvidenceStore, *, due_only=Fals
                         extractor(source),
                         store=store,
                         observed_current=True,
+                        previous_extractors=PREVIOUS_EXTRACTORS[extractor(source)],
                     )
                 except WorkbenchError as exc:
                     if exc.code != "DOCUMENT_RETIRED_OR_EXPIRED":

@@ -52,7 +52,7 @@ def test_static_config_opt_in_and_exact_legacy_resource_identity():
     rss = Source(source_id="rss", url=URL)
     assert rss.adapter == "rss-atom/1"
     assert resource_identity(rss) == digest(
-        json.dumps([URL, "feedparser-html/2", "identity", "osint-workbench/0.1"]).encode()
+        json.dumps([URL, "feedparser-html/3", "identity", "osint-workbench/0.1"]).encode()
     )
     assert resource_identity(source()) != resource_identity(rss)
     for change in ({"rights": None}, {"request_billing": None}, {"adapter": "javascript"}):
@@ -139,7 +139,7 @@ def test_native_html_collection_versions_304_failure_and_retirement(
     original = service.document(first_id)
     assert original["text"] == TEXT and original["published_at"] is None
     evidence = service.evidence(original["snapshot_id"])
-    assert evidence["extractor"] == "static-html/1"
+    assert evidence["extractor"] == "static-html/2"
     assert evidence["raw_sha256"] == digest(HTML) and store.get(evidence["raw_sha256"]) == HTML
     assert run_once(writer, store)["status"] == "succeeded"
     with writer.connect() as conn:
@@ -248,7 +248,7 @@ def test_native_adapter_switch_resets_validators_and_restores_legacy_identity(
     rss = Source(source_id="switch-fixture", url="http://example.invalid/feed", poll_seconds=60)
     static = source(source_id=rss.source_id, url=rss.url)
     original_hash = digest(
-        json.dumps([rss.url, "feedparser-html/2", "identity", "osint-workbench/0.1"]).encode()
+        json.dumps([rss.url, "feedparser-html/3", "identity", "osint-workbench/0.1"]).encode()
     )
     first = ResponseWire(200, FEED, [(b"etag", b'"rss"')])
     install(monkeypatch, first)

@@ -65,13 +65,12 @@ boundaries or instruction trust. Returned prose remains untrusted source content
 Evidence spans and downstream chunk offsets address the exact retained normalized
 text, not raw HTML byte offsets or browser-rendered text.
 
-Line breaks are inserted only at `p`, `br`, `div`, `h1` to `h6`, `li`, `tr`, `td`,
-`th`, `section`, `article`, `header`, `footer`, `nav`, `aside`, `blockquote` and
-`pre`. Words separated only by another block element (for example `dl`, `dt`, `dd`,
-`main`, `figure`, `figcaption`, `caption` or `hr`) are joined when the markup has no
-whitespace between them. Search and quotations see the joined word, so an identifier
-in a `dd` directly after a `dt` that ends in a word is not found. Tracked as ACQ-4
-in the [backlog](implementation-backlog.md).
+A line ends at `br` and at the start and end of every block element of the HTML
+standard, including table rows and cells and definition lists. Inline and unknown
+elements do not split a word. The extracted text is stored under the label
+`static-html/2`, while the configured adapter keeps the name `static-html/1`. The
+[upgrade steps](scheduled-acquisition.md#upgrade-to-new-extractor-labels) apply to
+pages too. See [ADR-0071](adr/0071-feed-entries-and-block-breaks.md).
 
 A very long page with few repeated words or with long runs without a space is accepted,
 but its full-text index can be partial. Search then misses some of its words. See

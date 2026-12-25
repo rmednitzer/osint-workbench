@@ -1193,7 +1193,7 @@ build it.
 | UCA | Contextual unsafe control action | Hazard / constraint | Scenario and verification |
 | --- | --- | --- | --- |
 | U118 | CA4/N: accept nothing behind an item that the database cannot hold, so that one item withholds all later ones | H2,H6; C118 refuse such an item alone, count it in its run and accept the others | A publisher keeps a NUL character, a long list of URLs or a hex dump in its feed. Every run ends at the same item, and the backoff grows to one day; `tests/test_text_storage_limits.py`: feed, HTML and two API pages |
-| U119 | CA4/P: skip an item that the parser does not understand and report a successful run | H2; C119 refuse an item alone only for NUL, an unpaired surrogate or an exceeded length limit; every other defect that refused a feed or page still refuses the whole of it, and a KEV catalogue is never admitted in part | A provider renames a field. All items are skipped, and the source looks fresh while it yields nothing; `tests/test_api_parser.py`: page defects next to a NUL character; `tests/test_text_storage_limits.py`: an unexpected validation error and a KEV catalogue |
+| U119 | CA4/P: skip an item that the parser does not understand and report a successful run | H2; C119 refuse an item alone only for NUL, an unpaired surrogate or an exceeded length limit; every other defect that refused a feed or page still refuses the whole of it, except the missing fields of a feed entry under C122, and a KEV catalogue is never admitted in part | A provider renames a field. All items are skipped, and the source looks fresh while it yields nothing; `tests/test_api_parser.py`: page defects next to a NUL character; `tests/test_text_storage_limits.py`: an unexpected validation error and a KEV catalogue |
 | U120 | CA6/P or CA7/N: search an index that misses words without a sign of it, or index the beginning of a divided word as if it were a word of the text | H2; C120 end each piece at ASCII white space, read it as if the text before it were there, mark every index that can miss a word, count marked documents in the status, treat angle brackets as text and keep the text complete | A client looks for an identifier near the end of a long list and reports that it is absent. Or a report names the tag `<script>`, and the parser skips the rest of it. Or a list of paths is cut before `./`, which the parser reads differently at the start of a piece; same file: words at a cut, at the end of the indexed part and behind it, lists of hosts and paths, literal tags, lines without a space, and the count |
 | U121 | CA4/T: spend more time on one index than the statement timeout allows, so that the item blocks its source again | H6; C121 parse each character once and in small pieces, estimate the steps of the parser before it runs, divide the runs that need too many, and measure the slowest texts against the timeout | A report contains a payload as hex bytes, a publisher writes a text that is slow on purpose, or a host is several times slower than the test machine; same file: hex dumps, path marks, unclosed comments and the densest text with the longest title, each under the timeout of the application |
 
@@ -1202,6 +1202,22 @@ whose items are all refused therefore looks fresh (ACQ-8). A search result does 
 a document with a partial index. The estimate of the steps follows from the text parser of
 PostgreSQL 18, so check it again for a new major version. If it missed a slow text, the
 insert would fail as before. No index would be cut without a mark.
+
+## Feed entries and line breaks (ADR-0071)
+
+[ADR-0071](../adr/0071-feed-entries-and-block-breaks.md) refines CA4 (accept a
+document) and CA6 (return evidence) under SC2 and SC6.
+
+| UCA | Contextual unsafe control action | Hazard / constraint | Scenario and verification |
+| --- | --- | --- | --- |
+| U122 | CA4/N or P: keep a whole feed out for one incomplete entry, or store words for a missing field that the publisher did not write | H2,H6; C122 store the publisher's own words, mark a missing title, refuse alone an entry with nothing to identify or store, and fail a feed whose entries all lack one field | A feed carries one headline without a description. Or a provider renames its description field, and every entry becomes a headline while runs succeed; `tests/test_feed_extraction.py`: each rule and five ways a feed fails |
+| U123 | CA6/P: store joined words, so that a search for an identifier returns nothing | H2; C123 end a line at the start and end of every block element, keep the sanitizer from removing them first and split no word at inline markup | A list of CVE identifiers in table cells or after `main` is stored as one word, and a client reports the identifier as absent; same file: every block element of the page extractor, those of the feed extractor except `xmp` and `plaintext`, and a search for each identifier |
+| U124 | CA4/T: apply a new extractor to all stored items at once, so that unchanged text gets new versions and jobs and its reviews stop being current | H2,H6; C124 raise the label, keep a head of a compatible earlier label while text, title and date are the same, and version only what changed | After an upgrade, thousands of jobs wait and no reviewed assertion is current although no word changed; same file: collections across the labels for a feed and a page, up to a head from two labels ago |
+
+A feed with one incomplete entry, or with headlines only, still fails. A document does
+not record that its title or text was missing. The obsolete `xmp` and `plaintext`
+still join words in feeds. Items that a source no longer publishes
+keep their joined words.
 
 ## AI and MCP threat list mapping (2026-12-24)
 

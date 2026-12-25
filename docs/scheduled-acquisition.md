@@ -45,10 +45,16 @@ accepted and the run succeeds. `refused_documents` in the result and in
 raw feed, so their content can be examined. An earlier version of the entry stays
 current. A run that fails at a later entry keeps the count. A 304 response counts 0.
 
-An entry without a title, a text or an identity refuses the whole feed with
-`FEED_INVALID_ENTRY`. RSS 2.0 allows an entry with only a title or only a description,
-so some valid feeds fail while they contain one. Tracked as ACQ-19 in the
-[backlog](implementation-backlog.md).
+An entry without a title is stored with the title `[no title]`. An entry without a
+text, or whose description holds only an image, is stored with its title as the text.
+An entry with neither, or without an `id` and a link, is refused on its own and counted
+in `refused_documents`. A later run stores a new version if the publisher adds the
+missing field.
+
+The whole feed fails with `FEED_INVALID_ENTRY` if all its entries lack a title, all
+lack a text, all lack an identity, or none of them can be stored. A feed that never
+has titles, or that only has headlines, therefore fails, and so does a feed with a
+single incomplete entry. See [ADR-0071](adr/0071-feed-entries-and-block-breaks.md).
 
 A very long text with few repeated words or with long runs without a space is accepted,
 but its full-text index can be partial. Search then misses some of its words. See
@@ -156,12 +162,34 @@ Entries that share an `id` (or, without an `id`, a link) within one feed are not
 detected. If they differ, each changed container re-versions them, adding documents
 and jobs, and only the last remains the current head.
 
-Feed text extraction breaks lines only at the start of `p`, `br`, `div`, `h1`, `h2`
-and `li`. Where the markup has no whitespace, words across other boundaries (table
-cells, `h3` to `h6`, `blockquote`, many closing tags) are joined. Search and
-quotations see the joined word. An identifier that directly follows another word in
-this way is not found: `<p>Fixed.</p><h3>CVE-2099-0002</h3>` is stored as
-`Fixed.CVE-2099-0002`. Tracked as ACQ-4 in the [backlog](implementation-backlog.md).
+Feed text extraction ends a line at `br` and at the start and end of every block
+element of the HTML standard, including table rows and cells. Inline and unknown
+elements do not split a word. The obsolete `xmp` and `plaintext` are the exception:
+their tags are removed and the words around them stay joined. Extracted text is stored under the label
+`feedparser-html/3`.
+
+## Upgrade to new extractor labels
+
+The labels `feedparser-html/3` and `static-html/2` replace `feedparser-html/2` and
+`static-html/1`. No migration and no configuration change is needed.
+
+1. Stop the collector timer and install the new version.
+2. Expect every enabled source to be due at once. Its next run sends no validators,
+   and `health` and the source status show no last success until that run succeeds.
+3. Run `collect --config private/sources.json --due-only`, with `--max-sources` to
+   spread the requests over several ticks. A stored `Retry-After` time is dropped by
+   the reset, so wait first if a source asked for a long pause.
+4. Items whose text and title are unchanged keep their document, assertions and jobs.
+   Items that change get a new version that becomes the head, and one new job each.
+   Plan worker time, and remote budget if enrichment is remote. A job that was queued
+   for an old version stays queued.
+5. The old versions stay stored with their assertions and reviews. Those assertions are
+   no longer current, so they leave `list_assertions` and new briefings. Enqueue
+   enrichment for the new versions and review the proposals again where needed. Build
+   a new retrieval generation if you use semantic search.
+6. Start the collector timer again.
+
+Items that a source no longer publishes are not extracted again.
 
 Missing local cached evidence causes an unconditional fetch. Corrupt immutable files require explicit investigation;
 network re-fetch does not silently overwrite them. A missing prior object must

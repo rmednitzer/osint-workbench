@@ -40,16 +40,15 @@ behaviour, its observable consequence and a condition that can be checked.
 
 ## Next increments
 
-1. ACQ-19. One valid entry without a description or a title blocks its whole feed.
-2. ACQ-4, then RET-1 with RET-3. Identifier search returns wrong empty results today.
-3. EVD-1. One killed writer stops all new evidence.
-4. JOB-1 with JOB-6, and OPS-10. The health result becomes usable as a signal.
-5. REC-2, then the first step of REC-1.
-6. JOB-9 and CLD-7. The chunk worker and the remote route still claim a job before they
+1. RET-1 with RET-3. Identifier search returns wrong empty results today.
+2. EVD-1. One killed writer stops all new evidence.
+3. JOB-1 with JOB-6, and OPS-10. The health result becomes usable as a signal.
+4. REC-2, then the first step of REC-1.
+5. JOB-9 and CLD-7. The chunk worker and the remote route still claim a job before they
    know that it can run. [ADR-0069](adr/0069-readiness-before-claim.md) settled this for
    local enrichment.
-7. ACQ-2, ACQ-3 and ACQ-5 as one acquisition hardening change.
-8. OPS-1, SEC-2 and SEC-4. SEC-2 edits a workflow and needs its own approval.
+6. ACQ-2, ACQ-3 and ACQ-5 as one acquisition hardening change.
+7. OPS-1, SEC-2 and SEC-4. SEC-2 edits a workflow and needs its own approval.
 
 BRF-1 is an owner decision and can proceed in parallel. It blocks BRF-2, BRF-3,
 BRF-5, INF-4, RET-4 and RET-9.
@@ -60,36 +59,6 @@ ones: every schema version needs its own recovery evidence, and existing checkpo
 restore only into a compatible schema.
 
 ## Priority 1
-
-### ACQ-19: One entry without a title or a text blocks its feed
-
-P1, S. `feed_parser.parse` fails with `FEED_INVALID_ENTRY` if any entry has no title, no
-text or no identity. RSS 2.0 allows an item with only a title or only a description, and
-Atom allows an entry with only a title and a link. A description that holds only an image
-has no text either. Nothing in the feed is accepted while it contains such an entry, and
-no command skips it. [ADR-0070](adr/0070-text-storage-limits.md) refuses other entries
-one by one but kept this rule.
-
-Done when: a documented rule says for each missing field whether the entry is stored,
-and with which title and text, or refused alone. Synthetic RSS and Atom feeds show that
-the other entries proceed, and that a feed still fails if all its entries lack the same
-field.
-
-### ACQ-4: Text extraction hides identifiers from search
-
-P1, M. Both text extractors join words across some block elements. The feed
-extractor `text.html_text` breaks lines only at the start of `p`, `br`, `div`, `h1`,
-`h2` and `li`. It stores `<p>Fixed.</p><h3>CVE-2099-0002</h3>` as
-`Fixed.CVE-2099-0002`, and identifier search does not find that document. In a
-three-row table without white space between the tags, where each row ends in a word,
-search found only the first identifier. `html_parser._BREAKS` omits elements such as
-`dl`, `dt`, `dd`, `figure`, `main` and `hr`. Quotations carry the joined word too.
-The raw evidence is unchanged.
-
-Done when: both extractors break at the start and end of every block element under
-new extractor versions, native tests find an identifier inside a table, a heading
-and a definition list, and a recorded plan covers the state reset and the
-re-versioned items.
 
 ### RET-1: Exact identifier search misses stored identifiers
 
@@ -226,6 +195,7 @@ scenarios that a workstream owns.
 | ACQ-16 | P3, L | HTML collection takes one static page. There is no article selection and no JavaScript rendering | Selection keeps original coordinates. Rendering runs only in an explicit isolated profile |
 | ACQ-17 | P3, L | No mTLS or private-key client authentication, OAuth grant other than client credentials, POST search, paid-query accounting, query-disclosure policy, isolation of restricted content, webhooks, streaming, or provider-specific cursors and watermarks | Each listed contract has its own row, closed by synthetic fixtures and an ADR, or a recorded decision not to build it |
 | ACQ-18 | P3, L | The only specialist adapter is the `cisa-kev/1` format mapping. No other schema can be mapped without new code | R52: a second schema uses the same schema-bound mechanics with external source mappings and no personal, employer or watchlist defaults |
+| ACQ-20 | P3, S | The content of `template`, `iframe` and `object` in a feed description is stored as text. The sanitizer of `feedparser` removes these tags before `text.html_text` can hide what they hold | A recorded decision says whether this content is evidence. If it is not, a synthetic feed shows that it is absent and that an unclosed tag does not hide the text behind it |
 
 ### Evidence store and recovery
 
