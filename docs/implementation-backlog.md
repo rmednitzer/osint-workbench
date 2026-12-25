@@ -46,8 +46,9 @@ behaviour, its observable consequence and a condition that can be checked.
 2. ACQ-2, ACQ-3 and ACQ-5 as one acquisition hardening change.
 3. OPS-1, SEC-2 and SEC-4. SEC-2 edits a workflow and needs its own approval.
 
-BRF-1 is an owner decision and can proceed in parallel. It blocks BRF-2, BRF-3,
-BRF-5, INF-4, RET-4 and RET-9.
+[ADR-0076](adr/0076-quality-targets.md) fixes the quality targets. BRF-2 is now the owner's
+work and can proceed in parallel, starting with ten labelled cases. RET-4, RET-9, INF-4,
+BRF-3 and BRF-5 wait for it.
 
 RET-6, RET-8, ACQ-7, JOB-7, JOB-8, CLD-2, CLD-7 and REC-7
 are among the items that can need an additive migration. Combine compatible
@@ -56,19 +57,7 @@ restore only into a compatible schema.
 
 ## Priority 1
 
-### BRF-1: Numeric quality targets
-
-P1, M, owner decision. The [retrieval profile](profiles/retrieval.md) and the
-verification plan require numeric relevance, citation, abstention and omission
-targets before a candidate model is evaluated. The only recorded numbers gate the
-[public diagnostic](local-quality.md#frozen-public-inputs). None are accepted for
-model adoption, and none exist for citation coverage, extraction coverage or
-omission.
-
-Done when: an ADR fixes recall, nDCG, exact-identifier, extraction, citation,
-abstention and omission thresholds per language, the regression tolerance, the
-lexical baseline and the custody of the held-out cases before any candidate is run
-on those cases.
+No item is open.
 
 ## Workstreams
 
@@ -133,10 +122,10 @@ scenarios that a workstream owns.
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
 | RET-2 | P2, M | A query over the encoder token budget, or a busy, timed-out or unavailable encoder, fails the whole hybrid search. A busy or failed reranker, or one stored document over its budget, fails every reranked search that reaches it (`encoder_process`, `rerank_process`). The labelled lexical fallback of the [retrieval profile](profiles/retrieval.md) does not exist (R31) | An ADR defines query, per-candidate and outage handling, including no change. A permitted fallback is labelled as degraded and never uses cloud, with service tests for over-budget, busy and failed inference |
-| RET-4 | P2, L | The `simple` configuration has no stemming, compound splitting, folding or Unicode normalization | An ADR compares approaches, including no change, against a frozen English, German and identifier set. The chosen approach is implemented and meets the declared targets on that set, or no change is recorded as an accepted limit. Needs BRF-1 |
+| RET-4 | P2, L | The `simple` configuration has no stemming, compound splitting, folding or Unicode normalization | An ADR compares approaches, including no change, against a frozen English, German and identifier set. The chosen approach is implemented and meets the declared targets on that set, or no change is recorded as an accepted limit. Needs BRF-2 |
 | RET-5 | P2, L | One generation holds at most 1,000 documents (`vector_index.MAX_CORPUS_DOCUMENTS`), 2,000,000 code points and 4,096 chunks per build. There is no incremental or resumable backfill, no persistent cache and no approximate index | E21 to E24 at a declared corpus above these limits: restart during backfill, atomic activation, rollback to a usable previous generation across an upgrade, isolation under source and workspace filters, frozen relevance cases, and measured recall against the exact oracle. A persistent cache binds its keys to scope and generation and is invalidated on change, or is recorded as not needed. The untyped vector column needs one partial expression index per embedding space. Pin pgvector and its iterative-scan settings in the oracle |
 | RET-8 | P2, M | No command removes superseded, failed or abandoned retrieval generations. Their members and vectors count against the [checkpoint ceilings](recovery.md#ceilings), and those of a purged item against its purge limits | A bounded command removes inactive generations outside a declared rollback set, under lifecycle admission, with native tests for the active pointer, a running build, holds and purge |
-| RET-9 | P2, M | Hybrid search returns the nearest indexed documents even when none is relevant. The public diagnostic failed its unsupported-query abstention target. Needs BRF-1 and BRF-2 | An ADR chooses an answerability rule, including no change, fitted on development cases only and measured on held-out cases against the BRF-1 abstention target |
+| RET-9 | P2, M | Hybrid search returns the nearest indexed documents even when none is relevant. The public diagnostic failed its unsupported-query abstention target. Needs BRF-2 | An ADR chooses an answerability rule, including no change, fitted on development cases only and measured on held-out cases against the abstention target of [ADR-0076](adr/0076-quality-targets.md) |
 | RET-6 | P3, M | A generation does not record the ONNX Runtime, Tokenizers library or application version that produced it | The versions are stored and a rebuild rule is documented |
 | RET-7 | P3, M | Vectors and chunk sets written before the custody and output checks were added are not requalified, and matching metadata is not evidence of who produced them. `index build` rebuilds current vectors and a new `chunk enqueue` operation verifies one document. No command checks all retained chunk sets, and a conflicting embedding registry row has no reconstruction path | One bounded command verifies the chunk sets of all visible retained documents and reports matches and conflicts. The runbook states how to rebuild vectors, including after a registry conflict |
 | RET-12 | P2, M | The reader's search does not use the `documents_fts` index. `ow.active_documents` is a security barrier and `@@` is not leakproof, so PostgreSQL tests each eligible row. In one run of an identifier search as the reader login, `EXPLAIN ANALYZE` showed 54 ms for 3,000 synthetic documents of 6,800 characters and 319 ms for 12,000. The statement timeout is 10 s | An ADR compares approaches, including no change, without weakening the view or the reader's grants. Either the reader's plan uses an index and the times at both sizes are recorded, or the accepted corpus size under the statement timeout is measured and stated |
@@ -149,7 +138,7 @@ scenarios that a workstream owns.
 | --- | --- | --- | --- |
 | INF-3 | P2, M | The native test fixture is pinned to llama.cpp `620d2225` (b11669), which published CVEs affect | Revision, archive digest, CI build, test constant and document links move together to a newer build, with passing native tests and a dated advisory review that lists each CVE still in range. Candidate: v1.2.0 (b13368). It stays in range of two CVEs in the RPC backend, which CI does not build, and no fixed build is established for CVE-2026-116467 |
 | INF-7 | P2, S | Encoder and reranker children hash and load the model inside a fixed 45 s deadline. The native generator hashes the model file on every call inside `timeout_seconds` (at most 120). A hash that outlasts it blocks every pass with `FETCH_DEADLINE`, so no job can run. Larger artifacts have not been measured | Model verification has a measured and configurable budget for adopted sizes, and an expired budget reports an inference code |
-| INF-4 | P2, L | No encoder, reranker or generator is adopted. One pinned Apache-2.0 encoder ran on the public diagnostic, where it tied with a token-overlap baseline and failed the abstention target. No reranker or generator has been measured. Tests use synthetic weights. Needs BRF-1 and BRF-2 | E23, E24, E34, E35, E41: pinned artifacts with licence and provenance, held-out CPU results against the declared targets, upgrade probes, a scoring rule if the chosen reranker returns several logits, no implicit download and no model-supplied code |
+| INF-4 | P2, L | No encoder, reranker or generator is adopted. One pinned Apache-2.0 encoder ran on the public diagnostic, where it tied with a token-overlap baseline and failed the abstention target. No reranker or generator has been measured. Tests use synthetic weights. Needs BRF-2 and BRF-6 | E23, E24, E34, E35, E41: pinned artifacts with licence and provenance, held-out CPU results against the declared targets, upgrade probes, a scoring rule if the chosen reranker returns several logits, no implicit download and no model-supplied code |
 | INF-5 | P3, S | `LocalGenerator.reconcile` lets socket errors escape as configuration or backend codes | Missing and dead sockets report `INFERENCE_UNAVAILABLE` |
 | INF-6 | P3, M | The native identity check reads `/proc/PID/exe`. The server must therefore share the worker's user and group, or the worker needs `CAP_SYS_PTRACE`, although the manifest offers a separate `peer_uid` | A separate server account works with a least-privilege check, or `peer_uid` must equal the worker's own |
 | INF-8 | P3, L | Admission is one cooperative lock, by default a per-user file in `/tmp`, shared by search encoding, reranking and generation. A busy lock refuses hybrid search. There is no queue, fairness rule, memory budget, out-of-memory policy, drain or declared GPU profile | E36, R41: queue and resource limits are measured and enforced, a stated rule orders interactive and batch work, out-of-memory and drain have tested outcomes, and no resource is reused before a killed or stuck worker is confirmed gone. A GPU profile names its hardware, or is recorded as not offered |
@@ -167,15 +156,17 @@ scenarios that a workstream owns.
 | ENR-5 | P3, M | The database separates the [reviewer credential](reviewer-authority.md). It cannot show that a person reviewed independently, actor names are not authenticated and review has no authorization per workspace | For one adopted deployment, a documented review and custody procedure names an operator-authenticated audit identity, and legacy reviews are requalified. Review authorization per workspace is enforced with a negative test or recorded as not needed |
 | ENR-6 | P3, S | No stated policy for quotes and context in other languages | A policy with multilingual E27 cases |
 | ENR-7 | P3, L | There is no analyst workflow that reads evidence and proposes typed results. Needs JOB-4 | R33, E44: it has read tools only, its proposals pass the same validation as other output, and hostile source text gains no authority |
+| ENR-8 | P2, M | Extraction accepts a claim whose subject, object or statement names an identifier, version, number or date that its quotation does not contain. The quotation is real, so the claim looks supported. [ADR-0076](adr/0076-quality-targets.md) requires a refusal, which is not built | E27: a claim is refused when a token with a digit in these fields is absent from its quotation after NFKC and case folding. Native tests cover an invented identifier, a reformatted date and a Unicode variant, and the refusal has a fixed code. The change records whether one refused claim still fails the whole job |
 
 ### Briefings and quality
 
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
-| BRF-2 | P2, L | The frozen diagnostic is public and self-authored. Needs BRF-1 | E24, E29: independently labelled English and German cases under separate custody cover citation support and refutation, relevance, abstention, omission and source diversity |
-| BRF-3 | P3, L | Briefings are cited digests without topic selection, source-family independence, diversity or explicit omissions. Needs BRF-1 and BRF-2 | E29 against the BRF-1 targets. Constant-model output or a model grading itself cannot pass |
+| BRF-2 | P2, L | The frozen diagnostic is public and self-authored. No held-out or development case exists | E24, E27, E29: the owner has written and labelled the cases of [ADR-0076](adr/0076-quality-targets.md) under its custody rules, and a dated record holds their digests. Step 1: 150 queries and 150 identifier queries per language. Step 2, when an extraction model is a candidate: 200 documents per language, with support and refutation. Both steps include the separate development cases. Must-include events and source diversity follow with BRF-3. A second person labels before a quality claim is published |
+| BRF-6 | P2, L | `evaluate` scores rankings per suite. It computes no interval or paired test and records no run ledger, and `evaluate local` stops at 32 documents and 32 queries. Nothing generates identifier queries, runs the product's PostgreSQL search on a suite, or scores claims, coverage, completion or omission | Each measurement of [ADR-0076](adr/0076-quality-targets.md) comes from a tested command on synthetic cases: first retrieval with intervals, paired test and ledger, then claims with a private label format bound to prompt and response hashes. No held-out text reaches Git, a log or a remote service |
+| BRF-3 | P3, L | Briefings are cited digests without topic selection, source-family independence, diversity or explicit omissions. Needs BRF-2 | E29 against the targets of [ADR-0076](adr/0076-quality-targets.md). Constant-model output or a model grading itself cannot pass |
 | BRF-4 | P3, M | Output has no label for generated text | A label bound to the exact output hash records generation, human review and the responsible person. A later model edit voids the review. This matters if generated text is published to inform the public on matters of public interest (AI Act Article 50(4), second subparagraph; Commission guidelines C/2026/6005) |
-| BRF-5 | P3, L | Briefings quote accepted assertions. No model writes an analysis from them. Needs BRF-1 and BRF-2 | E29 with real local inference: each consequential statement cites supporting evidence, unsupported output abstains and a deterministic digest used as fallback is labelled |
+| BRF-5 | P3, L | Briefings quote accepted assertions. No model writes an analysis from them. Needs BRF-2 | E29 with real local inference: each consequential statement cites supporting evidence, unsupported output abstains and a deterministic digest used as fallback is labelled |
 
 ### Vulnerability intelligence
 
@@ -271,7 +262,6 @@ scenarios that a workstream owns.
 | Decision | Recommendation and reason |
 | --- | --- |
 | Content of the first release | Import, collection, lexical search, stdio MCP, health and recovery. These have native tests and container or service runs on core schema 16. Mark inference, cloud and domain profiles experimental, and apply R13 per profile |
-| Quality targets (BRF-1) | One encoder diagnostic on public cases has already run. Decide before the next candidate runs, and measure on held-out cases that no candidate has seen, because targets chosen after a result prove nothing |
 | Dependency time frames (SEC-8) | Proposal: 7 days for a known-exploited or critical reachable flaw, 30 days for high, otherwise the next maintenance cycle |
 | Vulnerability report response time | SECURITY.md states that no response time is committed. State a time frame, or keep that text and record OSPS control VM-01.01 as not met. Reporters otherwise cannot plan disclosure |
 | Copilot cloud agent | Retire `copilot-setup-steps.yml` unless you use the agent. Its commit identity fails the publication check, so its commits cannot merge |

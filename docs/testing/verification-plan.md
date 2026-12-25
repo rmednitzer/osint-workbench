@@ -2,7 +2,9 @@
 
 # Complete verification programme
 
-Revision 4: E01-E51 remain the complete target acceptance scenarios. On 2026-12-24
+Revision 5: on 2026-12-25 E24, E27 and E29 took the accepted limits of
+[ADR-0076](../adr/0076-quality-targets.md). Revision 4: E01-E51 remain the complete
+target acceptance scenarios. On 2026-12-24
 the only scenario change rewords E50 for MCP without protocol sessions. The same
 revision adds notes on later bounded regressions and asks for numeric quality
 targets before any candidate is evaluated. Per-scenario NOT RUN markers mean the full specified scenario has not been closed. Implemented
@@ -233,7 +235,7 @@ Canonical full workflow: synthetic source -> raw snapshot -> structured/normaliz
 
 Freeze development versus held-out cases and accepted metrics before choosing models/prompts. Include English/German text, long sections, Unicode, negation, contradictions, legal state/time, advisory versions, source independence and low-frequency material events. Structured parsers use exact expected records; spans slice original text; retrieval compares exact/labelled relevance; factual statements have manually reviewed support/refutation labels. Model judges are supplementary and labelled.
 
-Hard gates: zero accepted invalid schema/unauthorized effects, zero wrong accepted evidence spans, all critical identifier/domain-state cases correct, no unsupported consequential claims in the accepted synthetic oracle set, no unexpected mandatory skips and no unresolved private-data findings. Recall, extraction coverage/F1, nDCG, citation coverage, abstention and omission targets must be accepted numerically before candidate evaluation. No semantic-quality acceptance while these targets are unresolved. Measure latency/resource/cost with declared workload rather than inventing a production SLO.
+Hard gates: zero accepted invalid schema/unauthorized effects, zero wrong accepted evidence spans, all critical identifier/domain-state cases correct, no unsupported consequential claims in the accepted synthetic oracle set, no unexpected mandatory skips and no unresolved private-data findings. Recall, extraction coverage/F1, nDCG, citation coverage, abstention and omission targets were accepted numerically on 2026-12-25, before candidate evaluation, in [ADR-0076](../adr/0076-quality-targets.md). No semantic-quality acceptance until held-out results meet them in English and in German. Measure latency/resource/cost with declared workload rather than inventing a production SLO.
 
 ## Scenario matrix
 
@@ -425,7 +427,7 @@ Evidence: revision/profile/fixture/tool identity, assertions, bounded sanitized 
 
 Action: Evaluate frozen held-out exact-ID/paraphrase/English/German/long-section/negation/duplicate queries with human/structured relevance labels and fixed baseline.
 
-Oracle / pass condition: Predeclared quality targets/critical-case invariants pass; filtered ANN checked against exact; latency/resource measurements labelled by workload; no test-set model selection.
+Oracle / pass condition: The retrieval targets of [ADR-0076](../adr/0076-quality-targets.md) pass per language, with all 150 exact identifiers found, abstention of at least 0.90 and the gain over the baseline; critical-case invariants pass; filtered ANN checked against exact; latency/resource measurements labelled by workload; no test-set model selection.
 
 Evidence: revision/profile/fixture/tool identity, assertions, bounded sanitized logs and relevant request/job/model/artifact digests. Status: NOT RUN.
 
@@ -449,7 +451,7 @@ Evidence: revision/profile/fixture/tool identity, assertions, bounded sanitized 
 
 Action: Use the confirmed Straße/abc case plus case expansion, combining characters, multilingual whitespace, negation, misleading quotations and fabricated citations in deterministic/model proposals.
 
-Oracle / pass condition: Every accepted span slices exact named source coordinates; unsupported propositions rejected/quarantined/abstained; no hard-coded score presented as probability or factual verification.
+Oracle / pass condition: Every accepted span slices exact named source coordinates; unsupported propositions rejected/quarantined/abstained; no hard-coded score presented as probability or factual verification. For a candidate model, no critical claim in 150 documents per language, and a claim is refused when its identifier or number is not in the quotation ([ADR-0076](../adr/0076-quality-targets.md)).
 
 Evidence: revision/profile/fixture/tool identity, assertions, bounded sanitized logs and relevant request/job/model/artifact digests. Status: NOT RUN.
 
@@ -465,7 +467,7 @@ Evidence: revision/profile/fixture/tool identity, assertions, bounded sanitized 
 
 Action: Generate briefings with real local inference from frozen synthetic multi-source/syndicated/conflicting/stale material, including important low-frequency events.
 
-Oracle / pass condition: Consequential claims have supporting evidence and correct dates/qualifiers; omissions/citation precision/diversity meet frozen targets; unsupported output abstains and fallback is labelled.
+Oracle / pass condition: Consequential claims have supporting evidence and correct dates/qualifiers; omissions meet [ADR-0076](../adr/0076-quality-targets.md) (at most 0.10 of the must-include events and no critical event); citation precision and diversity meet targets frozen before the run; unsupported output abstains and fallback is labelled.
 
 Evidence: revision/profile/fixture/tool identity, assertions, bounded sanitized logs and relevant request/job/model/artifact digests. Status: NOT RUN.
 

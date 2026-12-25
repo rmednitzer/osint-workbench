@@ -121,6 +121,9 @@ a paired receipt alone cannot establish those conditions.
 
 ## Independent qualification prerequisites
 
+[ADR-0076](adr/0076-quality-targets.md) fixes the accepted targets, the baseline, the regression
+tolerance and the custody of held-out cases. The list below still applies to each evaluation.
+
 The public diagnostic remains exposed development evidence. Before running an
 acceptance comparison, the evaluator must record a separate protocol that fixes:
 

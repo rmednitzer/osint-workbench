@@ -355,3 +355,10 @@ Added after the audit. The text above is unchanged.
 - Four gaps remain and have items of their own: raw bodies that only collection runs name
   (REC-10), items with very many versions (REC-11), ceilings that were not measured at
   their value (REC-12) and limits that no command reports exactly (REC-13).
+
+## Fourth successor note (2026-12-25)
+
+- The owner accepted the values of [ADR-0076](../adr/0076-quality-targets.md), which closes
+  BRF-1. Nothing is measured against them yet. The code that ADR-0076 asks for has its own
+  items: the refusal of an identifier that is not in the quotation (ENR-8) and the scorers
+  with a run ledger (BRF-6).

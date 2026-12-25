@@ -1,9 +1,9 @@
 # ADR-0076: Numeric quality targets before candidate evaluation
 
-Status: PROPOSED. Owner: maintainer. Date: 2026-12-25.
+Status: ACCEPTED as targets; no candidate has been measured. Owner: maintainer. Date: 2026-12-25.
 
-No value in this record is accepted. It gates nothing until the maintainer accepts it,
-and it must be accepted before any candidate runs on held-out cases.
+The maintainer accepted sections 1 to 6 on 2026-12-25, before any candidate ran on
+held-out cases. The [acceptance note](#acceptance-2026-12-25) lists what that settles.
 
 ## Context and decision criteria
 
@@ -262,3 +262,24 @@ recall on a large corpus. Latency and resource targets are out of scope.
 - H. Rashkin et al., "Measuring attribution in natural language generation models",
   2021, and T. Gao et al., "Enabling large language models to generate text with
   citations", 2023, for support judged against the cited passage.
+
+## Acceptance (2026-12-25)
+
+The maintainer accepted the proposed decision without a change to any value. No held-out
+case, label or result existed then. The public encoder diagnostic had already run on other
+cases; no value was derived from it.
+
+The maintainer also settled these points:
+
+- Labelling is done in two steps: queries for retrieval first, documents with claims only
+  when an extraction model is a candidate. Ten labelled cases first check the time estimate.
+- The maintainer labels alone. A second, independent person is needed before a quality claim
+  is published, not before a local adoption.
+- A model that misses a target stays optional, with human review, and is not called adopted.
+- The refusal of a claim whose identifier or number is not in its quotation is a separate
+  code change.
+
+Open work is in the [backlog](../implementation-backlog.md#briefings-and-quality): the
+held-out cases (BRF-2), the scorers and the run ledger (BRF-6), and the refusal (ENR-8).
+The limits are in the [STPA](../assurance/stpa.md#accepted-quality-targets-2026-12-25) and in
+E24, E27 and E29 of the [verification plan](../testing/verification-plan.md).
