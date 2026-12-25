@@ -16,6 +16,13 @@ Tokenizers 0.23.3 still requires the separate upstream notice.
 
 ## Evidence and verification
 
+The
+[review for streamed checkpoints](../testing/streamed-checkpoints-wheel-2026-12-25.json)
+covers the application wheel of [ADR-0078](../adr/0078-streamed-checkpoints.md). It
+compares all 73 members with the signed main build of `ff31254b`. Nine application modules
+and their RECORD entries changed. METADATA, licence text and the empty ELF set are
+unchanged.
+
 The [review for core schema 16](../testing/core-16-wheel-2026-12-25.json) covers the
 application wheel of [ADR-0071](../adr/0071-feed-entries-and-block-breaks.md) to
 [ADR-0075](../adr/0075-holds-after-retirement-and-capacity-report.md) and

@@ -111,6 +111,11 @@
       "baseline_commit": "0a73d7563c06bca41ff109e98789f71334f9c858",
       "receipt": "docs/testing/core-16-wheel-2026-12-25.json",
       "note": "Verified both application wheels and RECORD inventories. Fourteen application modules, the README inside METADATA and RECORD changed. Core migration 16 was added. One module was added. Metadata headers, licence text, empty ELF set and third-party evidence are unchanged."
+    },
+    {
+      "baseline_commit": "ff31254bb37f27115bd1b61a9af805c9520029b8",
+      "receipt": "docs/testing/streamed-checkpoints-wheel-2026-12-25.json",
+      "note": "Verified both application wheels and RECORD inventories. Nine application modules and RECORD changed. METADATA is unchanged. Licence text, empty ELF set and third-party evidence are unchanged."
     }
   ],
   "distributions": [
@@ -1774,7 +1779,7 @@
       "variants": [
         {
           "wheel_filename": "osint_workbench-0.1.0.dev1-py3-none-any.whl",
-          "wheel_sha256": "209a4a95e4672aafc6f8ebb0d29da4021b5c5222203ce716f1d19ef12d88a1f2",
+          "wheel_sha256": "aca020bc650b62966259c8fc3c499a3a3f7390f0175aa1de67c695c8ca085c12",
           "files": []
         }
       ]

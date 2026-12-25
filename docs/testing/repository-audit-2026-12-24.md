@@ -345,3 +345,13 @@ Added after the audit. The text above is unchanged.
   [receipt](core-16-acceptance-2026-12-25.json) holds the hosted runs of `8e93c1d9`.
 - [ADR-0076](../adr/0076-quality-targets.md) proposes values for BRF-1. The owner has not
   decided.
+
+## Third successor note (2026-12-25)
+
+- [ADR-0078](../adr/0078-streamed-checkpoints.md) closes the last step of REC-1 and with
+  it the item. Checkpoints are written and read as a stream, with higher ceilings, and
+  `checkpoint --measure` reports the use of each ceiling. The hosted runs do not cover
+  this change yet.
+- Four gaps remain and have items of their own: raw bodies that only collection runs name
+  (REC-10), items with very many versions (REC-11), ceilings that were not measured at
+  their value (REC-12) and limits that no command reports exactly (REC-13).

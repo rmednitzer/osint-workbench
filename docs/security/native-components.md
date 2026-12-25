@@ -1,5 +1,11 @@
 # Native ELF evidence boundary
 
+The
+[review for streamed checkpoints](../testing/streamed-checkpoints-wheel-2026-12-25.json)
+binds nine changed modules to a new application wheel. All 73 members were checked in both
+wheels and none is an ELF file. Third-party variants and native dependency limits are
+unchanged.
+
 The [review for core schema 16](../testing/core-16-wheel-2026-12-25.json) binds a new
 application wheel with one added migration, one added module, fourteen changed modules and
 a changed README. All members were checked, 71 in the baseline and 73 in the candidate,
