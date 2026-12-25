@@ -1,0 +1,50 @@
+{
+  "format": "osint-workbench-core-16-wheel-review-v1",
+  "date": "2026-12-25",
+  "baseline_commit": "0a73d7563c06bca41ff109e98789f71334f9c858",
+  "baseline_wheel_sha256": "dc8df5221aa1d8d07349f7c4fb8dcaa9ce54e0bf8b6de0eeafcd8dda464f8b8f",
+  "candidate_wheel_sha256": "209a4a95e4672aafc6f8ebb0d29da4021b5c5222203ce716f1d19ef12d88a1f2",
+  "candidate_readme_sha256": "710b2f6181bfa52c41326672b7694cf19cf0a6f3710180af4ef929e7c31789d2",
+  "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
+  "baseline_archive_members": 71,
+  "archive_members": 73,
+  "added_members": [
+    "osint_workbench/collection_history.py",
+    "osint_workbench/migrations/016_job_repair_search_and_purge.sql"
+  ],
+  "removed_members": [],
+  "changed_members": [
+    "osint_workbench-0.1.0.dev1.dist-info/METADATA",
+    "osint_workbench-0.1.0.dev1.dist-info/RECORD",
+    "osint_workbench/cli.py",
+    "osint_workbench/collection.py",
+    "osint_workbench/database.py",
+    "osint_workbench/diagnostics.py",
+    "osint_workbench/feed_parser.py",
+    "osint_workbench/garbage_collection.py",
+    "osint_workbench/health.py",
+    "osint_workbench/html_parser.py",
+    "osint_workbench/jobs.py",
+    "osint_workbench/lifecycle.py",
+    "osint_workbench/record_purge.py",
+    "osint_workbench/recovery.py",
+    "osint_workbench/search.py",
+    "osint_workbench/text.py"
+  ],
+  "metadata_headers_unchanged": true,
+  "metadata_bytes": 13680,
+  "metadata_sha256": "984c4c2ac5af85bc638a53d739e52572f1992860db3492ee1a11bfcdc8d57d2e",
+  "licence_bytes_unchanged": true,
+  "licence_bytes": 11357,
+  "licence_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+  "dependency_and_python_bounds_unchanged": true,
+  "elf_members": 0,
+  "record_inventories_verified": true,
+  "legal_approval": false,
+  "limits": [
+    "Both wheels were built locally with the same hash-constrained backend. The baseline wheel has the digest of the signed main build of the stated commit.",
+    "The README text inside METADATA changed. Substituting the baseline README reproduces the baseline METADATA.",
+    "This comparison covers the application archive. Third-party evidence, native dependency closure and redistribution obligations retain their previous dispositions.",
+    "The candidate is identified by its wheel digest. Hosted verification, signing and deployment need separate evidence."
+  ]
+}

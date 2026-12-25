@@ -16,6 +16,16 @@ Tokenizers 0.23.3 still requires the separate upstream notice.
 
 ## Evidence and verification
 
+The [review for core schema 16](../testing/core-16-wheel-2026-12-25.json) covers the
+application wheel of [ADR-0071](../adr/0071-feed-entries-and-block-breaks.md) to
+[ADR-0075](../adr/0075-holds-after-retirement-and-capacity-report.md) and
+[ADR-0077](../adr/0077-closure-purge-and-run-history-pruning.md). It compares the 71
+members of the signed main build of `0a73d756` with 73 candidate members. Core migration
+16 and the module `collection_history.py` were added. Fourteen application modules, the
+README inside METADATA and the RECORD entries changed. Putting the baseline README back
+reproduces the baseline METADATA. The metadata headers, dependency ranges, licence text
+and empty ELF set are unchanged.
+
 The [text storage review](../testing/text-storage-limits-wheel-2026-12-25.json) covers the
 application wheel of [ADR-0070](../adr/0070-text-storage-limits.md). It compares the 70
 members of the signed main build of `bac6dafb` with 71 candidate members. Core migration

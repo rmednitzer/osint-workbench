@@ -1,5 +1,10 @@
 # Native ELF evidence boundary
 
+The [review for core schema 16](../testing/core-16-wheel-2026-12-25.json) binds a new
+application wheel with one added migration, one added module, fourteen changed modules and
+a changed README. All members were checked, 71 in the baseline and 73 in the candidate,
+and none is an ELF file. Third-party variants and native dependency limits are unchanged.
+
 The [text storage review](../testing/text-storage-limits-wheel-2026-12-25.json) binds a new
 application wheel with one added migration, eight changed modules and a changed README.
 All members were checked, 70 in the baseline and 71 in the candidate, and none is an ELF

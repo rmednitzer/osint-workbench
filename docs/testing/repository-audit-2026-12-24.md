@@ -324,3 +324,24 @@ Added after the audit. The text above is unchanged.
   (RET-1). A source whose items are all refused looks fresh (ACQ-8).
 - The same work found ACQ-19. One valid entry without a title or a text still refuses
   its whole feed.
+
+## Second successor note (2026-12-25)
+
+- [ADR-0071](../adr/0071-feed-entries-and-block-breaks.md) closes ACQ-19 and ACQ-4. A feed
+  entry without a title or a text is stored with what it has, and block elements no longer
+  join words.
+- [ADR-0072](../adr/0072-identifier-search.md) closes RET-1 and RET-3. Search finds the
+  CVE and GHSA identifiers of a title and text, up to 30,000 per document, also behind the
+  indexed part of a partial index.
+- [ADR-0073](../adr/0073-staging-file-quarantine.md) closes EVD-1 with a command that
+  moves abandoned staging files into a journal.
+- [ADR-0074](../adr/0074-job-repair.md) closes JOB-1, JOB-6 and OPS-10. Failed jobs can be
+  listed, acknowledged and requeued, and chunk records are stored as done.
+- [ADR-0075](../adr/0075-holds-after-retirement-and-capacity-report.md) closes REC-2 and
+  REC-6 and the first step of REC-1.
+  [ADR-0077](../adr/0077-closure-purge-and-run-history-pruning.md) closes steps 2 and 3 of
+  REC-1. Checkpoints still stop at fixed dataset sizes.
+- Core schema 16 carries the changes of ADR-0072, ADR-0074 and ADR-0077. The hosted runs
+  do not cover these changes yet.
+- [ADR-0076](../adr/0076-quality-targets.md) proposes values for BRF-1. The owner has not
+  decided.
