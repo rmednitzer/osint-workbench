@@ -1,0 +1,182 @@
+{
+ "format": "osint-workbench-main-signing-v1",
+ "date": "2026-12-25",
+ "purpose": "Signed build of checkpoint format 3 on main, with the download check and CodeQL default setup.",
+ "method": "Facts come from read-only GitHub REST requests for each run, its jobs, the logs of the test jobs and the attestation of the application wheel. A script copied them; no value was entered by hand.",
+ "runs": [
+  {
+   "run_id": 51807927924,
+   "workflow": "Verify foundation",
+   "commit": "e147ea5e9ae17799531c27e081b7a7f5f44bd72f",
+   "attempt": 1,
+   "event": "push",
+   "created_at": "2026-12-25T15:34:31Z",
+   "updated_at": "2026-12-25T15:49:49Z",
+   "conclusion": "success",
+   "jobs": [
+    {
+     "name": "Ubuntu 24.04 / Python 3.12 / build",
+     "job_id": 160166020651,
+     "conclusion": "success"
+    },
+    {
+     "name": "Ubuntu 24.04 / Python 3.12 / continuity",
+     "job_id": 160170467179,
+     "conclusion": "success"
+    },
+    {
+     "name": "Ubuntu 24.04 / Python 3.12 / verify",
+     "job_id": 160166122038,
+     "conclusion": "success",
+     "tests": "2288 passed"
+    },
+    {
+     "name": "Ubuntu 26.04 / Python 3.14 / build",
+     "job_id": 160166020667,
+     "conclusion": "success"
+    },
+    {
+     "name": "Ubuntu 26.04 / Python 3.14 / continuity",
+     "job_id": 160171632207,
+     "conclusion": "success"
+    },
+    {
+     "name": "Ubuntu 26.04 / Python 3.14 / verify",
+     "job_id": 160166128368,
+     "conclusion": "success",
+     "tests": "2288 passed"
+    },
+    {
+     "name": "acceptance",
+     "job_id": 160166555614,
+     "conclusion": "success"
+    },
+    {
+     "name": "attest-builds",
+     "job_id": 160171756607,
+     "conclusion": "success"
+    },
+    {
+     "name": "compose-core / synthetic-core",
+     "job_id": 160165978380,
+     "conclusion": "success"
+    },
+    {
+     "name": "dependency-audit / dependency-audit (ubuntu-24.04, 24.04, 3.12)",
+     "job_id": 160165978417,
+     "conclusion": "success"
+    },
+    {
+     "name": "dependency-audit / dependency-audit (ubuntu-24.04, 24.04, 3.13)",
+     "job_id": 160165977963,
+     "conclusion": "success"
+    },
+    {
+     "name": "dependency-audit / dependency-audit (ubuntu-26.04, 26.04, 3.14)",
+     "job_id": 160165978461,
+     "conclusion": "success"
+    },
+    {
+     "name": "installed-artifact",
+     "job_id": 160171731143,
+     "conclusion": "success"
+    },
+    {
+     "name": "renovate-policy",
+     "job_id": 160165977597,
+     "conclusion": "success"
+    },
+    {
+     "name": "repository-policy",
+     "job_id": 160165978061,
+     "conclusion": "success"
+    },
+    {
+     "name": "verify-download",
+     "job_id": 160171830412,
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "run_id": 51807926636,
+   "workflow": "Push on main",
+   "commit": "e147ea5e9ae17799531c27e081b7a7f5f44bd72f",
+   "attempt": 1,
+   "event": "dynamic",
+   "created_at": "2026-12-25T15:34:31Z",
+   "updated_at": "2026-12-25T15:35:27Z",
+   "conclusion": "success",
+   "jobs": [
+    {
+     "name": "Analyze (actions)",
+     "job_id": 160165979920,
+     "conclusion": "success"
+    },
+    {
+     "name": "Analyze (python)",
+     "job_id": 160165980306,
+     "conclusion": "success"
+    }
+   ]
+  }
+ ],
+ "attestation": {
+  "predicate_type": "SLSA provenance v1",
+  "invocation": "runs/51807927924/attempts/1",
+  "subjects": [
+   {
+    "name": "licence-review.json",
+    "sha256": "d9bbc3931adb32d6023c5456e074653615b238a9fa8f72da5a762bcb1c258908"
+   },
+   {
+    "name": "missing-wheel-notices.txt",
+    "sha256": "db7b8c1e13a4220b0b1aae091a981b81c977e1ad0375102044446c36930cd526"
+   },
+   {
+    "name": "native-review.json",
+    "sha256": "e267b607eb87f9bb9a45678fed2824aa2f57343a0ba1c49332a16e745f8544f3"
+   },
+   {
+    "name": "sbom.cdx.json",
+    "sha256": "a5eeda368ff7c33b2991c21b30fbd1c9bcd31dcd8aefb43b8d021b360d80ee36"
+   },
+   {
+    "name": "manifest.json",
+    "sha256": "cbe7d790661077e2894ded6ecd8a5bc26e6ca546bbde80fdb341af2bb592de6d"
+   },
+   {
+    "name": "manifest.sha256",
+    "sha256": "1ab7ae7112dc0645dd4ebe12379c1cb8e5c6b2e4e282c1e73534b06ec72b9cb7"
+   },
+   {
+    "name": "osint_workbench-0.1.0.dev1-py3-none-any.whl",
+    "sha256": "aca020bc650b62966259c8fc3c499a3a3f7390f0175aa1de67c695c8ca085c12"
+   },
+   {
+    "name": "osint_workbench-0.1.0.dev1.tar.gz",
+    "sha256": "8cf04ebc8220ad4a0bfb22019c144de8580342fc03eec909aa3b49ee6b07ae83"
+   },
+   {
+    "name": "native-review.json",
+    "sha256": "ad08faf4cb7e488a8c3effc3323c57fc77ecdd5b8b076b1d10a271dd4980d5b5"
+   },
+   {
+    "name": "sbom.cdx.json",
+    "sha256": "4284ee7f626bfe5eb42e609c50df9950ef010d45934c15091023119ba6778e73"
+   },
+   {
+    "name": "manifest.json",
+    "sha256": "d7e9643419351c83ce781944fe05d2a222b91f55ba6c3c768c42c2df7712bcc9"
+   },
+   {
+    "name": "manifest.sha256",
+    "sha256": "a0937f4d8fd78491342eb1bad86fb88a2a7bb82748c84196852d788541d63b3a"
+   }
+  ]
+ },
+ "limits": [
+  "Disposable GitHub-hosted x86_64 runners with synthetic peers. No operational host, live provider, model quality or sustained load.",
+  "The attestation content was read through the REST interface. Its signature was checked by the verify-download job of the run, not again for this record."
+ ]
+}

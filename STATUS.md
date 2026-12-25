@@ -64,10 +64,10 @@ documentation changed.
 | --- | --- | --- | --- |
 | Foundation: installed-wheel suite, Compose core and dependency audit | `be75b13a` | 51803920749 | Passed on the first attempt. 2,288 tests passed on each required platform, none skipped |
 | Disposable service acceptance under systemd | `be75b13a`, core schema 16 | 51803923238 | Passed on both platforms on the first attempt |
-| Signing, download check and CodeQL default setup | `ff31254b` | 51793429756, 51793428070 | Passed on `main`. They cover the code before checkpoint format 3 and [ADR-0078](docs/adr/0078-streamed-checkpoints.md) |
+| Signing, download check and CodeQL default setup | `e147ea5e` | 51807927924, 51807926636 | Passed on `main` on the first attempt, with the same application wheel ([record](docs/testing/streamed-checkpoints-main-2026-12-25.json)) |
 
 The [receipt](docs/testing/streamed-checkpoints-acceptance-2026-12-25.json) holds the facts
-of these runs. The first two were started by hand on the development branch. Earlier
+of the first two runs. They were started by hand on the development branch. Earlier
 receipts cover [core schema 16](docs/testing/core-16-acceptance-2026-12-25.json), the
 [text storage limits](docs/testing/text-storage-acceptance-2026-12-25.json),
 the [checks before a claim](docs/testing/readiness-acceptance-2026-12-24.json) and the

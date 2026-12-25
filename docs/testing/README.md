@@ -14,6 +14,7 @@ successor note. Add a row here with each new record.
 
 | Date | Record | Question it answers |
 | --- | --- | --- |
+| 2026-12-25 | [Streamed checkpoint CodeQL alerts](checkpoint-codeql-triage-2026-12-25.md) | Why four path alerts of pull request 102 were dismissed |
 | 2026-12-25 | [Staging and capacity CodeQL alerts](staging-codeql-triage-2026-12-25.md) | Why nine path alerts of pull request 101 were dismissed |
 | 2026-12-24 | [Repository audit](repository-audit-2026-12-24.md) | Which defects, stale claims and open standards questions exist at `e9482111` |
 | 2026-10-19 | [Roadmap alignment](roadmap-alignment-2026-10-19.md) | Which workstream owns each requirement and full scenario |
@@ -65,6 +66,7 @@ core schema version.
 | Record | Scope |
 | --- | --- |
 | [Foundation receipt](verification-evidence.json) | `064be8bb`: 630 installed-wheel tests, core schema 7, with the validation history before it |
+| [Signed main build](streamed-checkpoints-main-2026-12-25.json) | `e147ea5e`: signing, download check, 2,288 tests per platform and CodeQL on `main` with checkpoint format 3 |
 | [Query coalescing](query-coalescing.json) | `79a167b9`: 645 tests with shared in-flight query embeddings |
 | [Profile diagnostics](profile-diagnostics.json) | Early hosted encoder and service probes, including the failed attempts |
 | [Public encoder diagnostic](public-encoder-diagnostic-307766f/) | Six documents and eight queries with one pretrained encoder and a token-overlap baseline. Both missed the frozen abstention target |
