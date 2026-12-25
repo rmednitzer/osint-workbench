@@ -2165,6 +2165,11 @@
       "baseline_commit": "ff31254bb37f27115bd1b61a9af805c9520029b8",
       "receipt": "docs/testing/streamed-checkpoints-wheel-2026-12-25.json",
       "note": "Verified both application wheels and RECORD inventories. Nine application modules and RECORD changed. METADATA is unchanged. Licence text, empty ELF set and third-party evidence are unchanged."
+    },
+    {
+      "baseline_commit": "592b7ab31752df812b5f60086350c9cbac8cac6e",
+      "receipt": "docs/testing/quoted-numbers-wheel-2026-12-25.json",
+      "note": "Verified both application wheels and RECORD inventories. Two application modules and RECORD changed. METADATA is unchanged. Licence text, empty ELF set and third-party evidence are unchanged."
     }
   ],
   "reviewed_archives": [
@@ -2356,7 +2361,7 @@
     {
       "name": "osint-workbench",
       "filename": "osint_workbench-0.1.0.dev1-py3-none-any.whl",
-      "sha256": "aca020bc650b62966259c8fc3c499a3a3f7390f0175aa1de67c695c8ca085c12"
+      "sha256": "e95d73dad01200bdad30ce186ff85cc717d80235b40f5f442c3c22baa8223db8"
     },
     {
       "name": "packaging",

@@ -16,6 +16,12 @@ Tokenizers 0.23.3 still requires the separate upstream notice.
 
 ## Evidence and verification
 
+The [review for numbers in the quotation](../testing/quoted-numbers-wheel-2026-12-25.json)
+covers the application wheel of [ADR-0079](../adr/0079-numbers-in-the-quotation.md). It
+compares all 73 members with the signed main build of `592b7ab3`. Two application modules
+and their RECORD entries changed. METADATA, licence text and the empty ELF set are
+unchanged.
+
 The
 [review for streamed checkpoints](../testing/streamed-checkpoints-wheel-2026-12-25.json)
 covers the application wheel of [ADR-0078](../adr/0078-streamed-checkpoints.md). It

@@ -1,5 +1,10 @@
 # Native ELF evidence boundary
 
+The [review for numbers in the quotation](../testing/quoted-numbers-wheel-2026-12-25.json)
+binds two changed modules to a new application wheel. All 73 members were checked in both
+wheels and none is an ELF file. Third-party variants and native dependency limits are
+unchanged.
+
 The
 [review for streamed checkpoints](../testing/streamed-checkpoints-wheel-2026-12-25.json)
 binds nine changed modules to a new application wheel. All 73 members were checked in both
