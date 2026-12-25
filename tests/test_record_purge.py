@@ -816,7 +816,7 @@ def test_known_core_checkpoint_adopts_into_current_schema(
     with pytest.raises(WorkbenchError, match="DOCUMENT_NOT_FOUND"):
         service.document(document)
     with Database(destination["admin"]).connect() as conn:
-        assert conn.execute("SELECT max(version) AS v FROM ow.migrations").fetchone()["v"] == 15
+        assert conn.execute("SELECT max(version) AS v FROM ow.migrations").fetchone()["v"] == 16
         assert conn.execute("SELECT count(*) AS n FROM ow.remote_operations").fetchone()["n"] == 0
         assert (
             conn.execute("SELECT max(version) AS v FROM ow.retrieval_migrations").fetchone()["v"]
@@ -909,9 +909,10 @@ def test_profile3_purge_event_counts_remain_valid():
         "backup_erasure": False,
     }
     current = {key: 0 for key in lifecycle.PURGE_COUNT_KEYS} | {"documents": 1}
-    prior = {k: v for k, v in current.items() if k not in recovery.DOMAIN_TABLES}
+    core15 = {k: v for k, v in current.items() if k != "job_acknowledgements"}
+    prior = {k: v for k, v in core15.items() if k not in recovery.DOMAIN_TABLES}
     historical = {k: v for k, v in prior.items() if k != "retrieval_exclusions"}
-    for counts in (current, prior, historical):
+    for counts in (current, core15, prior, historical):
         lifecycle.PurgeResult.model_validate_json(recovery._json({**base, "counts": counts}))
     for counts in ({**current, "unknown": 0}, {k: v for k, v in historical.items() if k != "jobs"}):
         with pytest.raises(ValueError):

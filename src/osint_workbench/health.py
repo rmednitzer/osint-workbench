@@ -18,6 +18,7 @@ _SOURCE_COUNTS = (
     "sources",
     "enabled_sources",
     "unobserved_sources",
+    "uncollected_sources",
     "stale_sources",
     "error_sources",
     "future_source_successes",
@@ -32,7 +33,10 @@ _PROFILE_COUNTS = (
 )
 _SOURCE_FIELDS = """SELECT count(*) AS sources,
     count(*) FILTER (WHERE enabled) AS enabled_sources,
-    count(*) FILTER (WHERE enabled AND last_success IS NULL) AS unobserved_sources,
+    count(*) FILTER (WHERE enabled AND last_success IS NULL
+      AND last_attempt IS NOT NULL) AS unobserved_sources,
+    count(*) FILTER (WHERE enabled AND last_success IS NULL
+      AND last_attempt IS NULL) AS uncollected_sources,
     count(*) FILTER (WHERE enabled AND (freshness='stale' OR
       extract(epoch FROM statement_timestamp()-last_success)>%s)) AS stale_sources,
     count(*) FILTER (WHERE enabled AND last_error IS NOT NULL) AS error_sources,
@@ -63,7 +67,9 @@ def _count(value):
 
 def _profile_facts(status, sources):
     """Project only validated counts. Unknown coverage must never look complete."""
-    successful = sources["enabled_sources"] - sources["unobserved_sources"]
+    successful = (
+        sources["enabled_sources"] - sources["unobserved_sources"] - sources["uncollected_sources"]
+    )
     retained = sources["retained_after_error_sources"]
     if (
         sources["unmatched_attempts"] > sources["attempted_sources"]
@@ -105,12 +111,15 @@ def _profile_facts(status, sources):
 
 
 def _profiles(facts, thresholds):
+    collected = facts["enabled_sources"] - facts["uncollected_sources"]
     if not facts["enabled_sources"]:
         acquisition = "unconfigured"
+    elif not collected:
+        acquisition = "manual"
     elif not facts["successful_sources"]:
         acquisition = "unavailable" if facts["error_sources"] else "unobserved"
     elif (
-        facts["fresh_sources"] < facts["enabled_sources"]
+        facts["fresh_sources"] < collected
         or facts["unmatched_attempts"]
         or facts["future_source_attempts"]
     ):
@@ -119,7 +128,7 @@ def _profiles(facts, thresholds):
         acquisition = "ready"
     backlog = (
         facts["pending_jobs"] > thresholds["max_pending_jobs"]
-        or facts["failed_jobs"] > thresholds["max_failed_jobs"]
+        or facts["failed_jobs"] - facts["acknowledged_failed_jobs"] > thresholds["max_failed_jobs"]
     )
     if facts["retrieval_state"] in ("not_configured", "unconfigured"):
         retrieval = "unconfigured"
@@ -147,7 +156,9 @@ def check(
 ) -> dict:
     """Return fixed aggregate facts and reason codes, excluding arbitrary backend fields.
 
-    Pending means ready plus running jobs of every kind. Disabled sources do not
+    Pending means ready plus running jobs of every kind. The failed limit applies to
+    failed jobs that no operator has acknowledged. A source that no collector has
+    attempted has nothing to observe. Disabled sources do not
     fail freshness checks, but an installation without enabled sources is not
     ready. Equality with a job/age limit is accepted. Configuration bounds constrain
     inputs only; callers supply every numeric threshold explicitly.
@@ -185,6 +196,7 @@ def check(
             **dict.fromkeys(_SOURCE_COUNTS),
             "pending_jobs": None,
             "failed_jobs": None,
+            "acknowledged_failed_jobs": None,
             "retrieval": "unavailable",
             "retrieval_state": "unavailable",
             "corpus_state": "unavailable",
@@ -225,6 +237,11 @@ def check(
             result["facts"]["schema_version"] = status["schema_version"]
             result["reasons"] = ["HEALTH_SCHEMA_MISMATCH"]
             return result
+        # An older view has no acknowledgements, and then every failed job counts.
+        acknowledged = status.get("acknowledged_failed_jobs", 0)
+        if not _count(acknowledged) or acknowledged > status["failed_jobs"]:
+            result["reasons"] = ["HEALTH_INVALID_STATUS"]
+            return result
         retrieval = status.get("retrieval")
         retrieval_state = status.get("retrieval_state", "not_configured")
         corpus_state = status.get("corpus_state", "unavailable")
@@ -253,12 +270,16 @@ def check(
         if not isinstance(sources, dict) or not all(_count(sources.get(k)) for k in counts):
             result["reasons"] = ["HEALTH_INVALID_STATUS"]
             return result
-        if any(sources[k] > sources["enabled_sources"] for k in counts[2:]) or (
-            sources["enabled_sources"] > sources["sources"]
+        if (
+            any(sources[k] > sources["enabled_sources"] for k in counts[2:])
+            or sources["unobserved_sources"] + sources["uncollected_sources"]
+            > sources["enabled_sources"]
+            or sources["enabled_sources"] > sources["sources"]
         ):
             result["reasons"] = ["HEALTH_INVALID_STATUS"]
             return result
         facts = result["facts"]
+        facts["acknowledged_failed_jobs"] = acknowledged
         if profile_states:
             extra = _profile_facts(status, sources)
             if extra is None:
@@ -286,7 +307,10 @@ def check(
             (facts["error_sources"] > 0, "HEALTH_SOURCE_ERROR"),
             (facts["future_source_successes"] > 0, "HEALTH_SOURCE_CLOCK_SKEW"),
             (facts["pending_jobs"] > max_pending_jobs, "HEALTH_PENDING_JOBS_EXCEEDED"),
-            (facts["failed_jobs"] > max_failed_jobs, "HEALTH_FAILED_JOBS_EXCEEDED"),
+            (
+                facts["failed_jobs"] - acknowledged > max_failed_jobs,
+                "HEALTH_FAILED_JOBS_EXCEEDED",
+            ),
             (
                 require_retrieval and (retrieval != "hybrid-exact" or retrieval_state != "ready"),
                 "HEALTH_RETRIEVAL_UNAVAILABLE",

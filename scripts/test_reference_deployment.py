@@ -1936,6 +1936,7 @@ def verify_health_recovery(journal, uid, schema):
         "successful_sources": 1,
         "fresh_sources": 1,
         "unobserved_sources": 0,
+        "uncollected_sources": 0,
         "unmatched_attempts": 0,
         "future_source_attempts": 0,
         "future_source_successes": 0,
@@ -1947,6 +1948,7 @@ def verify_health_recovery(journal, uid, schema):
         "ready_jobs": 3,
         "running_jobs": 0,
         "failed_jobs": 0,
+        "acknowledged_failed_jobs": 0,
     }
     for ready, line in zip((False, True), rows, strict=True):
         try:
@@ -2032,7 +2034,7 @@ def operational_service_acceptance(worker, observer, owned):
     import psycopg
     from psycopg.rows import dict_row
 
-    from osint_workbench.database import SCHEMA_VERSION
+    from osint_workbench.database import SCHEMA_VERSION, Database
 
     def state():
         with psycopg.connect(FIXTURE_ADMIN_DSN, row_factory=dict_row) as conn:
@@ -2206,7 +2208,7 @@ def operational_service_acceptance(worker, observer, owned):
     )
     jobs, chunks, _, _ = state()
     require(
-        jobs == {("document.accepted", "succeeded"): 3, ("document.chunked", "ready"): 3}
+        jobs == {("document.accepted", "succeeded"): 3, ("document.chunked", "succeeded"): 3}
         and len(chunks) == 3,
         "WORKER_DURABLE_RESULT_MISMATCH",
     )
@@ -2291,7 +2293,23 @@ def operational_service_acceptance(worker, observer, owned):
         ),
     )
     restore(path)
-    # Unsupported downstream jobs stay queued and must affect health thresholds.
+    # Completed work leaves nothing pending. A job that no worker claims stays
+    # queued and must affect the health threshold.
+    with health_override("OW_HEALTH_MAX_PENDING_JOBS=0\n"):
+        started = str(time.time())
+        command(["systemctl", "start", HEALTH_SERVICE], timeout=20)
+        result(
+            HEALTH_SERVICE,
+            started,
+            observer,
+            lambda v: (
+                isinstance(v, dict)
+                and v.get("kind") == "aggregate_health"
+                and v.get("ready") is True
+                and not v.get("reasons")
+            ),
+        )
+    Database(FIXTURE_WRITER_DSN).enqueue("synthetic.unclaimed", "reference-pending", {})
     with health_override("OW_HEALTH_MAX_PENDING_JOBS=0\n"):
         started = str(time.time())
         command(["systemctl", "start", HEALTH_SERVICE], allowed=(1,), timeout=20)

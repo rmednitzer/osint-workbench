@@ -350,8 +350,15 @@ def main():
     batch = sub.add_parser("work")
     batch.add_argument("--max-jobs", type=int, default=32)
     job = sub.add_parser("job")
-    job.add_argument("action", choices=["inspect", "cancel"])
-    job.add_argument("job_id")
+    job.add_argument("action", choices=["inspect", "cancel", "list", "acknowledge", "requeue"])
+    job.add_argument("job_id", nargs="?")
+    job.add_argument("--attempt", type=int, help="Attempt of the failure, as job list shows it")
+    job.add_argument("--actor")
+    job.add_argument("--rationale")
+    job.add_argument("--kind")
+    job.add_argument("--error-code")
+    job.add_argument("--include-acknowledged", action="store_true")
+    job.add_argument("--limit", type=int, default=100)
     args = parser.parse_args()
     try:
         if args.command == "diagnose":
@@ -681,7 +688,21 @@ def main():
                 return
         elif args.command == "job":
             jobs = Jobs(Database(_dsn("OW_WRITER_DSN")))
-            value = getattr(jobs, args.action)(args.job_id)
+            if args.action == "list":
+                if args.job_id is not None:
+                    raise WorkbenchError("INVALID_JOB_IDENTITY")
+                value = jobs.failed(
+                    kind=args.kind,
+                    code=args.error_code,
+                    include_acknowledged=args.include_acknowledged,
+                    limit=args.limit,
+                )
+            elif args.action == "acknowledge":
+                value = jobs.acknowledge(args.job_id, args.attempt, args.actor, args.rationale)
+            elif args.action == "requeue":
+                value = jobs.requeue(args.job_id, args.attempt)
+            else:
+                value = getattr(jobs, args.action)(args.job_id)
         elif args.command == "import-text":
             published_at = None
             if args.published_at is not None:

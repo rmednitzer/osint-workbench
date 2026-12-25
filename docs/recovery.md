@@ -191,12 +191,12 @@ core v11 adds private API cursor/profile/page/history state;
 core v12 adds authenticated review provenance. Core v13 records job claim and
 remote operation ownership. Core v14 adds domain observations and reviewer
 acceptances. Core v15 bounds the full-text index and counts refused items per
-collection run. Profile v4 adds explicit retrieval exclusions
-and v5 narrows writer UPDATE grants. Exact published legacy pairs
+collection run. Core v16 adds identifiers to the full-text index. Profile v4 adds
+explicit retrieval exclusions and v5 narrows writer UPDATE grants. Exact published legacy pairs
 are admitted only when every recorded migration digest and expected column/table
 set matches:
 
-| Checkpoint core | Optional retrieval profile | Normalization into core 15/profile 5 |
+| Checkpoint core | Optional retrieval profile | Normalization into core 16/profile 5 |
 | --- | --- | --- |
 | 4 | 2 | Empty collection schedule, unknown historical HTTP status, empty ledger/exclusions |
 | 5–6 | 2 | Empty ledger/exclusions |
@@ -208,9 +208,16 @@ set matches:
 | 12 | 5 | Preserve authenticated review provenance and add missing ownership fields |
 | 13 | 5 | Preserve job and remote-operation ownership fields |
 | 14 | 5 | Preserve domain observations and acceptances |
+| 15 | 5 | Preserve refused-item counts; add empty job acknowledgements |
 
-Collection runs of all these histories get a refused-item count of 0. Before core 15
-an item that could not be stored failed its run.
+Collection runs of the histories before core 15 get a refused-item count of 0. Before
+core 15 an item that could not be stored failed its run.
+
+Before core 16 a `document.chunked` row was stored as unfinished work. Restore stores
+it as `succeeded`. Other ready and running jobs become failed with
+`RECOVERY_RECONCILIATION_REQUIRED`. [Repair them](operational-profile.md#failed-jobs):
+chunk jobs can be requeued, enrichment jobs cannot. Current checkpoints keep
+acknowledgements.
 
 Histories before core 14 start with empty domain tables. Restore never
 synthesizes observations or decisions from existing documents. Current private
@@ -230,7 +237,7 @@ For admitted histories through core 12, `jobs.claimed_by` and
 [runtime authority](operational-profile.md#runtime-capabilities-and-evidence-allocation)
 independently before resuming processing.
 
-Exact core-only checkpoints from versions 11 through 14 can be adopted into a
+Exact core-only checkpoints from versions 11 through 15 can be adopted into a
 core-only target with their exact published core history. Earlier core-only pairs remain unsupported. These rules do not convert a core-only
 checkpoint into a retrieval-profile checkpoint or admit arbitrary mixed histories.
 Current checkpoints take the exact-history path without legacy normalization.

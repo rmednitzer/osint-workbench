@@ -158,7 +158,8 @@ cannot prevent a client with reader access from requesting the text later.
 ### Lexical matching
 
 Lexical search applies PostgreSQL `websearch_to_tsquery` with the `simple`
-configuration to the title and body. An empty result is not evidence of absence.
+configuration to the title and body. CVE and GHSA identifiers have a
+[rule of their own](#identifiers). An empty result is not evidence of absence.
 
 | Example query | Matches | Does not match |
 | --- | --- | --- |
@@ -171,7 +172,7 @@ configuration to the title and body. An empty result is not evidence of absence.
 | `Sicherheit` | "Sicherheit" | "Sicherheitslücke" (no German compound splitting) |
 | `Häuser` | "Häuser", "häuser" | "Häusern", "Haeuser", "Hauser" |
 | `straße`, `café` | "Straße", "Café" | "strasse", "cafe" (no folding of umlauts or accents) |
-| `CVE-2026-1234` | "CVE-2026-1234" in any letter case; `cve-2026` and `cve` also match it | `1234`, `cve 2026 1234`, `CVE-2026-12`; text written with other hyphen characters |
+| `CVE-2026-1234` | The [identifier](#identifiers) in any letter case, wherever it stands; `cve-2026` and `cve` also match it where words are indexed | `1234`, `cve 2026 1234`, `CVE-2026-12`, `CVE-2026-12345` |
 | `zero-day` | "zero-day"; `zero`, `day` and `zero day` also match it | "zeroday" |
 | `host.example.com` | The whole host name | `example.com`, `example` |
 
@@ -179,20 +180,51 @@ configuration to the title and body. An empty result is not evidence of absence.
 (`patch*` searches for `patch`) and no Unicode normalization, so composed and
 decomposed forms of the same letter differ.
 
-Long documents have a further limit that causes silent misses. Quoted phrases and
-hyphenated terms, including CVE and GHSA identifiers, need stored word positions.
-PostgreSQL keeps no positions beyond 16,383 and only the first 255 occurrences of
-a word. In a document listing many CVE identifiers, those after the 255th are not
-found by their full identifier, and neither is one that first appears after about
-16,000 words. Single words without hyphens are still found. When an identifier
-matters, also try a shorter form such as `cve-2026` and read the returned
-documents with `get_document`; this too can miss.
+#### Identifiers
+
+An identifier is `CVE-`, four digits, `-` and 4 to 19 digits, or `GHSA-` and three
+groups of four letters or digits, each behind a `-`. Letter case does not matter. In
+the text and in the query, the hyphens U+2010 to U+2013 and U+2212 count as `-`. In
+the text, a letter or digit (`A-Z`, `a-z`, `0-9`) directly before or behind it makes
+a longer word, so `CVE-2099-0002` does not match `CVE-2099-00021`. A `-` or any other
+character does not, so it matches the identifier inside `CVE-2099-0002-fix` or a URL.
+
+A query term asks for an identifier if white space bounds it and it is exactly one
+identifier, apart from punctuation around it (``- . , : ; ! ? ( ) [ ] { } < > ' "``
+and the hyphens above). Only the `-` of the keyboard excludes a term. White space is
+space, tab, line feed, carriage return, vertical tab, form feed and the Unicode space
+and line separators U+00A0, U+1680, U+2000 to U+200A, U+2028, U+2029, U+202F, U+205F
+and U+3000.
+Such a term finds every document whose title or body contains the identifier.
+Positions and the size limit of the word index do not matter.
+
+| Query term | Behaviour |
+| --- | --- |
+| `CVE-2099-0002`, `cve-2099-0002.`, `(CVE-2099-0002)` | The identifier |
+| `patch CVE-2099-0002` | The identifier and the word |
+| `CVE-2099-0002 or GHSA-abcd-2345-6789` | Either one |
+| `-CVE-2099-0002`, `-"CVE-2099-0002"` | Without the identifier |
+| `"CVE-2099-0002"` | The identifier |
+| `"patch CVE-2099-0002"` | A phrase. It needs word positions, see below |
+| `patch,CVE-2099-0002`, `CVE-2099-0002-fix`, `pre-CVE-2099-0002`, a URL | Not an identifier term. The phrase rules apply and need word positions |
+| `zero-day`, `cve-2026`, `CVE-2026-12` | No identifier. The word and phrase rules apply |
+
+One document's index holds the first 30,000 distinct identifiers of its title and
+body. A document with more carries the mark of a partial index. Results are ordered by
+rank and then by document ID. The rank counts phrase occurrences with positions, so a
+document that matches only beyond them ranks with 0.
+
+Long documents have limits that cause silent misses for other terms. Quoted phrases
+and hyphenated words need stored word positions. PostgreSQL keeps no positions beyond
+16,383 and only the first 255 occurrences of a word. In a long list such as `item-1`
+to `item-300`, the word `item` stops having positions after the 255th, and `item-256`
+is not found. Single words without hyphens are still found.
 
 The full-text index of one document holds at most 1,048,575 bytes. A long text with
 few repeated words can need more, for example a long list of URLs or a long text in
-Chinese. Its index then covers the title and the first part of the text, at least about
-120,000 characters. Words behind that part are not found, and a query that excludes one
-of them still returns the document. A run of thousands of characters without a space,
+Chinese. Its index then covers the identifiers and the first part of the title and
+text, at least about 120,000 characters if they hold few identifiers. Words behind that
+part are not found, and a query that excludes one of them still returns the document. A run of thousands of characters without a space,
 such as a payload written as `4D-5A-90`, can be indexed in parts of about 50 characters.
 Search for a single word of it, not for a section. The result does not mark a document
 with such an index. `pipeline_status` counts these documents as

@@ -18,7 +18,8 @@ fusion and policy-configurable lexical fallback below remain targets. Per-instan
 in-flight query sharing is implemented and retains no completed result cache.
 The seven MCP v2 stdio reads expose configured search, not index or model-policy
 mutation. Pretrained semantic acceptance remains open. Current lexical search has
-no German or English language handling and can miss identifiers in long documents;
+no German or English language handling and can miss phrases and hyphenated words in
+long documents. CVE and GHSA identifiers are found in the whole text;
 see [lexical matching](../mcp-read-contract.md#lexical-matching).
 
 Current source and publication-time filters precede both candidate limits.

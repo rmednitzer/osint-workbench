@@ -17,7 +17,7 @@ reference platform is not finished, and there is no release yet.
 | Capability | Implemented scope | Important boundary |
 | --- | --- | --- |
 | Acquisition | Scheduled RSS/Atom, [opt-in static HTML](docs/static-html-acquisition.md), bounded JSON-page APIs, a KEV-format catalogue adapter, and bearer, API-key or OAuth client-credentials authentication | You supply endpoints and credentials, and you declare the rights to use a source. Restricted licensed content, paid queries, article or PDF extraction and JavaScript rendering are open. |
-| Evidence and jobs | Immutable raw and normalized versions, current document heads, content-addressed objects, integrity checks, leased and fenced work | The generic worker processes `document.accepted`. Other downstream job kinds stay queued. |
+| Evidence and jobs | Immutable raw and normalized versions, current document heads, content-addressed objects, integrity checks, leased and fenced work | The generic worker processes `document.accepted`. Unknown job kinds stay queued. |
 | Search | PostgreSQL lexical search. Optional local ONNX embeddings, token-aware retrieval chunks, exact pgvector/RRF hybrid search and pair reranking | Lexical search has no stemming or German compound handling. Models need explicit manifests and local files. Useful pretrained quality, abstention, approximate indexes and large corpora are open. |
 | Enrichment and cited products | Native local generation, an opt-in [local chat API](docs/local-inference-api.md) or an explicit cloud extraction route. Typed assertion proposals, original-text quotations, append-only operator review and cited digests | A matching quote does not prove the statement. Reviews need a separate database credential, but a credential does not prove human independence. Entity resolution and analytical briefings are open. |
 | Domain records | An offline advisory envelope, an operator projection of KEV evidence, and [domain observations](docs/domain-observations.md) with history and reviewed acceptance | There is no upstream vulnerability store, applicability or prioritization, and no regulatory record model. A source claim, catalogue entry or model output does not show that a system is exposed or that a law applies. |
@@ -112,8 +112,9 @@ effects. Private checkpoints are not consumer exports.
 Configuration and import paths must name regular files, and the last component must
 not be a symbolic link. A feed configuration may have 8 MiB. A text import may have
 4,000,000 UTF-8 bytes and 1,000,000 Unicode code points, but no NUL character. The
-full-text index of one document holds at most 1,048,575 bytes. Search therefore covers
-only the first part of a very long text with few repeated words. See the
+full-text index of one document holds at most 1,048,575 bytes. Word search therefore
+covers only the first part of a very long text with few repeated words. CVE and GHSA
+identifiers are found in the whole text, up to 30,000 per document. See the
 [file-admission boundary](docs/security/secure-development.md#threat-boundary-review).
 
 ## Development and verification

@@ -86,7 +86,7 @@ def test_replay_preserves_terminal_and_new_operation_has_own_attempt(databases, 
     assert enqueue_chunk(writer, identifier, "repair-1") == operation
     result = run_once(writer, store)
     assert result["status"] == "succeeded" and result["job_id"] == operation["job_id"]
-    assert result["downstream_enqueue"]["job_status"] == "ready"
+    assert result["downstream_enqueue"]["job_status"] == "succeeded"
     assert enqueue_chunk(writer, identifier, "repair-1")["enqueue_effect"] == "terminal_preserved"
     assert run_once(writer, store)["status"] == "idle"
     assert Jobs(writer).inspect(original) == before
@@ -116,7 +116,7 @@ def test_parallel_operation_identity_and_terminal_downstream_preserved(databases
     result = run_once(writer, store)
     assert result["downstream_enqueue"] == {
         "job_id": downstream,
-        "job_status": "cancelled",
+        "job_status": "succeeded",
         "enqueue_effect": "terminal_preserved",
         "requeued": False,
     }

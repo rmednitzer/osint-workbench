@@ -41,7 +41,7 @@ overlapping, owner and administrator identities wherever the table says "only".
 | Variable | Login requirement | Commands |
 | --- | --- | --- |
 | `OW_MIGRATION_DSN` | Schema owner that may create the application roles and, for retrieval, the `vector` extension | `migrate`, `migrate-retrieval` |
-| `OW_WRITER_DSN` | `ow_writer` | `import-text`, `observation record`, `chunk enqueue`, `enrich enqueue`, `job inspect`, `job cancel`, `index build`, `index activate`, `briefing create`, `cloud-exposure` |
+| `OW_WRITER_DSN` | `ow_writer` | `import-text`, `observation record`, `chunk enqueue`, `enrich enqueue`, `job`, `index build`, `index activate`, `briefing create`, `cloud-exposure` |
 | `OW_COLLECTOR_DSN` | Only `ow_collector` | `collect`, `collect-api` |
 | `OW_CHUNK_DSN` | Only `ow_chunk_worker` | `work`, `work-once` |
 | `OW_ENRICHMENT_DSN` | Only `ow_local_enricher`, plus an administrator-inserted `ow.worker_kinds` row of class `local` for its exact job kind | `enrich work-once` with a native or local API manifest, `enrich work` |
@@ -90,7 +90,8 @@ These commands open no database: `diagnose` without `--check-reader`, every
 | `collect-api` | Write | Collect one [JSON API](api-acquisition.md) or [KEV-format](kev-acquisition.md) source. Default one page and 60 s |
 | `work`, `work-once` | Read | [Chunk accepted documents](workflows.md). `work` takes 1 to 1000 claims, default 32 |
 | `chunk enqueue` | None | Request a [new chunk operation](workflows.md#explicit-chunk-recovery-and-receipts) |
-| `job inspect`, `job cancel` | None | Read one job with its events, or revoke acceptance of its result. Cancelling does not stop running computation or remote cost |
+| `job inspect`, `job cancel` | None | Read one job with its events and acknowledgements, or revoke acceptance of its result. Cancelling does not stop running computation or remote cost |
+| `job list`, `job requeue`, `job acknowledge` | None | [Repair failed jobs](operational-profile.md#failed-jobs): a bounded listing, a fenced return to the queue, or a record that a failure was handled |
 | `index build` | Read | Embed current documents into a new [retrieval generation](local-retrieval.md) |
 | `index activate` | None | Make a complete generation current |
 | `enrich enqueue` | None | Queue extraction for one document under a [native](local-intelligence.md), [local API](local-inference-api.md) or [cloud](cloud-routes.md) generator |

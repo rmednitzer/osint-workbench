@@ -31,6 +31,7 @@ KEYS = {
     "domain_acceptances": ("operation_id",),
     "jobs": ("job_id",),
     "job_events": ("event_id",),
+    "job_acknowledgements": ("job_id", "event_id"),
     "chunks": ("chunk_id",),
     "collection_runs": ("run_id",),
     "enrichments": ("enrichment_id",),
@@ -50,6 +51,7 @@ DELETE_ORDER = (
     "assertion_reviews",
     "assertions",
     "enrichments",
+    "job_acknowledgements",
     "job_events",
     "jobs",
     "chunks",
@@ -82,6 +84,7 @@ COLUMNS = {
     "jobs": "job_id kind dedup_key payload status attempt fence lease_until result available_at "
     "max_attempts last_error created_at updated_at claimed_by",
     "job_events": "event_id job_id attempt fence event code recorded_at",
+    "job_acknowledgements": "job_id event_id actor rationale database_principal acknowledged_at",
     "chunks": "chunk_id document_id chunker ordinal start_offset end_offset text_sha256 body",
     "collection_runs": "run_id source_id status accepted_documents raw_sha256 error_code "
     "started_at finished_at suppressed_documents http_status refused_documents",
@@ -282,6 +285,7 @@ def _state(conn):
           AND t.tgname='remote_operation_transition' AND t.tgtype=19)
           OR (c.relname='remote_operations' AND t.tgname='guard_remote_owner' AND t.tgtype=23)
           OR (c.relname='jobs' AND t.tgname='guard_worker_job' AND t.tgtype=23)
+          OR (c.relname='jobs' AND t.tgname='record_chunk_event' AND t.tgtype=7)
           OR (c.relname='job_events' AND t.tgname='guard_worker_event' AND t.tgtype=7)
           OR (c.relname='domain_observations' AND t.tgname='guard_domain_observation'
             AND t.tgtype=7)
@@ -389,6 +393,9 @@ def _closure(tables, request):
             raise WorkbenchError("PURGE_CROSS_ITEM_REFERENCE")
     chosen["jobs"] = [j for j in tables["jobs"] if j["job_id"] in jobs]
     chosen["job_events"] = [e for e in tables["job_events"] if e["job_id"] in jobs]
+    chosen["job_acknowledgements"] = [
+        a for a in tables["job_acknowledgements"] if a["job_id"] in jobs
+    ]
     chosen["chunks"] = [c for c in tables["chunks"] if c["document_id"] in documents]
     chosen["document_heads"] = [
         h for h in tables["document_heads"] if h["document_id"] in documents

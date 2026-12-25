@@ -279,7 +279,7 @@ def test_core14_upgrade_keeps_vectors_and_restores_statistics(roles, tmp_path):
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("origin", ["current", "core-14", "forged"])
+@pytest.mark.parametrize("origin", ["current", "core-14", "core-15", "forged"])
 def test_restore_rebuilds_the_partial_index_and_keeps_the_refusal_count(
     databases, tmp_path, monkeypatch, origin
 ):
@@ -291,9 +291,15 @@ def test_restore_rebuilds_the_partial_index_and_keeps_the_refusal_count(
     sha = recovery.checkpoint(Database(roles["admin"]), store, path)["sha256"]
     if origin == "core-14":
         sha = _rewrite(path, lambda payload: published_pair(payload, 14))
+    elif origin == "core-15":
+        sha = _rewrite(path, lambda payload: published_pair(payload, 15))
     elif origin == "forged":
         # A core 14 history cannot carry the count that core 15 introduced.
-        sha = _rewrite(path, lambda payload: payload["migrations"].pop("15"))
+        def forge(payload):
+            del payload["migrations"]["15"], payload["migrations"]["16"]
+            del payload["tables"]["job_acknowledgements"]
+
+        sha = _rewrite(path, forge)
     policy = policy_arguments(roles, path)
     with isolated(roles, retrieval=os.environ.get("OW_TEST_RETRIEVAL") == "1") as target:
         admin, root = Database(target["admin"]), tmp_path / "restored"
@@ -309,5 +315,6 @@ def test_restore_rebuilds_the_partial_index_and_keeps_the_refusal_count(
             admin = Database(target["lifecycle"])
         result = recovery.restore(admin, path, sha, root, **policy)
         assert result["adopted_core_v14"] is (origin == "core-14")
+        assert result["adopted_core_v15"] is (origin == "core-15")
         assert [row[2] for row in runs(target)] == [0 if origin == "core-14" else 1]
         assert_partly_indexed(Database(target["reader"]))

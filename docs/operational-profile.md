@@ -55,13 +55,9 @@ store. To redo the work for a document, use
 [`chunk enqueue`](workflows.md#explicit-chunk-recovery-and-receipts) with a new
 `--operation-id`. Tracked as JOB-9 in the [backlog](implementation-backlog.md).
 
-`document.chunked` events remain queued for future consumers. Do not delete
-them or count them as processed merely to make a queue chart green. Health's
-pending threshold counts ready and running jobs of **all** kinds, so it rises by
-one for every processed document. Such a job ends only when an operator cancels it,
-retires its document or sets a retention deadline that has already passed. `work`
-prints no job ID, so find the ID for `job cancel` in `ow.jobs`. A restore turns the
-job into a failed one. Tracked as JOB-6 in the [backlog](implementation-backlog.md).
+A processed document leaves a `document.chunked` row that records its committed
+chunk set. It is stored as `succeeded`, because no worker processes it. It does not
+count as pending.
 
 ## Readiness and response
 
@@ -120,6 +116,9 @@ Check `excluded_documents` separately. A current index may still have explicit
 encoder exclusions. A null count means unavailable. On drift, review the
 [build limits and activation procedure](local-retrieval.md) before rebuilding.
 
+`status` also reports `acknowledged_failed_jobs`, the part of `failed_jobs` that an
+operator has [acknowledged](#failed-jobs).
+
 `status` also reports `partially_indexed_documents`. These are the stored document
 versions, retired ones included, whose
 [full-text index](mcp-read-contract.md#lexical-matching) can miss words of the text. No
@@ -140,8 +139,8 @@ can degrade acquisition while the last success still meets the age limit.
 
 | Profile | Interpreting the sample |
 | --- | --- |
-| `acquisition` | `unconfigured` means no enabled sources. Without a recorded success, the state is `unobserved` or `unavailable` if there is an error. With a recorded success, any gap in freshness, unmatched attempt or future attempt makes it `degraded`. Otherwise it is `ready`. |
-| `jobs` | `ready` means pending and failed counts are within the supplied limits. `degraded` means one or both limits were exceeded. `ready_jobs` and `running_jobs` split the all-kind pending count. A pass cannot establish worker progress. |
+| `acquisition` | `unconfigured` means no enabled sources. If no enabled source has a collector attempt, the state is `manual`. Without a recorded success, the state is `unobserved` or `unavailable` if there is an error. With a recorded success, any gap in freshness, unmatched attempt or future attempt makes it `degraded`. Otherwise it is `ready`. |
+| `jobs` | `ready` means the pending count and the unacknowledged failed count are within the supplied limits. `degraded` means one or both limits were exceeded. `ready_jobs` and `running_jobs` split the all-kind pending count. A pass cannot establish worker progress. |
 | `retrieval` | `unconfigured` means no encoder or no active profile. An incompatible generation or required migration yields `unavailable`. A compatible generation is `ready` with complete document coverage and `degraded` otherwise. |
 
 Each source count in `facts` describes enabled sources at the sample, except
@@ -180,16 +179,15 @@ reader and compatible configuration, then repeat the same probe.
 ### Exit status and response
 
 Exit 0 means this metadata sample met all supplied limits. Exit 1 means failed
-readiness or a sanitized configuration/backend failure. Disabled sources do not
-fail freshness, but no enabled sources fails readiness. An enabled source with
-no successful observation, stale success, recorded error or future success time
-also fails. A source first created by `import-text` or `observation record` is
-enabled and has no successful observation, so health reports
-`HEALTH_SOURCE_UNOBSERVED` for it. If no collector serves that source, list its
-`source_id` with `"enabled": false` and a placeholder `url` in a
-[source file](scheduled-acquisition.md) and run `collect` with it once. If no
-enabled source remains, health reports `HEALTH_UNCONFIGURED`. Tracked as OPS-10 in
-the [backlog](implementation-backlog.md).
+readiness or a sanitized configuration/backend failure. Disabled sources do not fail
+freshness, but no enabled sources fails readiness. An enabled source with no
+successful observation, stale success, recorded error or future success time also
+fails. A source that only `import-text` or `observation record` created has no
+collector attempt. It counts in `uncollected_sources`, not in `unobserved_sources`,
+and has nothing to become stale. An installation that only imports is ready when its
+other limits pass. In format 2 its `acquisition` state is `manual`. A collector that
+has never run cannot be told apart from an import, so a monitor of an installation
+that collects must also expect `uncollected_sources` to be what it intends.
 
 Source freshness uses database time and its configured freshness
 state in addition to the supplied maximum age. Equality with a job limit passes.
@@ -202,8 +200,10 @@ in separate transactions; a concurrent update can change the next observation.
 
 The report has `format`, `kind` (`aggregate_health`), `ready`, `reasons`,
 `thresholds` and `facts`. Format 1 `facts` are `schema_version`, `sources`,
-`enabled_sources`, `unobserved_sources`, `stale_sources`, `error_sources`,
-`future_source_successes`, `pending_jobs`, `failed_jobs`, `retrieval`,
+`enabled_sources`, `unobserved_sources`, `uncollected_sources`, `stale_sources`,
+`error_sources`,
+`future_source_successes`, `pending_jobs`, `failed_jobs`,
+`acknowledged_failed_jobs`, `retrieval`,
 `retrieval_state`, `corpus_state` and `excluded_documents`. An unmeasured count is
 null.
 
@@ -220,30 +220,56 @@ report as a failure.
 | `HEALTH_INVALID_STATUS` | Aggregate values are malformed or inconsistent | Verify that binary and schema match; inspect private database state |
 | `HEALTH_SCHEMA_MISMATCH` | Core schema differs from the installed binary | Install the matching binary or follow [the upgrade order](deployment.md#stop-upgrade-and-rollback) |
 | `HEALTH_UNCONFIGURED` | No enabled source | Verify the approved source configuration and that collection has run |
-| `HEALTH_SOURCE_UNOBSERVED` | An enabled source has no recorded success | Verify due scheduling, acquisition receipts and transport |
+| `HEALTH_SOURCE_UNOBSERVED` | A collector attempted an enabled source and recorded no success | Verify due scheduling, acquisition receipts and transport |
 | `HEALTH_SOURCE_STALE` | A source is marked stale or its success is older than the limit | As above; retain the last good evidence |
 | `HEALTH_SOURCE_ERROR` | A source has a recorded error, including `API_PARTIAL` | Inspect acquisition receipts and transport; retain the last good evidence |
 | `HEALTH_SOURCE_CLOCK_SKEW` | A recorded success is in the future | Reconcile the database clock and recorded state before trusting freshness |
 | `HEALTH_PENDING_JOBS_EXCEEDED` | Ready plus running jobs exceed the limit | Check job kinds, worker ticks and lease state. An enrichment tick that cannot use its server claims nothing and names the cause in `blocked` |
-| `HEALTH_FAILED_JOBS_EXCEEDED` | Failed jobs exceed the limit | See failed jobs below |
+| `HEALTH_FAILED_JOBS_EXCEEDED` | Unacknowledged failed jobs exceed the limit | See failed jobs below |
 | `HEALTH_RETRIEVAL_UNAVAILABLE` | Required retrieval is missing or incompatible | Inspect manifest and generation compatibility; use labelled lexical fallback if policy allows it |
 | `HEALTH_INDEX_NOT_CURRENT` | Heads changed since the generation or cannot be compared | Review build limits, then rebuild and activate |
 | `HEALTH_INDEX_INCOMPLETE` | Current generation lacks vectors for some heads, or there are none | Check exclusions and the active generation |
 
 ### Failed jobs
 
-No command lists, requeues or acknowledges a failed job. `job cancel` applies only
-to ready or running jobs, and terminal deduplication is not a retry. `job inspect
-JOB_ID` (with `OW_WRITER_DSN`) needs a job ID. `import-text`, `chunk enqueue`,
-`enrich enqueue` and `work-once` print one. `enrich work-once` does not. For other
-jobs, such as those of collected documents, query `ow.jobs` for
-`status = 'failed'` with the writer login. To redo the work, create a new job with
-`chunk enqueue` or `enrich enqueue`
-and a new `--operation-id`. The failed job stays counted. The count falls only
-when the owning document is retired and purged, which deletes data. Do not purge
-to clear an alert. Choose `--max-failed-jobs` knowing that accepted failures stay
-counted, and record each one privately so that new failures remain visible.
-This gap is tracked in the [backlog](implementation-backlog.md).
+`HEALTH_FAILED_JOBS_EXCEEDED` compares the failed jobs that nobody has
+acknowledged with the limit. The facts report `failed_jobs` and
+`acknowledged_failed_jobs`. All three commands use `OW_WRITER_DSN`.
+
+```sh
+osint-workbench job list [--kind KIND] [--error-code CODE] [--limit N]
+osint-workbench job inspect JOB_ID
+osint-workbench job requeue JOB_ID --attempt N
+osint-workbench job acknowledge JOB_ID --attempt N --actor NAME --rationale TEXT
+```
+
+`job list` shows the oldest failed jobs first, 100 by default and at most 500, with
+kind, error code, attempt and document ID. `truncated` shows that more exist. It
+leaves out acknowledged jobs unless you add `--include-acknowledged`. Take `--attempt`
+from the list. A job that failed again since then refuses with `JOB_ATTEMPT_CHANGED`.
+
+1. Remove the cause first, for example mount the evidence store. A requeue checks
+   no store, server or route, and each claim uses one of the five attempts.
+2. `job requeue` returns the job to the queue with its attempt count. The next tick
+   of its worker claims it.
+3. If the job must not or cannot run again, `job acknowledge` records that you
+   handled it. The job stays failed. A later event of the job ends the
+   acknowledgement.
+
+A requeue refuses with one of these codes and changes nothing:
+
+| Code | What to do |
+| --- | --- |
+| `JOB_NOT_FAILED` | Only failed jobs can be requeued or acknowledged |
+| `JOB_ATTEMPTS_EXHAUSTED` | Enqueue new work with a new `--operation-id`, then acknowledge |
+| `JOB_CANNOT_SUCCEED` | The same job gives the same error. Change the input, the manifest or the route, enqueue new work, then acknowledge |
+| `JOB_OUTCOME_UNKNOWN` | Resolve the [receipt](inference-marker-safety.md), then enqueue with a new `--operation-id` |
+| `JOB_REMOTE_UNSETTLED` | [Settle the attempt](cloud-routes.md) first |
+| `JOB_RECOVERY_UNSAFE` | A restore failed this enrichment job. Check what ran after the checkpoint, then enqueue new work and acknowledge |
+| `JOB_KIND_NOT_REQUEUEABLE` | Acknowledge |
+| `DOCUMENT_RETIRED_OR_EXPIRED`, `STALE_ENRICHMENT_SOURCE` | Acknowledge |
+
+New work is `chunk enqueue` or `enrich enqueue` with a new `--operation-id`.
 
 Install service templates only after the account/storage procedure in
 [deployment](deployment.md). A failed health unit is observable locally through

@@ -12,18 +12,19 @@ first accepted payload. Callers needing changed work must use a new versioned ke
 Cancellation acquires the job row lock, sets a terminal state and revokes its fence.
 It prevents later acceptance by the supplied worker. It does not prove process or
 external execution stopped. A completion that wins the same lock before cancellation
-remains succeeded. Failed/succeeded/cancelled jobs are not automatically restarted.
-A new explicitly versioned operation is required. To cancel a job, run
-`osint-workbench job cancel <job-id>` with `OW_WRITER_DSN`. Explicitly routed
-enrichment can call the governed compatible cloud adapter. Its reservation, dispatch, unknown
-outcome and separate accounting-settlement rules are described in
+remains succeeded. Failed/succeeded/cancelled jobs are not automatically restarted. An
+operator can [list, requeue or acknowledge](operational-profile.md#failed-jobs) a
+failed job. Other repeated work needs a new explicitly versioned operation. To cancel
+a job, run `osint-workbench job cancel <job-id>` with `OW_WRITER_DSN`. Explicitly
+routed enrichment can call the governed compatible cloud adapter. Its reservation,
+dispatch, unknown outcome and separate accounting-settlement rules are described in
 [cloud routes](cloud-routes.md); job fencing cannot undo a provider request or charge.
 
 Each command reads one credential variable and never falls back to another.
 
 | Commands | Variable | Login |
 | --- | --- | --- |
-| `chunk enqueue`, `enrich enqueue`, `job inspect`, `job cancel` | `OW_WRITER_DSN` | `ow_writer` |
+| `chunk enqueue`, `enrich enqueue`, `job` | `OW_WRITER_DSN` | `ow_writer` |
 | `work`, `work-once` | `OW_CHUNK_DSN` | Only `ow_chunk_worker` |
 | `enrich work-once` with a native or local API manifest, `enrich work` | `OW_ENRICHMENT_DSN` | Only `ow_local_enricher` |
 | `enrich work-once --route` | `OW_DISPATCH_DSN` | Only `ow_dispatcher` |
@@ -44,7 +45,7 @@ create downstream work to conceal a conflict. Compatible partial sets can comple
 A conflicting preserved downstream payload causes `CHUNK_DOWNSTREAM_MISMATCH`
 under the same transaction; its prior job, payload and history stay unchanged.
 See [ADR-0059](adr/0059-chunk-output-integrity.md) for concurrency and rollback limits.
-Chunks, `document.chunked` outbox work, success and the attempt event commit together.
+Chunks, the `document.chunked` record, success and the attempt event commit together.
 A failed transaction accepts none of those effects. Unknown kinds remain queued.
 The worker does not claim exactly-once execution: retries can repeat computation.
 Only database acceptance is fenced. Chunk identity includes split parameters.
@@ -82,7 +83,8 @@ state; it does not assert that this call inserted a new row. `terminal_preserved
 means the same terminal job is retained and no new work was scheduled.
 `work-once` success adds `downstream_enqueue`; the same receipt is stored in the
 job result. A terminal downstream receipt does not turn chunk success into
-end-to-end pipeline completion. `document.chunked` has no generic consumer.
+end-to-end pipeline completion. No worker processes `document.chunked`. Its row is
+stored as `succeeded`, so the receipt reports `terminal_preserved`.
 Receipts describe committed transaction-time observations; a later worker may
 change nonterminal status.
 

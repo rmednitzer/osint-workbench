@@ -169,6 +169,16 @@ E05 and E10. `tests/test_feed_extraction.py` covers incomplete feed entries, blo
 elements in both extractors and two collections across new extractor labels. Real feeds
 stay unproved, and the hosted runs do not cover this change yet.
 
+### Job repair
+
+[ADR-0074](../adr/0074-job-repair.md) maps to subsets of E13, E25, E26 and E46.
+`tests/test_job_repair.py` covers listing, acknowledgement, fenced requeue, its
+refusals and denials, chunk events, purge, the upgrade from core 15 and restored
+checkpoints. A repair under an installed unit and a real remote provider stay open.
+[ADR-0072](../adr/0072-identifier-search.md) maps to subsets of E04 and E13.
+`tests/test_search_rules.py` covers identifier and documented lexical rules with the
+reader login, the token-budget refusals and the upgrade from core 15.
+
 ## Test strata and proof limits
 
 Unit/property/parser tests establish narrow functional boundaries. Integration tests use real disposable PostgreSQL, evidence stores, job workers, actual installed adapters and HTTP fixtures. Full E2E installs built wheel/container artifacts, uses a real MCP client, real local generation/embedding/rerank models and the complete data-to-product path. Provider fixture E2E runs actual client code against a fake server; live-provider verification is separate and pending. GPU-specific claims need actual declared hardware; CPU evidence cannot prove GPU behaviour. Static/source assertions and schema success do not establish semantic quality.

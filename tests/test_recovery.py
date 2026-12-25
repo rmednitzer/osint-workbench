@@ -221,6 +221,8 @@ def published_pair(payload, core, profile=None):
             del payload["migrations"][key]
     if profile < 4:
         payload["tables"].pop("retrieval_exclusions", None)
+    if core < 16:
+        assert not payload["tables"].pop("job_acknowledgements")
     if core < 15:
         for row in payload["tables"].get("collection_runs", []):
             row.pop("refused_documents")
@@ -452,7 +454,7 @@ def test_non_regular_objects_and_oversize_bundles_fail_without_blocking(tmp_path
     ],
 )
 def test_legacy_checkpoint_history_requires_complete_exact_known_pair(version, profile):
-    current = {str(i): digest(f"published migration {i}".encode()) for i in range(1, 16)}
+    current = {str(i): digest(f"published migration {i}".encode()) for i in range(1, 17)}
     current.update({f"retrieval/{i}": str(i) * 64 for i in range(1, 6)})
     known = {
         key: value
@@ -479,7 +481,7 @@ def test_legacy_checkpoint_history_requires_complete_exact_known_pair(version, p
     )
     assert not recovery._known_legacy_history(known, current, 3)
     # The current pair itself is not legacy; it takes the ordinary exact path.
-    assert not recovery._known_legacy_history(current, current, 15)
+    assert not recovery._known_legacy_history(current, current, 16)
 
 
 @pytest.mark.integration
@@ -543,7 +545,7 @@ def test_known_v5_checkpoint_restores_retained_data_with_current_policy(
             conn.execute("SELECT hold_id FROM ow.lifecycle_holds").fetchone()["hold_id"]
             == "hold-v5"
         )
-        assert conn.execute("SELECT max(version) AS v FROM ow.migrations").fetchone()["v"] == 15
+        assert conn.execute("SELECT max(version) AS v FROM ow.migrations").fetchone()["v"] == 16
         jobs = conn.execute(
             "SELECT status FROM ow.jobs WHERE job_id=ANY(%s::uuid[])", ([pending, leased],)
         ).fetchall()

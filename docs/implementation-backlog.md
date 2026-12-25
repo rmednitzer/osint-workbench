@@ -40,43 +40,23 @@ behaviour, its observable consequence and a condition that can be checked.
 
 ## Next increments
 
-1. RET-1 with RET-3. Identifier search returns wrong empty results today.
-2. EVD-1. One killed writer stops all new evidence.
-3. JOB-1 with JOB-6, and OPS-10. The health result becomes usable as a signal.
-4. REC-2, then the first step of REC-1.
-5. JOB-9 and CLD-7. The chunk worker and the remote route still claim a job before they
+1. EVD-1. One killed writer stops all new evidence.
+2. REC-2, then the first step of REC-1.
+3. JOB-9 and CLD-7. The chunk worker and the remote route still claim a job before they
    know that it can run. [ADR-0069](adr/0069-readiness-before-claim.md) settled this for
    local enrichment.
-6. ACQ-2, ACQ-3 and ACQ-5 as one acquisition hardening change.
-7. OPS-1, SEC-2 and SEC-4. SEC-2 edits a workflow and needs its own approval.
+4. ACQ-2, ACQ-3 and ACQ-5 as one acquisition hardening change.
+5. OPS-1, SEC-2 and SEC-4. SEC-2 edits a workflow and needs its own approval.
 
 BRF-1 is an owner decision and can proceed in parallel. It blocks BRF-2, BRF-3,
 BRF-5, INF-4, RET-4 and RET-9.
 
-RET-1, RET-6, RET-8, ACQ-7, JOB-1, JOB-6 to JOB-8, CLD-2, CLD-7, REC-1 and REC-7
+RET-6, RET-8, ACQ-7, JOB-7, JOB-8, CLD-2, CLD-7, REC-1 and REC-7
 are among the items that can need an additive migration. Combine compatible
 ones: every schema version needs its own recovery evidence, and existing checkpoints
 restore only into a compatible schema.
 
 ## Priority 1
-
-### RET-1: Exact identifier search misses stored identifiers
-
-P1, M. `search_documents` parses an identifier such as a CVE number as a phrase
-over the `tsvector`. PostgreSQL stores at most 256 positions for one lexeme and no
-position above 16,383 ([limits](https://www.postgresql.org/docs/18/textsearch-limitations.html)).
-In a synthetic document with 600 CVE identifiers, production search found the first
-255. Identifiers that first appear after position 16,383 were not found. A text whose
-index would exceed 1,048,575 bytes is indexed only in its first part, and a run without
-spaces that takes too long to parse is indexed in parts
-([ADR-0070](adr/0070-text-storage-limits.md)). An empty result therefore does not show
-that an identifier is absent.
-
-Done when: lexical search and the lexical candidates of hybrid search find every
-identifier in a synthetic 600-CVE document, an identifier that first appears after
-position 16,383 and one behind the indexed part of a partial index. Neither matches a
-document that lacks the queried identifier. Regression tests cover CVE and GHSA forms,
-and the backfill for stored documents is decided.
 
 ### EVD-1: One abandoned staging file stops new evidence
 
@@ -88,29 +68,6 @@ contains one, so every new object and every garbage collection plan fails. Only 
 Done when: a journaled command under exclusive admission removes or quarantines
 only abandoned staging names, and killed-writer tests before and after the link
 show that writes and garbage collection resume.
-
-### JOB-1: Failed jobs cannot be listed, requeued or acknowledged
-
-P1, M, additive migration and ADR. The CLI can inspect one job by ID or cancel a
-ready or running one (`Jobs.cancel`). Nothing lists failed jobs, requeues one or
-records that an operator has handled it. `health` counts every failed row, so an
-exceeded `max_failed_jobs` stays exceeded until the owning document is retired and
-purged.
-
-Done when: a bounded listing by kind and error code, an append-only acknowledgement
-and a fenced requeue exist, health treats acknowledged jobs by a documented rule,
-and native tests deny the new authority to workers and readers.
-
-### JOB-6: Chunk events stay pending
-
-P1, M. Each processed document adds a ready `document.chunked` job that nothing
-claims. It counts towards the pending threshold in `health` until an operator
-cancels it, retires its document or sets a retention deadline that has already
-passed. A restore turns each job that is still ready into a failed job, which then
-counts towards the failed threshold.
-
-Done when: a consumer or a terminal disposition exists, and the pending count
-returns to zero after all supported work.
 
 ### REC-1: Whole-dataset ceilings block purge and checkpoint
 
@@ -173,7 +130,7 @@ scenarios that a workstream owns.
 | JOB-5 | P3, M | Component roles see operational rows of other kinds. No quota limits one component's connections, WAL or temporary space. [Any login](deployment.md) can hold the lifecycle lock and stop new sessions | Each residual is either enforced and tested or recorded in the STPA with its operator control |
 | JOB-7 | P3, M | `ow_writer` still holds write grants on `ow.chunks`, `ow.enrichments`, `ow.assertions` and `ow.remote_operations`, although separate worker roles exist | An additive migration revokes unused grants with direct-SQL denial tests, or an ADR records why the operator role keeps them |
 | JOB-8 | P3, M | Import, observation recording, enqueue, index build and activation, and briefing creation share the one `ow_writer` role. A login issued for one of them can run them all. The [target architecture](architecture.md#structure-and-authority) splits these identities | Each producer has its own SQL role with denial tests, or an ADR records which commands share a role and why |
-| JOB-9 | P2, S | `worker.run_once` claims a job before it opens the evidence store. While the store is unmounted or unreadable, each tick of the chunk worker fails up to 32 jobs for good with `EVIDENCE_UNAVAILABLE`, although the documents are intact. `chunk enqueue` can redo each document, but the failed jobs stay counted (JOB-1) | With an unmounted, unreadable, empty or outdated store a tick exits 1 and leaves every job ready with unchanged attempts. One missing object still fails its own job. Native tests cover both. Local enrichment has such a check (`EvidenceStore.require_any`) |
+| JOB-9 | P2, S | `worker.run_once` claims a job before it opens the evidence store. While the store is unmounted or unreadable, each tick of the chunk worker fails up to 32 jobs for good with `EVIDENCE_UNAVAILABLE`, although the documents are intact. `job requeue` returns each job while it has attempts left, but a requeue before the store works costs another one | With an unmounted, unreadable, empty or outdated store a tick exits 1 and leaves every job ready with unchanged attempts. One missing object still fails its own job. Native tests cover both. Local enrichment has such a check (`EvidenceStore.require_any`) |
 
 ### Acquisition and parsing
 
@@ -206,7 +163,7 @@ scenarios that a workstream owns.
 | EVD-3 | P3, S | A write that finds an existing object returns without syncing its directory, so metadata can commit before another writer's directory entry is durable | The existing-object path syncs the shard and root directories before metadata commits |
 | REC-3 | P2, S | Restoring reviews or domain observations needs the schema owner or a superuser. Another login fails late with `BACKEND_UNAVAILABLE` and leaves the new object directory behind | A fixed code refuses the login before any filesystem write, with a native test |
 | REC-4 | P2, S | Ingestion and lifecycle changes are unbounded, but policy export stops at 32 MiB, 100,000 rows or revision 100,000. Past that no checkpoint is possible and nothing compacts the history | Every write that adds a policy row or revision, ingestion included, is refused at the bound with `LIFECYCLE_LIMIT_EXCEEDED`, or policy export, checkpoint and restore accept the larger history |
-| REC-5 | P3, M | `purge apply` cannot replay a recorded receipt once replay admission fails. Only a full `lifecycle export-policy` or SQL still shows it. Jobs quarantined by a restore have no disposition | A bounded receipt read exists. Quarantined jobs are handled by the JOB-1 listing and requeue, or by a separate reviewed command with a recorded reason. Needs JOB-1 |
+| REC-5 | P3, M | `purge apply` cannot replay a recorded receipt once replay admission fails. Only a full `lifecycle export-policy` or SQL still shows it. An enrichment job that a restore failed can only be acknowledged, and new work needs a new operation ID | A bounded receipt read exists. A requeue of a restored enrichment job is either refused for good, as now, or allowed after a recorded reconciliation |
 | REC-6 | P3, S | The "held" purge test never retires its target and accepts any `WorkbenchError` | It asserts `PURGE_RETIREMENT_REQUIRED`. The `DOCUMENT_HELD` case arrives with REC-2 |
 | REC-7 | P3, M | Three findings open since 2026-10-18: `document_heads` does not bind the head to its source and external ID, database lock waits other than the lifecycle and settlement locks time out without a distinct code, and `migrate` hashes decoded migration text while recovery hashes bytes | Each is fixed or accepted with a reason |
 | REC-8 | P3, M | Checkpoints are manual, unencrypted and not copied off the host. No recovery point or recovery time target is set. The minimum policy revision for a restore is an operator input, and no tool records or checks its independent custody | Scheduled, encrypted checkpoints are copied off the host. A restore drill that includes a failed restore and a restart meets recovery point and time targets that the operator accepted. An independent record holds the policy revision that a restore must reach |
@@ -217,13 +174,13 @@ scenarios that a workstream owns.
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
 | RET-2 | P2, M | A query over the encoder token budget, or a busy, timed-out or unavailable encoder, fails the whole hybrid search. A busy or failed reranker, or one stored document over its budget, fails every reranked search that reaches it (`encoder_process`, `rerank_process`). The labelled lexical fallback of the [retrieval profile](profiles/retrieval.md) does not exist (R31) | An ADR defines query, per-candidate and outage handling, including no change. A permitted fallback is labelled as degraded and never uses cloud, with service tests for over-budget, busy and failed inference |
-| RET-3 | P2, S | No test covers multi-term, operator, identifier, German, position-limit or token-overflow behaviour of production search | Installed-reader cases fix each documented rule in the [read contract](mcp-read-contract.md#lexical-matching) and the two token-budget refusals in [local retrieval](local-retrieval.md#admission-and-failure-contracts) |
 | RET-4 | P2, L | The `simple` configuration has no stemming, compound splitting, folding or Unicode normalization | An ADR compares approaches, including no change, against a frozen English, German and identifier set. The chosen approach is implemented and meets the declared targets on that set, or no change is recorded as an accepted limit. Needs BRF-1 |
 | RET-5 | P2, L | One generation holds at most 1,000 documents (`vector_index.MAX_CORPUS_DOCUMENTS`), 2,000,000 code points and 4,096 chunks per build. There is no incremental or resumable backfill, no persistent cache and no approximate index | E21 to E24 at a declared corpus above these limits: restart during backfill, atomic activation, rollback to a usable previous generation across an upgrade, isolation under source and workspace filters, frozen relevance cases, and measured recall against the exact oracle. A persistent cache binds its keys to scope and generation and is invalidated on change, or is recorded as not needed. The untyped vector column needs one partial expression index per embedding space. Pin pgvector and its iterative-scan settings in the oracle |
 | RET-8 | P2, M | No command removes superseded, failed or abandoned retrieval generations. Their members and vectors count against the purge and checkpoint ceilings (REC-1) | A bounded command removes inactive generations outside a declared rollback set, under lifecycle admission, with native tests for the active pointer, a running build, holds and purge |
 | RET-9 | P2, M | Hybrid search returns the nearest indexed documents even when none is relevant. The public diagnostic failed its unsupported-query abstention target. Needs BRF-1 and BRF-2 | An ADR chooses an answerability rule, including no change, fitted on development cases only and measured on held-out cases against the BRF-1 abstention target |
 | RET-6 | P3, M | A generation does not record the ONNX Runtime, Tokenizers library or application version that produced it | The versions are stored and a rebuild rule is documented |
 | RET-7 | P3, M | Vectors and chunk sets written before the custody and output checks were added are not requalified, and matching metadata is not evidence of who produced them. `index build` rebuilds current vectors and a new `chunk enqueue` operation verifies one document. No command checks all retained chunk sets, and a conflicting embedding registry row has no reconstruction path | One bounded command verifies the chunk sets of all visible retained documents and reports matches and conflicts. The runbook states how to rebuild vectors, including after a registry conflict |
+| RET-12 | P2, M | The reader's search does not use the `documents_fts` index. `ow.active_documents` is a security barrier and `@@` is not leakproof, so PostgreSQL tests each eligible row. In one run of an identifier search as the reader login, `EXPLAIN ANALYZE` showed 54 ms for 3,000 synthetic documents of 6,800 characters and 319 ms for 12,000. The statement timeout is 10 s | An ADR compares approaches, including no change, without weakening the view or the reader's grants. Either the reader's plan uses an index and the times at both sizes are recorded, or the accepted corpus size under the statement timeout is measured and stated |
 | RET-11 | P3, S | Setup states of the retrieval profile are hard to tell apart. A hybrid search before the first `migrate-retrieval`, and `migrate-retrieval` under a login that may not create the extension, both report `BACKEND_UNAVAILABLE`. A profile without version 5 still reports `ready`, although `ow_writer` then keeps broader update rights | Each state has a fixed code and the profile check compares the installed version, with native tests |
 | RET-10 | P3, L | Chunks ignore document sections, and a search uses one encoder | Section-aware chunking and a second encoder are each adopted or rejected against a frozen set |
 
@@ -283,7 +240,7 @@ scenarios that a workstream owns.
 
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
-| CLD-7 | P2, M | A worker claims the job before the route decision and the send. A missing or unsafe credential, an exhausted cap or a refused connection then fails the job terminally although nothing was sent. `tests/test_cloud.py` asserts this for denials, and no command requeues the job (JOB-1) | A recorded decision names which remote codes with nothing sent keep the job ready with unchanged attempts, and what happens to the job after a route edit. Refusals of the job itself, such as a denied data class, stay terminal. Native tests cover both, and the denial test matches the decision |
+| CLD-7 | P2, M | A worker claims the job before the route decision and the send. A missing or unsafe credential, an exhausted cap or a refused connection then fails the job terminally although nothing was sent. `tests/test_cloud.py` asserts this for denials. `job requeue` returns such a job by hand, except for refusals of the job itself, and uses one attempt | A recorded decision names which remote codes with nothing sent keep the job ready with unchanged attempts, and what happens to the job after a route edit. Refusals of the job itself, such as a denied data class, stay terminal. Native tests cover both, and the denial test matches the decision |
 | CLD-1 | P3, S | `GovernedGenerator.generate` always sends temperature 0 and `max_tokens`. OpenAI documents `max_tokens` as deprecated and incompatible with its o-series models | The route declares which request parameters it supports, as part of its identity, and the adapter sends only those. An output limit is always sent. A route without the declaration keeps its identity and request |
 | CLD-2 | P3, S | The model that the provider reports is neither checked nor stored | It is stored with the attempt, or a mismatch is refused when the route asks for strict identity |
 | CLD-3 | P3, L | The dispatcher has its own database role but no service template, egress boundary, workspace authorization, release packets, fallback graph or route audit | A dispatcher unit with an egress boundary passes service acceptance. Workspace authorization, release packets, fallback edges and route audit each have tests, or an ADR defers them. The denial and authority cases of E37 and E44 pass, and no escalation is silent |
@@ -316,13 +273,12 @@ scenarios that a workstream owns.
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
 | OPS-1 | P2, S | Removing a sandbox line from a systemd unit passes every required check. Only the manual service workflow exercises confinement | A required test asserts user, sandbox, writable paths, timeouts and timers for each unit |
-| OPS-10 | P2, S | A source first created by `import-text` or `observation record` is enabled but has no collector. `health` counts it as unobserved until an operator lists it as disabled, and an installation that only imports then reports `HEALTH_UNCONFIGURED` | A source without a collector no longer counts as unobserved, and an import-only installation has a documented health state, with native tests |
 | OPS-3 | P3, S | No command checks the PostgreSQL 18.7 and pgvector 0.8.2 floors | `migrate` or `diagnose --check-reader` refuses or reports an older PostgreSQL server, and `migrate-retrieval` or `diagnose --check-reader` does the same for pgvector, with tests |
 | OPS-4 | P3, M | Units set no `SystemCallFilter`, `SystemCallArchitectures`, `ProtectProc`, `ProcSubset` or `RemoveIPC`. Worker and health units do not hide the enrichment configuration, and the collector units hide no other identity's configuration | Each directive and each missing path mask is adopted or rejected with a reason after both service legs |
 | OPS-5 | P3, S | The template check cannot compare the API service's sharing drop-in (`check_deployment_templates.DROP_INS`). The drop-in's comment names the wrong environment file | A profile covers it and the comment is correct |
 | OPS-6 | P3, L | No metrics exposition, dashboard, alert rules, monitoring route, capacity baseline, mixed workload or target-host recovery | R50, E14, E15, E46: metrics with bounded labels, an example dashboard and alert rules for failures of enabled profiles, operator thresholds, verified alert delivery, sustained load and recovery with representative queries |
 | OPS-7 | P3, M | Privileged acceptance runs only on hosted runners | R17: a portable disposable-host harness gives the same result |
-| OPS-8 | P3, L | Collection, chunking, health and local enrichment have templates. Dispatch and downstream consumers do not | Dispatch (CLD-3) and any downstream consumer (JOB-6) each have a template with service acceptance, or a recorded decision that the profile runs without one. E01: a clean host reaches a working supported profile from the documentation alone |
+| OPS-8 | P3, L | Collection, chunking, health and local enrichment have templates. Dispatch and downstream consumers do not | Dispatch (CLD-3) and any downstream consumer each have a template with service acceptance, or a recorded decision that the profile runs without one. E01: a clean host reaches a working supported profile from the documentation alone |
 | OPS-11 | P3, S | 32 of the 34 CLI subcommands have no help text. `--help` lists them by name only | Every subcommand has a one-line help text, and a test fails for one without it |
 
 ### Secure development and release

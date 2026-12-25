@@ -430,6 +430,8 @@ def main():
         command(compose + ["up", "--detach", "--wait", "--wait-timeout", "90", "db"], env=env)
         after = run("reader", "read", read_payload)
         require(before == after, "PROFILE_RESTART_CHANGED_STATE")
+        # The first document survives the retirement below.
+        run("writer", "enqueue", {"document_id": before["documents"][0]["document_id"]})
         checkpoint = run("recovery", "checkpoint")
         old = run("lifecycle", "policy-old")
         retired = before["documents"][1]["document_id"]

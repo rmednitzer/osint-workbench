@@ -175,6 +175,16 @@ def main():
             and result["failed"] == result["superseded"] == 0,
             "PROFILE_WORKER_COMPLETION",
         )
+    elif phase == "enqueue":
+        # One job stays unfinished, so that restore has something to quarantine.
+        result = cli(
+            "chunk",
+            "enqueue",
+            "--document-id",
+            payload["document_id"],
+            "--operation-id",
+            "synthetic-unfinished",
+        )
     elif phase == "read":
         status = cli("status")
         require(status["documents"] == status["chunks"] == 2, "PROFILE_COUNTS")
@@ -272,7 +282,7 @@ def main():
             "PROFILE_RESTORE_STATUS",
         )
         require(result["sources_enabled"] is False, "PROFILE_RESTORE_SOURCES")
-        require(result["quarantined_jobs"] == 2, "PROFILE_RESTORE_QUARANTINE")
+        require(result["quarantined_jobs"] == 1, "PROFILE_RESTORE_QUARANTINE")
         with db().connect() as conn:
             require(
                 conn.execute(

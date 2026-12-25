@@ -297,7 +297,7 @@ def databases(roles):
                 "ow.retrieval_active,ow.retrieval_vectors,"
                 "ow.retrieval_exclusions,ow.retrieval_members,ow.retrieval_generations,"
                 "ow.embedding_spaces,"
-                "ow.collection_state,ow.collection_runs,ow.job_events,ow.chunks,ow.jobs,ow.document_heads,"
+                "ow.collection_state,ow.collection_runs,ow.job_acknowledgements,ow.job_events,ow.chunks,ow.jobs,ow.document_heads,"
                 "ow.documents,ow.snapshots,ow.sources"
             )
             return Database(roles["writer"]), Database(roles["reader"]), roles
@@ -305,7 +305,7 @@ def databases(roles):
             "TRUNCATE ow.domain_acceptances,ow.domain_observations,"
             "ow.remote_operations,ow.briefings,ow.assertion_reviews,ow.assertions,"
             "ow.enrichments,"
-            "ow.collection_state,ow.collection_runs,ow.job_events,ow.chunks,ow.jobs,ow.document_heads,"
+            "ow.collection_state,ow.collection_runs,ow.job_acknowledgements,ow.job_events,ow.chunks,ow.jobs,ow.document_heads,"
             "ow.documents,ow.snapshots,ow.sources"
         )
     return Database(roles["writer"]), Database(roles["reader"]), roles

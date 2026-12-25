@@ -126,12 +126,12 @@ The runner must establish:
    a fixture product, not accepted semantic intelligence.
 3. Reader/worker evidence write denial and role-only credential custody.
 4. Database restart plus fresh application processes preserving accepted identities,
-   chunks and job state.
+   chunks and job state. One further chunk job is then enqueued and left unfinished.
 5. A private checkpoint followed by a later lifecycle retirement and separately
    captured current policy. Invalid digests or rolled-back policy must refuse
    before accepting restored rows or creating the new CAS root.
 6. Restore into a distinct empty migrated database and absent object root. Restored
-   sources remain disabled and jobs quarantined. A separate explicit bootstrap
+   sources remain disabled and the unfinished job is quarantined. A separate explicit bootstrap
    copies verified restored bytes into a fresh shared synthetic tree before the
    independent restored reader verifies surviving content and retired refusal.
 7. Ownership-checked removal of test resources, leaving unrelated containers and

@@ -1219,6 +1219,32 @@ not record that its title or text was missing. The obsolete `xmp` and `plaintext
 still join words in feeds. Items that a source no longer publishes
 keep their joined words.
 
+## Identifier search (ADR-0072)
+
+[ADR-0072](../adr/0072-identifier-search.md) refines CA6 (return evidence) under SC2.
+
+| UCA | Contextual unsafe control action | Hazard / constraint | Scenario and verification |
+| --- | --- | --- | --- |
+| U125 | CA6/N: return nothing for an identifier that a stored document contains | H2; C125 index each identifier of the whole title and text without word positions, mark a document that holds more than the bound, and index stored documents at the upgrade | A client looks up a CVE at the end of a long advisory list and reports that it is absent; `tests/test_search_rules.py`: 600 identifiers, a late position, a partial index, the bound and the upgrade |
+| U126 | CA6/P: return a document for an identifier that it does not contain | H2; C126 match an identifier only as a whole and never by its parts | `CVE-2099-0002` returns the advisory for `CVE-2099-00021`, and a client treats it as affected; same file: longer identifiers and absent identifiers |
+| U127 | CA6/P: change what a query without an identifier returns, or a query with an operator around one | H2; C127 keep the parsed query of every other search, and keep negation, `or` and quoted phrases around an identifier | A client pastes a CVE behind a typographic hyphen and receives only the documents without it, or a phrase search stops working; same file: query forms and the comparison with `websearch_to_tsquery` |
+
+Phrases that hold an identifier and other words still need positions and can miss.
+
+## Job repair and health counts (ADR-0074)
+
+[ADR-0074](../adr/0074-job-repair.md) refines CA10 (claim a job) and adds operator
+actions on failed jobs under the writer credential.
+
+| Unsafe action | Hazards and constraint | Loss scenario and test |
+| --- | --- | --- |
+| U131: run a failed job again when the repetition repeats an effect outside, or act on a failure that the operator has not seen | H3, H5; C131 refuse unsettled remote work, an unknown inference outcome and restored enrichment work, and require the attempt that was seen | A provider request is charged twice, or a restore sends work that the lost ledger already held; `tests/test_job_repair.py`: ledger states, fixed refusals and a changed attempt |
+| U132: let an old worker or a new budget act on a requeued job | H4; C132 keep the attempt count and history, and allocate a new fence at each claim | A late worker finishes the requeued job, or a job runs without end; same file: old lease, five claims and the complete event list |
+| U133: report a queue as healthy while a failure is unhandled, or let a role that produces the failures hide them | H2; C133 an acknowledgement needs the writer, cannot be changed and ends at the next event; report acknowledged failures beside the total | A worker or a reader hides its failed jobs, or an old acknowledgement covers a new failure; same file: denials for each login, a failure after a requeue and a restore |
+
+A writer can still change job rows with SQL, as before this decision. An
+acknowledgement is an operator statement, not evidence that the cause is gone.
+
 ## AI and MCP threat list mapping (2026-12-24)
 
 This note maps existing analysis to [published list identifiers](../references.md#s9).

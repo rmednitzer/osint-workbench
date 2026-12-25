@@ -246,8 +246,10 @@ worker and cannot be settled yet.
 - **Re-running work.** Settlement lifts the ledger block for that operation but
   does not requeue a failed job. Repeating an identical enqueue returns the
   existing job. A deliberately new `--operation-id` creates a distinct job and
-  can incur another charge; it is not an idempotent retry of the old job. No
-  command currently resets the old job for replay.
+  can incur another charge; it is not an idempotent retry of the old job.
+  [`job requeue`](operational-profile.md#failed-jobs) returns the old job to the
+  queue only when every attempt of it is denied, released or settled. It can then
+  incur another charge too.
 
 Errors:
 

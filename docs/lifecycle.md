@@ -161,7 +161,8 @@ core v9/v10 add remote accounting and settlement; core v11 adds private API
 progress that restore clears before reconciliation. Core v12 separates reviewer
 credentials and preserves legacy reviews as inactive history. Core v13 records job
 claim and remote-operation ownership; core v14 adds domain observations and
-reviewer acceptances; core v15 bounds the full-text index and counts refused items.
+reviewer acceptances; core v15 bounds the full-text index and counts refused items;
+core v16 adds identifiers to that index.
 Retrieval v3/v4 add scoped purge authority and explicit
 exclusions; v5 narrows writer UPDATE grants. Published earlier migration bytes
 remain unchanged. Provision the lifecycle login separately and
@@ -192,9 +193,9 @@ lifecycle policy of an existing dataset. Automated legacy adoption/reconciliatio
 is not implemented. If current format-2 recovery is unavailable, preserve the
 legacy pair and resolve dataset/policy lineage explicitly before serving it.
 
-Exact supported core-v4 through core-v14 format-2 history adoption is validated by
+Exact supported core-v4 through core-v15 format-2 history adoption is validated by
 the current recovery command against its listed core/profile pairs. Core-only
-histories are adopted only from core v11 through v14. Missing
+histories are adopted only from core v11 through v15. Missing
 scheduling or later profile/ledger state adopts empty values, and core-v4
 collection receipts adopt unknown HTTP status, where permitted. The dataset UUID
 and mandatory current policy reconciliation remain required. See the exact schema/profile and purge

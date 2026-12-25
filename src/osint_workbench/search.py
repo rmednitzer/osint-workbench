@@ -80,9 +80,11 @@ ELIGIBLE_DOCUMENTS = SQL("""WITH eligible AS (
 # One lexical candidate contract for direct reads and fusion. Deduplicate IDs
 # before limiting (several retained heads can point to one document). Avoid
 # fetching, sorting or measuring every matching document's body to rank a page.
+# ow.search_query matches identifiers without word positions (ADR-0072). The rank
+# keeps the phrase form, because a lexeme without positions adds nothing to it.
 LEXICAL_CANDIDATES = ELIGIBLE_DOCUMENTS + SQL(""", ranked AS (
     SELECT DISTINCT document_id,
            ts_rank_cd(search_vector, websearch_to_tsquery('simple', %(query)s)) AS rank
-    FROM eligible WHERE search_vector @@ websearch_to_tsquery('simple', %(query)s)
+    FROM eligible WHERE search_vector @@ (SELECT ow.search_query(%(query)s))
     ORDER BY rank DESC, document_id LIMIT %(limit)s OFFSET %(offset)s
 ) """)

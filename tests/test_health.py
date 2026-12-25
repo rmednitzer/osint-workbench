@@ -29,6 +29,7 @@ def fixture(*, status=None, sources=None):
         "sources": 2,
         "enabled_sources": 1,
         "unobserved_sources": 0,
+        "uncollected_sources": 0,
         "stale_sources": 0,
         "error_sources": 0,
         "future_source_successes": 0,
@@ -358,7 +359,15 @@ def test_source_attempts_retained_success_partial_and_recovery(databases, tmp_pa
         conn.execute("""INSERT INTO ow.sources(source_id, enabled, last_attempt, last_error)
             VALUES ('new', true, NULL, NULL),
                    ('disabled', false, clock_timestamp(), 'API_PARTIAL')""")
+    # A source that no collector has attempted has nothing to observe.
+    manual = sample()
+    assert manual["profiles"]["acquisition"] == "manual" and manual["ready"]
+    assert manual["facts"]["uncollected_sources"] == 1
+    assert manual["facts"]["unobserved_sources"] == 0
+    with writer.connect() as conn:
+        conn.execute("UPDATE ow.sources SET last_attempt=clock_timestamp() WHERE enabled")
     assert sample()["profiles"]["acquisition"] == "unobserved"
+    assert sample()["reasons"] == ["HEALTH_SOURCE_UNOBSERVED"]
     with writer.connect() as conn:
         conn.execute("""UPDATE ow.sources SET last_attempt=clock_timestamp(),
             last_error='private-canary' WHERE enabled""")

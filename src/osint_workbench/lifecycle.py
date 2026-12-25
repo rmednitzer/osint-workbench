@@ -88,7 +88,11 @@ _CORE13_PURGE_COUNT_KEYS = frozenset(
 )
 # Events recorded before retrieval profile 4 have no exclusion count.
 _PROFILE3_PURGE_COUNT_KEYS = _CORE13_PURGE_COUNT_KEYS - {"retrieval_exclusions"}
-PURGE_COUNT_KEYS = _CORE13_PURGE_COUNT_KEYS | {"domain_observations", "domain_acceptances"}
+_CORE15_PURGE_COUNT_KEYS = _CORE13_PURGE_COUNT_KEYS | {
+    "domain_observations",
+    "domain_acceptances",
+}
+PURGE_COUNT_KEYS = _CORE15_PURGE_COUNT_KEYS | {"job_acknowledgements"}
 
 
 class PurgeResult(StrictModel):
@@ -112,6 +116,7 @@ class PurgeResult(StrictModel):
     def exact_count_keys(cls, value):
         if set(value) not in (
             PURGE_COUNT_KEYS,
+            _CORE15_PURGE_COUNT_KEYS,
             _CORE13_PURGE_COUNT_KEYS,
             _PROFILE3_PURGE_COUNT_KEYS,
         ) or (value.get("documents", 0) < 1):

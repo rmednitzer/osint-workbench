@@ -142,3 +142,5 @@ show that any requirement is met.
 | [ADR-0069](../adr/0069-readiness-before-claim.md) | R33, R34 | Checks before a local enrichment claim, and the job of a killed worker |
 | [ADR-0070](../adr/0070-text-storage-limits.md) | R10, R15, R49 | Full-text index of bounded size and time, refusal of single items, upgrade and restore |
 | [ADR-0071](../adr/0071-feed-entries-and-block-breaks.md) | R04, R10, R15 | Incomplete feed entries, line breaks at block elements and new extractor labels |
+| [ADR-0072](../adr/0072-identifier-search.md) | R10, R31 | Identifier search in long documents |
+| [ADR-0074](../adr/0074-job-repair.md) | R34, R49, R50 | Listing, acknowledgement and requeue of failed jobs, chunk events, health counts |

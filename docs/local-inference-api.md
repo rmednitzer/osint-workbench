@@ -249,12 +249,10 @@ same code. If its worker was killed, that job is still `running`.
 6. If you stopped the timer, enable it again with
    `sudo systemctl enable --now osint-workbench-enrich-local-api.timer`.
 
-The failed job stays failed after re-enqueueing and remains in the `failed_jobs` count
-of [aggregate health](operational-profile.md#aggregate-health). Expect
-`HEALTH_FAILED_JOBS_EXCEEDED` if the count exceeds `--max-failed-jobs`
-(`OW_HEALTH_MAX_FAILED_JOBS` in the health unit). Raising that limit is an
-operator decision. Do not purge documents to clear it; see
-[failed jobs](operational-profile.md#failed-jobs).
+The failed job stays failed after re-enqueueing and counts in
+[aggregate health](operational-profile.md#aggregate-health) until you
+[acknowledge](operational-profile.md#failed-jobs) it. Do not purge documents to clear
+it.
 
 `enrich reconcile` records an **operator termination attestation**, not independent proof.
 It writes/fsyncs a private `ow-inference-resolution-REQUEST_UUID.json` audit in the lock directory before

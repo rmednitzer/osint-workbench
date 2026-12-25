@@ -126,7 +126,7 @@ def test_exhausted_reap_bound_returns_idle_before_next_tick_claims_remaining_wor
         ).fetchall() == [
             {"kind": "document.accepted", "status": "failed", "n": 64},
             {"kind": "document.accepted", "status": "succeeded", "n": 1},
-            {"kind": "document.chunked", "status": "ready", "n": 1},
+            {"kind": "document.chunked", "status": "succeeded", "n": 1},
         ]
         assert conn.execute("SELECT document_id FROM ow.chunks").fetchall() == [
             {"document_id": document}

@@ -13,7 +13,7 @@ governs which question. Requirements, proposed ADRs and the
 
 ## Current contracts
 
-Core schema **15**, retrieval profile **5**, checkpoint format **2**.
+Core schema **16**, retrieval profile **5**, checkpoint format **2**.
 The programme contains 77 ADRs, 58 requirements and 51 full acceptance scenarios.
 
 - Python: the package accepts `>=3.12,<3.15`. Required tests run on Ubuntu 24.04
@@ -23,8 +23,8 @@ The programme contains 77 ADRs, 58 requirements and 51 full acceptance scenarios
 - Published SQL is immutable. New behaviour arrives through additive migrations.
 - Checkpoint format 1 is not converted. A checkpoint restores only into a
   [compatible schema](docs/recovery.md).
-- Core migration 15 rewrites the document table, so stop all services and keep free
-  space for a second copy and its WAL. Core migration 13 separated the worker
+- Core migrations 15 and 16 rewrite the document table, so stop all services and keep free
+  space for a copy per pending migration and its WAL. Core migration 13 separated the worker
   credentials. An installation from before it needs new logins and `ow.worker_kinds`
   rows. See the [upgrade procedure](docs/deployment.md#stop-upgrade-and-rollback).
 
@@ -38,9 +38,9 @@ runbook has the full contract.
 | [Storage and evidence](docs/architecture.md) | External typed configuration, an empty bundled source list, immutable raw and normalized versions, current document heads, content-addressed objects with integrity checks and a store budget | One operator, no tenancy. Objects are private unless group reading is configured. Text with NUL or more than 1,000,000 characters is refused |
 | [Feeds](docs/scheduled-acquisition.md) and [static HTML](docs/static-html-acquisition.md) | RSS, Atom and one-page static HTML over public HTTP(S), pinned address resolution, checks on every redirect, byte and time limits, conditional requests, due ticks, backoff, bounded `Retry-After`. An entry that no document can hold is [refused alone](docs/adr/0070-text-storage-limits.md). An entry without a title or a text is [stored or refused by rule](docs/adr/0071-feed-entries-and-block-breaks.md), and both extractors end lines at block elements | Refused entries are only counted. No JavaScript, crawling, PDF or archives. Compressed responses are refused. Limits are per source, not per host. Rights are declared by the operator; `robots.txt` is not read |
 | [JSON APIs](docs/api-acquisition.md), [KEV format](docs/kev-acquisition.md), [OAuth](docs/oauth-acquisition.md) | HTTPS GET pages with atomic continuation and the same refusal of single items, a KEV catalogue adapter, credentials by reference, bearer, API key and client-credentials authentication | One page per tick. Only sources declared unmetered and free for all existing uses. No other provider adapter or OAuth flow |
-| [Jobs](docs/workflows.md) | Leases, fencing, bounded retries, renewal, cancellation, operation-bound chunk requests, verified chunk output, separate SQL identities for chunking, local enrichment and remote dispatch | Cancellation stops acceptance, not computation or remote cost. `document.chunked` jobs have no consumer. Failed jobs cannot be listed, requeued or acknowledged |
+| [Jobs](docs/workflows.md) | Leases, fencing, bounded retries, renewal, cancellation, operation-bound chunk requests, verified chunk output, separate SQL identities for chunking, local enrichment and remote dispatch | Cancellation stops acceptance, not computation or remote cost. An operator can list, requeue and [acknowledge](docs/adr/0074-job-repair.md) failed jobs under the writer credential. A requeue checks no store, server or route |
 | [MCP and CLI reads](docs/mcp-read-contract.md) | Seven read-only stdio tools with strict schemas, a 64 KiB result limit, source and publication filters, a references view, exact document ranges and an exact reader-grant check | Live pages, no snapshot across calls. No rate limit. No remote transport. No assistant client has been tested |
-| [Lexical search](docs/mcp-read-contract.md#lexical-matching) | PostgreSQL full-text search with deterministic order | The `simple` configuration has no stemming, German compound splitting or folding. Identifier search can miss identifiers in long documents. The index of a very long text can miss some of its words. The status counts such documents |
+| [Lexical search](docs/mcp-read-contract.md#lexical-matching) | PostgreSQL full-text search with deterministic order. [CVE and GHSA identifiers](docs/adr/0072-identifier-search.md) are found anywhere in a title or text | The `simple` configuration has no stemming, German compound splitting or folding. Phrases and other hyphenated words can be missed in long documents. The index of a very long text can miss some of its words. The status counts such documents |
 | [Hybrid retrieval](docs/local-retrieval.md) | Local ONNX embeddings, token-aware chunks, exact pgvector ranking with rank fusion, optional pair reranking, generations with atomic activation, and rollback while the corpus is unchanged | Per generation at most 1,000 documents, 2,000,000 code points and 4,096 chunks. No approximate index, incremental build or persistent cache. No pretrained model is adopted |
 | [Local generation](docs/local-intelligence.md) and [local chat API](docs/local-inference-api.md) | llama.cpp over a Unix socket with literal source tokens, or an operator-qualified compatible chat server on loopback or a private address, one shared admission lock, receipts for uncertain work, [checks before a claim](docs/adr/0069-readiness-before-claim.md) so that a refused lock, an unresolved receipt, an unusable server or an unusable evidence store costs no queued job | Runtime, model and no-forwarding facts are operator declarations. No Ollama or vLLM deployment is qualified. One host, no GPU evidence. An unresolved receipt stops local enrichment until an operator resolves it |
 | [Extraction, review and digests](docs/local-intelligence.md) | Typed proposals with exact quotations, append-only review under a [separate credential](docs/reviewer-authority.md), current accepted assertions, cited digests with coverage | Documents up to 16,000 code points. A quotation does not prove the statement. A credential does not prove human independence. No entity merging or diversity |
@@ -48,7 +48,7 @@ runbook has the full contract.
 | [Domain records](docs/domain-observations.md) | Offline observation history with separate acceptance, an [advisory envelope](docs/advisory-records.md) and an operator [KEV projection](docs/kev-advisory-projection.md) with verified evidence | No upstream vulnerability store, applicability or prioritization. No regulatory record model. Catalogue presence does not show exposure |
 | [Governed cloud](docs/cloud-routes.md) | One explicit compatible route for extraction, deny by default, per-currency reservations, uncertain-outcome tracking, operator settlement under an accounting credential, refusal of output that repeats the active credential | Provider facts are declarations. No live provider, native adapter, streaming, batch, invoice import or correction. Never a fallback for local work |
 | [Lifecycle](docs/lifecycle.md) and [recovery](docs/recovery.md) | Retention, holds, logical retirement, reviewed [orphan collection](docs/garbage-collection.md) and [SQL purge](docs/retired-record-purge.md), a private checkpoint and restore into an empty target under current policy | Purge and checkpoint stop at whole-dataset ceilings. No erasure of backups, WAL, shared containers or external copies. No point-in-time or full-host recovery |
-| [Services and health](docs/operational-profile.md) | Non-root, sandboxed systemd templates for feed and API collection, chunking, local API enrichment and health, aggregate readiness with explicit limits and a format 2 report, sanitized diagnostics, an offline [template comparison](docs/deployment.md#offline-template-comparison), an isolated [Compose core](docs/compose-core.md) test | Thresholds are operator choices. A source that only `import-text` fills counts as unobserved until it is listed as disabled. No dispatcher unit, monitoring or alert delivery, backup automation or acceptance on an operational host |
+| [Services and health](docs/operational-profile.md) | Non-root, sandboxed systemd templates for feed and API collection, chunking, local API enrichment and health, aggregate readiness with explicit limits and a format 2 report, sanitized diagnostics, an offline [template comparison](docs/deployment.md#offline-template-comparison), an isolated [Compose core](docs/compose-core.md) test | Thresholds are operator choices. A source without a collector attempt is not counted as unobserved, also when its collector has never run. No dispatcher unit, monitoring or alert delivery, backup automation or acceptance on an operational host |
 | [Build evidence](docs/build-evidence.md) and [publication](docs/publication-privacy.md) | Locked and hashed builds, tests on the exact installed wheel, signed provenance for main builds with a download check, a Python [SBOM](docs/sbom.md), reviewed licence and native-file evidence, scans of source, artifacts and commit metadata | Native, operating-system and model composition is incomplete. Redistribution is not cleared. No release exists. A clean scan does not prove anonymity |
 
 The generic worker claims only `document.accepted`. Enrichment claims only jobs of
@@ -56,8 +56,10 @@ its exactly selected generator identity. Every other kind stays queued.
 
 ## Evidence for the current code
 
-The hosted runs cover the application code and SQL of commit `87e801b0` (2026-12-25).
-They do not cover [ADR-0071](docs/adr/0071-feed-entries-and-block-breaks.md) yet.
+The hosted runs below cover commit `87e801b0` (2026-12-25) with core schema 15. They
+do not cover [ADR-0071](docs/adr/0071-feed-entries-and-block-breaks.md) to
+[ADR-0075](docs/adr/0075-holds-after-retirement-and-capacity-report.md) and core
+schema 16 yet.
 
 | Check | Commit | Run | Result |
 | --- | --- | --- | --- |
@@ -87,10 +89,7 @@ lower priority.
 
 | Backlog item | Effect |
 | --- | --- |
-| [RET-1](docs/implementation-backlog.md#ret-1-exact-identifier-search-misses-stored-identifiers) | Lexical search can miss an identifier that a long document contains, for example behind the indexed part of a partial index |
 | [EVD-1](docs/implementation-backlog.md#evd-1-one-abandoned-staging-file-stops-new-evidence) | A staging file left by a killed writer blocks new evidence and orphan collection |
-| [JOB-1](docs/implementation-backlog.md#job-1-failed-jobs-cannot-be-listed-requeued-or-acknowledged) | Failed jobs count against the health threshold until their document is retired and purged |
-| [JOB-6](docs/implementation-backlog.md#job-6-chunk-events-stay-pending) | Every processed document leaves one pending job that nothing claims. It counts towards the pending threshold in the health check until an operator cancels it, retires its document or sets a retention deadline that has already passed |
 | [REC-1](docs/implementation-backlog.md#rec-1-whole-dataset-ceilings-block-purge-and-checkpoint) | Purge and checkpoint stop working above fixed dataset sizes, without a warning. Collection history counts towards them |
 | [REC-2](docs/implementation-backlog.md#rec-2-a-retired-record-cannot-be-held) | A hold cannot protect a record that is already retired |
 

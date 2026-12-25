@@ -135,10 +135,11 @@ It claims and sends nothing, so queued jobs stay as they are.
    SQL
    ```
 
-   A failed job is not repeated. If you still want the result, enqueue its document
-   with `enrich enqueue --manifest FILE` and a new `--operation-id`. Omit
-   `--data-class` if the job has none. The failed job stays
-   [counted by health](operational-profile.md#failed-jobs).
+   A failed job is not repeated by itself. You can
+   [requeue or acknowledge](operational-profile.md#failed-jobs) it. A requeue refuses
+   `INFERENCE_OUTCOME_UNKNOWN`. In that case enqueue the document with
+   `enrich enqueue --manifest FILE` and a new `--operation-id`, and omit
+   `--data-class` if the job has none.
 
 ### Tokenization and generator identity
 

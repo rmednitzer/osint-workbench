@@ -35,6 +35,7 @@ CORE = (
     *DOMAIN_TABLES,
     "jobs",
     "job_events",
+    "job_acknowledgements",
     "chunks",
     "collection_runs",
     "enrichments",
@@ -89,6 +90,7 @@ def _history(conn):
         "migrations/013_worker_authority.sql",
         "migrations/014_domain_observations.sql",
         "migrations/015_text_storage_limits.sql",
+        "migrations/016_job_repair_search_and_purge.sql",
     ]
     expected = {
         str(i): digest(files("osint_workbench").joinpath(p).read_bytes())
@@ -346,6 +348,7 @@ PUBLISHED_PAIRS = {
     12: (5,),
     13: (5,),
     14: (5,),
+    15: (5,),
 }
 
 
@@ -416,6 +419,8 @@ def restore(
         )
         if core < 14:
             absent.update(DOMAIN_TABLES)
+        if core < 16:
+            absent.add("job_acknowledgements")
         legacy = set(names) - absent
         adopted = {
             version: _known_legacy_history(payload["migrations"], history, version)
@@ -423,9 +428,9 @@ def restore(
             for version in PUBLISHED_PAIRS
         }
         adopted_v4 = adopted[4]
-        # Core-only checkpoints shipped at 11 through 14 as well.
+        # Core-only checkpoints shipped at 11 through 15 as well.
         core_only_legacy = (
-            core in (11, 12, 13, 14)
+            core in (11, 12, 13, 14, 15)
             and profile == 0
             and "retrieval/1" not in history
             and payload["migrations"]
@@ -474,10 +479,11 @@ def restore(
                             raise WorkbenchError("RECOVERY_COLUMNS_MISMATCH")
                         row[column] = None
             # Before core 15 an item that could not be stored failed its run.
-            for row in tables["collection_runs"]:
-                if "refused_documents" in row:
-                    raise WorkbenchError("RECOVERY_COLUMNS_MISMATCH")
-                row["refused_documents"] = 0
+            if core < 15:
+                for row in tables["collection_runs"]:
+                    if "refused_documents" in row:
+                        raise WorkbenchError("RECOVERY_COLUMNS_MISMATCH")
+                    row["refused_documents"] = 0
         if adopted_v4:
             tables["collection_state"] = []
             if any("http_status" in row for row in tables["collection_runs"]):

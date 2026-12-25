@@ -103,7 +103,7 @@ infer rollback. A separate bounded historical-receipt query remains future work.
 ## Deletion closure and retained data
 
 The command removes target heads/documents/chunks, associated enrichments,
-assertions/reviews, linked jobs/events and whole immutable briefings that select
+assertions/reviews, linked jobs with their events and acknowledgements, and whole immutable briefings that select
 or cite the target. Shared briefings containing any actively held neighbour veto
 the operation; they are never silently rewritten. Shared snapshots survive when
 any other document still references them. Sources, collection runs/state, lifecycle

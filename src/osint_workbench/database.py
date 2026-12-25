@@ -13,7 +13,7 @@ from .errors import WorkbenchError
 from .evidence import EvidenceStore
 from .search import LEXICAL_CANDIDATES, NO_FILTERS, SearchFilters, validate_query
 
-SCHEMA_VERSION = 15
+SCHEMA_VERSION = 16
 LIFECYCLE_LOCK = 418287408
 MIGRATIONS = (
     "schema.sql",
@@ -31,6 +31,7 @@ MIGRATIONS = (
     "migrations/013_worker_authority.sql",
     "migrations/014_domain_observations.sql",
     "migrations/015_text_storage_limits.sql",
+    "migrations/016_job_repair_search_and_purge.sql",
 )
 
 
@@ -186,7 +187,7 @@ class Database:
             "source_status": "source_id enabled last_attempt last_success last_error freshness",
             "pipeline_status": (
                 "documents snapshots sources ready_jobs running_jobs failed_jobs "
-                "cancelled_jobs chunks partially_indexed_documents"
+                "cancelled_jobs chunks partially_indexed_documents acknowledged_failed_jobs"
             ),
             "schema_status": "version",
             "lifecycle_status": (

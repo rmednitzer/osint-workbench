@@ -8,6 +8,41 @@ from psycopg.types.json import Jsonb
 
 from .database import Database
 from .errors import WorkbenchError
+from .lifecycle import assert_document_visible
+
+MAX_LISTED = 500
+# Codes that follow from the stored job, its immutable rows or the definition that its
+# kind binds. A second run gives the same result. A code that a fixable cause can also
+# raise is left out. So are the codes that judge model output, which a second request
+# can change.
+_NEVER_SUCCEEDS = frozenset(
+    {
+        "CHUNK_DOWNSTREAM_MISMATCH",
+        "CHUNK_INTEGRITY_MISMATCH",
+        "DOCUMENT_INTEGRITY_MISMATCH",
+        "ENRICHMENT_DOCUMENT_LIMIT",
+        # The kind binds the context size, or the input limit of the route.
+        "GENERATION_CONTEXT_EXCEEDED",
+        "INCOMPATIBLE_GENERATOR",
+        "INVALID_GENERATION_INPUT",
+        "INVALID_JOB_PAYLOAD",
+        "JOB_PROVENANCE_MISMATCH",
+        "LOCAL_API_DATA_CLASS_DENIED",
+        "LOCAL_API_INPUT_LIMIT",
+        "REMOTE_DATA_CLASS_NOT_ALLOWED",
+        "REMOTE_DATA_CLASS_UNKNOWN",
+        # "enabled" is part of the route definition that the kind binds.
+        "REMOTE_ROUTE_DISABLED",
+        "REMOTE_SOVEREIGNTY_NONCONFORMING",
+        "REMOTE_SOVEREIGNTY_UNKNOWN",
+        "REMOTE_TASK_NOT_ALLOWED",
+    }
+)
+# True while the event that the acknowledgement names is the newest one of its job. A
+# row with any other event number, also a larger one, does not count.
+_ACKNOWLEDGED = """EXISTS(SELECT 1 FROM ow.job_acknowledgements a WHERE a.job_id=j.job_id
+  AND a.event_id=coalesce((SELECT max(e.event_id) FROM ow.job_events e
+                           WHERE e.job_id=j.job_id),0))"""
 
 
 def bounded_json(value: dict) -> Jsonb:
@@ -30,6 +65,11 @@ def _seconds(value):
     if type(value) is not int or not 1 <= value <= 3600:
         raise WorkbenchError("INVALID_LEASE")
     return value
+
+
+def _code(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", value):
+        raise WorkbenchError("INVALID_FAILURE_CODE")
 
 
 def _kinds(value):
@@ -151,8 +191,7 @@ class Jobs:
             return row["lease_until"]
 
     def fail(self, job_id, fence, code: str, *, retryable=True):
-        if not isinstance(code, str) or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", code):
-            raise WorkbenchError("INVALID_FAILURE_CODE")
+        _code(code)
         with self.database.connect() as conn:
             row = self.locked(conn, job_id, fence)
             retry = retryable and row["attempt"] < row["max_attempts"]
@@ -190,6 +229,119 @@ class Jobs:
                 "execution_stopped": False if running else None,
             }
 
+    def failed(self, *, kind=None, code=None, include_acknowledged=False, limit=100):
+        """List failed jobs, oldest first. Acknowledged jobs are left out by default."""
+        if type(limit) is not int or not 1 <= limit <= MAX_LISTED:
+            raise WorkbenchError("INVALID_LIST_LIMIT")
+        if kind is not None:
+            _kinds([kind])
+        if code is not None:
+            _code(code)
+        with self.database.connect() as conn:
+            rows = conn.execute(
+                "SELECT j.job_id,j.kind,j.last_error,j.attempt,j.max_attempts,j.updated_at,"  # noqa: S608
+                "j.payload->>'document_id' AS document_id,"
+                + _ACKNOWLEDGED
+                + " AS acknowledged FROM ow.jobs j WHERE j.status='failed'"
+                " AND (%s::text IS NULL OR j.kind=%s)"
+                " AND (%s::text IS NULL OR j.last_error=%s)"
+                " AND (%s OR NOT " + _ACKNOWLEDGED + ") ORDER BY j.updated_at,j.job_id LIMIT %s",
+                (kind, kind, code, code, include_acknowledged, limit + 1),
+            ).fetchall()
+        return {"jobs": rows[:limit], "truncated": len(rows) > limit}
+
+    @staticmethod
+    def _failed_row(conn, job_id, attempt):
+        """Lock a failed job. The attempt binds the command to the failure that was seen."""
+        row = conn.execute(
+            "SELECT * FROM ow.jobs WHERE job_id=%s FOR UPDATE", (_uuid(job_id),)
+        ).fetchone()
+        if row is None:
+            raise WorkbenchError("JOB_NOT_FOUND")
+        if row["status"] != "failed":
+            raise WorkbenchError("JOB_NOT_FAILED")
+        if type(attempt) is not int or row["attempt"] != attempt:
+            raise WorkbenchError("JOB_ATTEMPT_CHANGED")
+        return row
+
+    def acknowledge(self, job_id, attempt, actor, rationale):
+        """Record that an operator has handled a failure. The job stays failed."""
+        if not all(
+            isinstance(text, str) and text.strip() and len(text) <= size and "\0" not in text
+            for text, size in ((actor, 96), (rationale, 2000))
+        ):
+            raise WorkbenchError("INVALID_ACKNOWLEDGEMENT")
+        with self.database.connect() as conn:
+            row = self._failed_row(conn, job_id, attempt)
+            recorded = not conn.execute(
+                "SELECT " + _ACKNOWLEDGED + " AS yes FROM ow.jobs j WHERE j.job_id=%s",  # noqa: S608
+                (row["job_id"],),
+            ).fetchone()["yes"]
+            if recorded:
+                conn.execute(
+                    """INSERT INTO ow.job_acknowledgements(job_id,event_id,actor,rationale)
+                    SELECT %s,coalesce(max(event_id),0),%s,%s FROM ow.job_events
+                    WHERE job_id=%s""",
+                    (row["job_id"], actor, rationale, row["job_id"]),
+                )
+        return {"job_id": str(row["job_id"]), "acknowledged": True, "recorded": recorded}
+
+    def requeue(self, job_id, attempt):
+        """Return a failed job to the queue within its attempt budget.
+
+        The attempt count is kept, so a lease from before cannot act on the job and
+        the maximum still bounds all claims. Refusals name what makes a repetition
+        useless or unsafe.
+        """
+        with self.database.connect() as conn:
+            row = self._failed_row(conn, job_id, attempt)
+            kind, code = row["kind"], row["last_error"]
+            enrichment = re.fullmatch(r"document\.enrich/[0-9a-f]{64}", kind) is not None
+            document = row["payload"].get("document_id") if type(row["payload"]) is dict else None
+            if not (enrichment or kind == "document.accepted") or type(document) is not str:
+                raise WorkbenchError("JOB_KIND_NOT_REQUEUEABLE")
+            if row["attempt"] >= row["max_attempts"]:
+                raise WorkbenchError("JOB_ATTEMPTS_EXHAUSTED")
+            if code in _NEVER_SUCCEEDS:
+                raise WorkbenchError("JOB_CANNOT_SUCCEED")
+            # The local generator may still hold this request, or its receipt is resolved
+            # and the job would fail again without being sent.
+            if code == "INFERENCE_OUTCOME_UNKNOWN":
+                raise WorkbenchError("JOB_OUTCOME_UNKNOWN")
+            if enrichment:
+                # A checkpoint does not show what the dataset did after it, for example
+                # a remote request that the restored ledger does not hold.
+                if code == "RECOVERY_RECONCILIATION_REQUIRED":
+                    raise WorkbenchError("JOB_RECOVERY_UNSAFE")
+                # The same condition as the replay check of the cloud ledger.
+                if conn.execute(
+                    "SELECT 1 FROM ow.remote_operations WHERE operation_id=%s "
+                    "AND status NOT IN ('denied','released') AND settlement_basis IS NULL",
+                    (str(row["job_id"]),),
+                ).fetchone():
+                    raise WorkbenchError("JOB_REMOTE_UNSETTLED")
+            assert_document_visible(conn, document)
+            if (
+                enrichment
+                and not conn.execute(
+                    "SELECT 1 FROM ow.active_documents WHERE document_id=%s", (document,)
+                ).fetchone()
+            ):
+                raise WorkbenchError("STALE_ENRICHMENT_SOURCE")
+            conn.execute(
+                """UPDATE ow.jobs SET status='ready',last_error=NULL,fence=NULL,
+                lease_until=NULL,available_at=clock_timestamp(),updated_at=clock_timestamp()
+                WHERE job_id=%s""",
+                (row["job_id"],),
+            )
+            self.event(conn, row | {"fence": None}, "requeued", code)
+        return {
+            "job_id": str(row["job_id"]),
+            "status": "ready",
+            "attempt": row["attempt"],
+            "max_attempts": row["max_attempts"],
+        }
+
     def inspect(self, job_id):
         with self.database.connect() as conn:
             row = conn.execute(
@@ -202,6 +354,11 @@ class Jobs:
             row["events"] = conn.execute(
                 """SELECT event_id,attempt,event,code,recorded_at FROM ow.job_events
                 WHERE job_id=%s ORDER BY event_id LIMIT 1000""",
+                (_uuid(job_id),),
+            ).fetchall()
+            row["acknowledgements"] = conn.execute(
+                """SELECT event_id,actor,rationale,database_principal,acknowledged_at
+                FROM ow.job_acknowledgements WHERE job_id=%s ORDER BY event_id LIMIT 1000""",
                 (_uuid(job_id),),
             ).fetchall()
             return row
