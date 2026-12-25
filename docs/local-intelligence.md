@@ -179,8 +179,18 @@ Claims preserve asserted, negated or uncertain polarity. Quotations are located 
 Unicode coordinates; the actual source slice is stored. Schema or evidence failure rejects the
 whole operation rather than accepting a valid prefix. Quotation location allows case-folding and
 inter-token whitespace differences, then stores the actual original slice; it selects the first
-matching occurrence, not an independently disambiguated mention. An empty claims list is visible
-abstention. A failed/cancelled job is not silently restarted: an operator can enqueue a new
+matching occurrence that does not begin or end inside an identifier, else the first one. That is
+not an independently disambiguated mention.
+
+Each number, date, version and identifier in the subject, object and statement must occur as a
+whole token in the quotation ([ADR-0079](adr/0079-numbers-in-the-quotation.md)). Otherwise the
+job fails with `CLAIM_NUMBER_NOT_QUOTED` and stores nothing. "1.2" does not match "1.2.3", a
+reformatted date does not match, and a quotation that cuts an identifier does not hold its part.
+A claim that names 4.2.10 is also refused when the source writes `v4.2.10`.
+The check does not show that a number belongs to the right product. Proposals stored by an
+earlier version were not checked: compare their numbers in the review.
+
+An empty claims list is visible abstention. A failed/cancelled job is not silently restarted: an operator can enqueue a new
 intentional `--operation-id`, preserving the prior operation and its outcome. Reusing an
 operation ID is idempotent. Enqueue reports the atomic stored `job_status`,
 `enqueue_effect` and `requeued=false`; `terminal_preserved` explicitly means no
@@ -214,7 +224,7 @@ or evidence store maintenance and an unclassified worker fault
 (`ENRICHMENT_BACKEND_FAILURE`). If one of them keeps a finished answer from being
 stored, a later attempt requests it again. Refusals of the job itself are terminal, for
 example `GENERATION_CONTEXT_EXCEEDED` for a document that does not fit,
-`INVALID_MODEL_RESULT` and a missing evidence object while the store still supplies
+`INVALID_MODEL_RESULT`, `CLAIM_NUMBER_NOT_QUOTED` and a missing evidence object while the store still supplies
 another text.
 
 A matching quotation proves its location, not truth or semantic entailment. Model proposals stay
@@ -232,7 +242,7 @@ reads use `ontology_version=assertion-proposals/2` and
 `entity_resolution=not-performed`. The `subject_label_binding_id` and
 `object_label_binding_id` hashes bind the proposal label and its role to the
 source document and supporting quotation span. Labels need not occur in that
-span: these are neither label-specific coordinates nor resolved entity IDs.
+span, except for their numbers and identifiers: these are neither label-specific coordinates nor resolved entity IDs.
 The v2 contract replaces misleading v1 mention fields; see
 [client migration](mcp-read-contract.md#assertion-label-bindings) and
 [ADR-0051](adr/0051-honest-assertion-label-bindings.md). Alias, merge and contradiction workflows

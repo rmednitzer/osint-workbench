@@ -1302,14 +1302,14 @@ This refines the private recovery controls under SC3 and SC4
 ## Accepted quality targets (2026-12-25)
 
 This refines CA14 (activate a model, prompt or retrieval configuration) and C15 under SC2
-and SC5 ([ADR-0076](../adr/0076-quality-targets.md)). These constraints are accepted, not
-implemented. Until they are, no model is adopted.
+and SC5 ([ADR-0076](../adr/0076-quality-targets.md)). These constraints are accepted. Only the
+refusal in C150 is implemented. Until all are, no model is adopted.
 
 | Unsafe action | Hazard and constraint | Scenario and state |
 | --- | --- | --- |
 | U148: CA14/P: adopt on pooled, public or incomplete results, or after a target was lowered to fit a result | H2,H5; C148 judge each language alone, treat a missing population as a failure and fix targets and case digests before the first run | A good English result hides a German failure. Scorers and ledger: BRF-6 |
 | U149: CA14/P or T: tune on held-out cases, or repeat runs until one passes | H5; C149 keep the cases outside Git and away from agent sessions, allow three listed runs per set and then retire it | A threshold is fitted to an inspected failure. Custody is a procedure of the owner; no code enforces it |
-| U150: CA14/P: adopt a generator that states a contradiction, an invented identifier or a wrong entity with a real quotation | H2; C150 no critical claim in 150 documents per language, refusal of an identifier or number that is not in the quotation, and human review | A reader trusts a false version number because the citation opens. Refusal: ENR-8 |
+| U150: CA14/P: adopt a generator that states a contradiction, an invented identifier or a wrong entity with a real quotation | H2; C150 no critical claim in 150 documents per language, refusal of an identifier or number that is not in the quotation, and human review | A reader trusts a false version number because the citation opens. The refusal is built ([ADR-0079](../adr/0079-numbers-in-the-quotation.md)): `tests/test_core.py`, `tests/test_intelligence.py`. The 150 documents are not measured |
 | U151: CA14/P: adopt retrieval that misses an exact identifier or answers a question without an answer | H2; C151 find all 150 exact identifiers and abstain on at least 90% of unanswerable queries, per language | An empty result for a CVE reads as not affected. Answerability rule: RET-9 |
 
 None in 150 shows a rate below 1.98% if documents are independent. It does not show zero.

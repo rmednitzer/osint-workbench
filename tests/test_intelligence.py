@@ -230,6 +230,74 @@ def test_invalid_models_accept_no_partial_assertions(databases, tmp_path, claims
         assert len(generator.calls) == 1
 
 
+NUMBERED = "Example Server 4.2.10 is affected by CVE-2026-12345. A fix is due on 3 January 2027."
+
+
+def numbered(**change):
+    return {
+        "subject": "Example Server 4.2.10",
+        "predicate": "affects",
+        "object": "cve\u20112026\u201112345",
+        "statement": "CVE-2026-12345 affects Example Server 4.2.10.",
+        "polarity": "asserted",
+        "quote": "Example Server 4.2.10 is affected by CVE-2026-12345.",
+        **change,
+    }
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"subject": "Example Server 4.2"},
+        {"object": "CVE-2026-99999"},
+        {"statement": "It is affected since 2025."},
+        {"statement": "It is affected since 2027."},
+        {"object": "a flaw", "statement": "Due 2027-01-03.", "quote": "due on 3 January 2027"},
+        {
+            "subject": "Example Server",
+            "object": "CVE-2026-1234",
+            "statement": "It is affected.",
+            "quote": "affected by CVE-2026-1234",
+        },
+    ],
+    ids=[
+        "subject",
+        "object",
+        "statement",
+        "elsewhere-in-source",
+        "reformatted-date",
+        "cut-quotation",
+    ],
+)
+def test_claim_with_a_number_outside_its_quotation_fails_the_whole_job(databases, tmp_path, bad):
+    writer, reader, roles = databases
+    store = EvidenceStore(tmp_path / "objects")
+    doc = writer.ingest(
+        DocumentInput(source_id="fixture", external_id="one", title="Synthetic", text=NUMBERED),
+        NUMBERED.encode(),
+        store,
+    )
+    generator = FixtureGenerator([numbered(), numbered(**bad)])
+    intel.enqueue(writer, generator, doc)
+    result = intel.enrich_once(writer, store, generator)
+    assert result == {"status": "failed", "error": "CLAIM_NUMBER_NOT_QUOTED"}
+    # No valid part is kept, and the same model is not asked again.
+    assert intel.assertions(reader)["results"] == []
+    with psycopg.connect(roles["admin"]) as conn:
+        assert conn.execute("SELECT count(*) FROM ow.enrichments").fetchone()[0] == 0
+        job = "SELECT status,attempt FROM ow.jobs WHERE last_error='CLAIM_NUMBER_NOT_QUOTED'"
+        assert conn.execute(job).fetchall() == [("failed", 1)]
+    assert intel.enrich_once(writer, store, generator)["status"] == "idle"
+    assert len(generator.calls) == 1
+
+    # A new operation with only the supported claim is accepted unchanged.
+    accepted = FixtureGenerator([numbered()])
+    intel.enqueue(writer, accepted, doc, "second")
+    assert intel.enrich_once(writer, store, accepted)["status"] == "proposed"
+    [row] = intel.assertions(reader)["results"]
+    assert (row["object"], row["quote"]) == (numbered()["object"], numbered()["quote"])
+
+
 def test_abstention_and_cancelled_completion_are_distinct(databases, tmp_path):
     writer, reader, roles, store, doc = setup(databases, tmp_path)
     generator = FixtureGenerator([])

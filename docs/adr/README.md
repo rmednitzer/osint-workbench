@@ -88,6 +88,7 @@ the exact relation.
 | [0073](0073-staging-file-quarantine.md) | Clear abandoned staging files under exclusive store admission | ACCEPTED for the local evidence store |  |
 | [0074](0074-job-repair.md) | Repair failed jobs, and count only unfinished work | ACCEPTED |  |
 | [0075](0075-holds-after-retirement-and-capacity-report.md) | Hold retired records and report usage against the dataset ceilings | ACCEPTED for the reference lifecycle and diagnostics |  |
-| [0076](0076-quality-targets.md) | Numeric quality targets before candidate evaluation | ACCEPTED as targets; no candidate has been measured |  |
+| [0076](0076-quality-targets.md) | Numeric quality targets before candidate evaluation | ACCEPTED as targets; no candidate has been measured | [0079](0079-numbers-in-the-quotation.md) |
 | [0077](0077-closure-purge-and-run-history-pruning.md) | Purge reads only its target, and run history can be pruned | ACCEPTED for the reference maintenance commands |  |
 | [0078](0078-streamed-checkpoints.md) | Checkpoints are written and read as a stream | ACCEPTED for the reference recovery commands |  |
+| [0079](0079-numbers-in-the-quotation.md) | Refuse a claim whose number is not in its quotation | ACCEPTED for proposals of every generator route |  |

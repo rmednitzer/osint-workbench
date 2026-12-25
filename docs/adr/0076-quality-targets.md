@@ -283,3 +283,6 @@ Open work is in the [backlog](../implementation-backlog.md#briefings-and-quality
 held-out cases (BRF-2), the scorers and the run ledger (BRF-6), and the refusal (ENR-8).
 The limits are in the [STPA](../assurance/stpa.md#accepted-quality-targets-2026-12-25) and in
 E24, E27 and E29 of the [verification plan](../testing/verification-plan.md).
+
+Successor note (2026-12-25): [ADR-0079](0079-numbers-in-the-quotation.md) builds the refusal
+of section 2 and defines its token rule. That closes ENR-8.

@@ -1,5 +1,6 @@
 import hashlib
 import re
+import unicodedata
 from html.parser import HTMLParser
 
 from .errors import WorkbenchError
@@ -49,6 +50,9 @@ def html_text(value: str) -> str:
     return "\n".join(line.strip() for line in "".join(parser.parts).splitlines() if line.strip())
 
 
+_JOIN = r"[.\-:+~\u2010-\u2015\u2212]"
+
+
 def evidence_span(text: str, proposed_quote: str) -> tuple[int, int, str]:
     """Return original-code-point offsets and the actual original quotation.
 
@@ -65,7 +69,9 @@ def evidence_span(text: str, proposed_quote: str) -> tuple[int, int, str]:
         origins.extend([index] * len(part))
     haystack = "".join(folded)
     pattern = r"\s+".join(re.escape(token.casefold()) for token in proposed_quote.split())
-    match = re.search(pattern, haystack)
+    # Prefer an occurrence that does not begin or end inside an identifier or version.
+    whole = rf"(?<!\w)(?<!\w{_JOIN})(?:{pattern})(?!{_JOIN}?\w)"
+    match = re.search(whole, haystack) or re.search(pattern, haystack)
     if not match:
         raise WorkbenchError("EVIDENCE_NOT_FOUND")
     # Reject a match cutting through an expansion (e.g. one 's' within 'ß').
@@ -75,6 +81,63 @@ def evidence_span(text: str, proposed_quote: str) -> tuple[int, int, str]:
         raise WorkbenchError("EVIDENCE_NOT_FOUND")
     start, end = origins[match.start()], origins[match.end() - 1] + 1
     return start, end, text[start:end]
+
+
+# Letters and digits, with the characters that join the parts of a version, date, address
+# or identifier. Some join only two digits, so "nginx/1.25" has two parts. An address can
+# begin with "::".
+_TOKEN = re.compile(r"(?:(?<!\w)::)?\w+(?:(?:::|[.\-:+~]|(?<=\d)[,/'\u2019](?=\d))\w+)*")
+_DASHES = re.compile("[\u2012-\u2015\u2212]")
+# NFKC would join these to a digit beside them: "10\u00b2" is not "102".
+_SEPARATE_FORMS = ("<super>", "<sub>", "<fraction>", "<circle>", "<compat>", "<square>")
+
+
+def _numeric_tokens(value: str) -> set[str]:
+    parts: list[str] = []
+    previous, previous_form = "", False
+    for char in value:
+        category = unicodedata.category(char)
+        # Drop what a reader does not see, and a mark on a digit: they split a number that
+        # still looks like one. A mark on a letter can be a part of that letter.
+        if (
+            category == "Cf"
+            or (category == "Cc" and not char.isspace())
+            or (
+                category in ("Mn", "Me") and (previous.isdigit() or not unicodedata.combining(char))
+            )
+        ):
+            continue
+        form = unicodedata.decomposition(char).startswith(_SEPARATE_FORMS)
+        if (form and previous.isdigit()) or (previous_form and char.isdigit()):
+            parts.append(" ")
+        parts.append(char)
+        previous, previous_form = char, form
+    value = unicodedata.normalize("NFKC", "".join(parts))
+    value = unicodedata.normalize("NFKC", value.casefold())
+    # U+2010 is a hyphen by name. NFKC also maps the non-breaking hyphen to it.
+    tokens = _TOKEN.findall(value.replace("\u2010", "-"))
+    return {token for token in tokens if any(char.isdigit() for char in token)}
+
+
+def _quoted_tokens(value: str) -> set[str]:
+    # In a source a dash can be a hyphen of an identifier or the "to" of a range.
+    return _numeric_tokens(_DASHES.sub("-", value)) | _numeric_tokens(value)
+
+
+def numbers_quoted(text: str, start: int, end: int, values: list[str]) -> bool:
+    """Whether text[start:end] holds each number, date, version and identifier of values.
+
+    It compares whole tokens, so "1.2" is not in "1.2.3". A quotation can begin or end
+    inside a token of the text. Such a part does not count: it names something that the
+    source does not. This shows that a token occurs, not that it supports the claim.
+    """
+    left, right = start, end
+    while left and not text[left - 1].isspace():
+        left -= 1
+    while right < len(text) and not text[right].isspace():
+        right += 1
+    quoted = _quoted_tokens(text[start:end]) & _quoted_tokens(text[left:right])
+    return all(_numeric_tokens(_DASHES.sub("-", value)) <= quoted for value in values)
 
 
 def chunks(text: str, size: int = 1800, overlap: int = 150) -> list[dict]:

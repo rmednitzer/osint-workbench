@@ -19,7 +19,7 @@ from .jobs import Jobs
 from .lifecycle import assert_document_visible
 from .local_api import LocalApiGenerator
 from .local_generation import LocalGenerator
-from .text import digest, evidence_span
+from .text import digest, evidence_span, numbers_quoted
 
 PROMPT_VERSION: Final = "assertion-proposals/1"
 # So many documents in a row without evidence are a fault of the store.
@@ -240,6 +240,11 @@ def _process(db, store, generator, jobs, job, generate, held, read_by, *, local)
             ):
                 raise WorkbenchError("INVALID_MODEL_RESULT")
             start, end, literal = evidence_span(text, proposal.quote)
+            # A real quotation makes an invented version or identifier look checked.
+            if not numbers_quoted(
+                text, start, end, [proposal.subject, proposal.object, proposal.statement]
+            ):
+                raise WorkbenchError("CLAIM_NUMBER_NOT_QUOTED")
             row = {
                 **proposal.model_dump(),
                 "start_offset": start,

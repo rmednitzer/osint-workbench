@@ -362,3 +362,10 @@ Added after the audit. The text above is unchanged.
   BRF-1. Nothing is measured against them yet. The code that ADR-0076 asks for has its own
   items: the refusal of an identifier that is not in the quotation (ENR-8) and the scorers
   with a run ledger (BRF-6).
+
+## Fifth successor note (2026-12-25)
+
+- [ADR-0079](../adr/0079-numbers-in-the-quotation.md) closes ENR-8. A claim is refused when a
+  number or identifier in it is not a whole token of its quotation. The work also found and
+  closed a second way in: a quotation could be cut inside an identifier. ENR-9 is new: the rule also
+  refuses a number copied out of a longer token. The hosted runs do not cover this change yet.
