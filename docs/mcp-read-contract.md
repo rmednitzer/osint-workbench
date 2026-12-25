@@ -234,9 +234,10 @@ it in parts. A single word of more than 2,047 bytes is never indexed or counted.
 Angle brackets are punctuation like any other. The words of a literal `<script>` in a
 report are indexed, and a query can contain it.
 
-Feed text extraction can also join an identifier to the word before it, for example
-in a table or after a heading. Static HTML extraction does so in a definition list.
-The identifier is then not found either. See
+Both text extractors end a line at every block element, so an identifier in a table cell
+or behind a heading stands alone. Two cases remain in which it is joined to the word
+before it and is not found: the obsolete `xmp` and `plaintext` in a feed description, and
+items that were stored before core 16 and that their source no longer publishes. See
 [feed text](scheduled-acquisition.md) and [static HTML](static-html-acquisition.md).
 
 In hybrid search these rules and operators apply to the lexical candidates only.

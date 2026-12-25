@@ -215,7 +215,8 @@ Collection runs of the histories before core 15 get a refused-item count of 0. B
 core 15 an item that could not be stored failed its run.
 
 Before core 16 a `document.chunked` row was stored as unfinished work. Restore stores
-it as `succeeded`. Other ready and running jobs become failed with
+it as `succeeded` and keeps its event history as it was, so that history can end with a
+claim or a failure. Other ready and running jobs become failed with
 `RECOVERY_RECONCILIATION_REQUIRED`. [Repair them](operational-profile.md#failed-jobs):
 chunk jobs can be requeued, enrichment jobs cannot. Current checkpoints keep
 acknowledgements.

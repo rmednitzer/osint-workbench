@@ -213,7 +213,7 @@ def main():
     purge.add_argument("--actor")
     purge.add_argument("--rationale")
     purge.add_argument("--sha256")
-    runs = sub.add_parser("runs")
+    runs = sub.add_parser("runs", help="Prune old collection runs after a preview")
     runs.add_argument("action", choices=["plan", "apply"])
     runs.add_argument("--older-than-days", type=int)
     runs.add_argument("--cutoff")

@@ -263,7 +263,7 @@ scenarios that a workstream owns.
 | OPS-6 | P3, L | No metrics exposition, dashboard, alert rules, monitoring route, capacity baseline, mixed workload or target-host recovery | R50, E14, E15, E46: metrics with bounded labels, an example dashboard and alert rules for failures of enabled profiles, operator thresholds, verified alert delivery, sustained load and recovery with representative queries |
 | OPS-7 | P3, M | Privileged acceptance runs only on hosted runners | R17: a portable disposable-host harness gives the same result |
 | OPS-8 | P3, L | Collection, chunking, health and local enrichment have templates. Dispatch and downstream consumers do not | Dispatch (CLD-3) and any downstream consumer each have a template with service acceptance, or a recorded decision that the profile runs without one. E01: a clean host reaches a working supported profile from the documentation alone |
-| OPS-11 | P3, S | 32 of the 34 CLI subcommands have no help text. `--help` lists them by name only | Every subcommand has a one-line help text, and a test fails for one without it |
+| OPS-11 | P3, S | 32 of the 36 CLI subcommands have no help text. `--help` lists them by name only | Every subcommand has a one-line help text, and a test fails for one without it |
 
 ### Secure development and release
 

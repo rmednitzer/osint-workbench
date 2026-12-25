@@ -143,6 +143,7 @@ show that any requirement is met.
 | [ADR-0070](../adr/0070-text-storage-limits.md) | R10, R15, R49 | Full-text index of bounded size and time, refusal of single items, upgrade and restore |
 | [ADR-0071](../adr/0071-feed-entries-and-block-breaks.md) | R04, R10, R15 | Incomplete feed entries, line breaks at block elements and new extractor labels |
 | [ADR-0072](../adr/0072-identifier-search.md) | R10, R31 | Identifier search in long documents |
+| [ADR-0073](../adr/0073-staging-file-quarantine.md) | R15 | Journaled quarantine of the staging files that a killed writer left |
 | [ADR-0074](../adr/0074-job-repair.md) | R34, R49, R50 | Listing, acknowledgement and requeue of failed jobs, chunk events, health counts |
 | [ADR-0075](../adr/0075-holds-after-retirement-and-capacity-report.md) | R50, R54 | Holds on retired records until their purge, capacity report |
 | [ADR-0077](../adr/0077-closure-purge-and-run-history-pruning.md) | R54 | Purge of one item without a dataset ceiling, operator pruning of run history |

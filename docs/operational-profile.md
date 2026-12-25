@@ -121,9 +121,9 @@ The row sum contains these rows that the reader may count:
 - the policy history: its events, active holds, tombstones and the lifecycle items of
   visible heads and retired records, and the control row.
 
-It leaves out briefings, collection runs and their state, finished jobs, job events,
-reviews, ledger attempts, domain history and released holds. The metadata bytes are those
-of visible document and chunk text. `gc_references` and the lower bound of
+It leaves out briefings, collection runs and their state, finished jobs, job events and
+acknowledgements, reviews, ledger attempts, domain history and released holds. The metadata
+bytes are those of visible document and chunk text. `gc_references` and the lower bound of
 `checkpoint_object_bytes` come from at most 10,001 visible snapshots, so the report cannot
 show that `gc_references` passes its limit. Collection runs grow with every tick until an
 operator [prunes them](lifecycle.md#prune-collection-run-history). So:

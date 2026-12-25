@@ -141,15 +141,6 @@ competing records and reviewers, incomplete or failed checks, removals,
 credential separation, retirement, purge and checkpoint restore. Format-specific
 parsers, regulatory semantics and publication receipts stay open.
 
-### Purge of one item and run history pruning
-
-[ADR-0077](../adr/0077-closure-purge-and-run-history-pruning.md) maps to subsets of E39
-and E48. `tests/test_record_purge.py` and `tests/test_collection_history.py` cover a corpus
-above the old limits, the remaining limits, stale plans, references outside the deleted
-rows, pruning in bounded steps, pruning authority, kept evidence references and an index for
-every foreign key that a purge delete checks. Copy expiry, erasure and large-corpus
-checkpoints stay open.
-
 ### Readiness before a local enrichment claim
 
 [ADR-0069](../adr/0069-readiness-before-claim.md) maps to subsets of E25, E26 and
@@ -169,14 +160,27 @@ literal tags, the items behind a refused one, and slow and dense texts under the
 statement timeout. It also covers the refusal count of a failed run, the upgrade from core
 14 and restored checkpoints, one of them with a login that has only table rights.
 `tests/test_api_parser.py` separates a defect of one item from a defect of its page.
-Identifiers in long documents, real sources and the upgrade of a large table stay open.
+Real sources and the upgrade of a large table stay open.
 
-## Feed entries and line breaks (ADR-0071)
+### Feed entries and line breaks
 
 [ADR-0071](../adr/0071-feed-entries-and-block-breaks.md) maps to subsets of E03, E04,
 E05 and E10. `tests/test_feed_extraction.py` covers incomplete feed entries, block
 elements in both extractors and two collections across new extractor labels. Real feeds
-stay unproved, and the hosted runs do not cover this change yet.
+stay open.
+
+### Identifier search
+
+[ADR-0072](../adr/0072-identifier-search.md) maps to subsets of E04 and E13.
+`tests/test_search_rules.py` covers identifier and documented lexical rules with the
+reader login, the token-budget refusals and the upgrade from core 15. The search time in
+a large corpus stays open.
+
+### Abandoned staging files
+
+[ADR-0073](../adr/0073-staging-file-quarantine.md) maps to a subset of E06.
+`tests/test_staging_quarantine.py` kills a writer before and after the object link, and
+the quarantine command around each of its steps. A power loss stays open.
 
 ### Job repair
 
@@ -184,12 +188,24 @@ stay unproved, and the hosted runs do not cover this change yet.
 `tests/test_job_repair.py` covers listing, acknowledgement, fenced requeue, its
 refusals and denials, chunk events, purge, the upgrade from core 15 and restored
 checkpoints. A repair under an installed unit and a real remote provider stay open.
-[ADR-0072](../adr/0072-identifier-search.md) maps to subsets of E04 and E13.
-`tests/test_search_rules.py` covers identifier and documented lexical rules with the
-reader login, the token-budget refusals and the upgrade from core 15.
-[ADR-0073](../adr/0073-staging-file-quarantine.md) maps to subsets of E06: a writer
-killed before and after the object link, and the quarantine command killed around each
-of its steps. It does not cover power loss.
+
+### Holds after retirement and capacity report
+
+[ADR-0075](../adr/0075-holds-after-retirement-and-capacity-report.md) maps to subsets of
+E13, E46 and E48. `tests/test_record_purge.py` covers a hold on a retired record before and
+after a plan, its race with a purge and restores under a newer policy.
+`tests/test_diagnostics.py` compares the reported bounds with a checkpoint, fails and
+blocks single counts, and places a hold while a report counts. Alerts and the growth of a
+real installation stay open.
+
+### Purge of one item and run history pruning
+
+[ADR-0077](../adr/0077-closure-purge-and-run-history-pruning.md) maps to subsets of E39
+and E48. `tests/test_record_purge.py` and `tests/test_collection_history.py` cover a corpus
+above the old limits, the remaining limits, stale plans, references outside the deleted
+rows, pruning in bounded steps, pruning authority, kept evidence references and an index for
+every foreign key that a purge delete checks. Copy expiry, erasure and large-corpus
+checkpoints stay open.
 
 ## Test strata and proof limits
 
