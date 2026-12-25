@@ -50,6 +50,7 @@ visible and give no role more authority over the index.
 | Store words without positions | Rejected. Phrases and hyphenated identifiers need positions, and long text in some scripts would still exceed the limit |
 | Several index rows for one document | Left to RET-1, which has to choose how long texts are indexed. It changes search, purge and recovery |
 | An ordinary column filled by a trigger | Rejected. It would be stored data: part of every checkpoint, and tied to the text only by the trigger |
+| Let only the roles that insert documents execute the index function | Rejected. The function reads no table, so this would protect nothing. It stopped a restore with a login that has only table rights, as in the [container profile](../compose-core.md) |
 | Index as much text as fits, in bounded time, and refuse an item alone only if no document can hold it | Selected |
 
 ## Decision
@@ -98,9 +99,10 @@ visible and give no role more authority over the index.
    unready.
 
 This refines the page rule of [ADR-0046](0046-authenticated-api-acquisition.md). The core
-schema becomes 15. The two roles that insert documents, `ow_writer` and `ow_collector`,
-may execute the function. `ow_collector` may read and update the new count, which the
-table grants of `ow_writer` cover already. Readers see one more aggregate count.
+schema becomes 15. Every role may execute the function, like the built-in one that it
+replaces. It has only the rights of its caller, so the table grants alone decide who can
+insert a document. `ow_collector` may read and update the new count, which the table
+grants of `ow_writer` cover already. Readers see one more aggregate count.
 
 ## Consequences and rollback
 
@@ -140,9 +142,9 @@ have the same words as under the previous expression. Items behind a refused one
 behind a hex dump must be accepted. The statement timeout of the application applies to
 hex dumps, path marks and unclosed comments of 1,000,000 characters and to the densest
 text with the longest title. The file also covers the refusal count of a failed run, the
-function rights, the upgrade from core 14 and the restore of core 14 and core 15
-checkpoints. `tests/test_api_parser.py` separates a defect of one item from a defect of
-the page.
+upgrade from core 14 and the restore of core 14 and core 15 checkpoints, one of them with
+a login that has only table rights. `tests/test_api_parser.py` separates a defect of one
+item from a defect of the page.
 
 One comparison before the commit is not part of the repository. In seven locale
 configurations, 42,321 random texts had the same words as under the previous expression

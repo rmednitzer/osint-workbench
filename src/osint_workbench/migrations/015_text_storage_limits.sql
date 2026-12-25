@@ -51,9 +51,10 @@ BEGIN
     IF partial THEN RETURN vector; END IF;
     RETURN ts_delete(vector, 'partial index');
 END $$;
-REVOKE ALL ON FUNCTION ow.document_search_vector(text,text) FROM PUBLIC;
--- Only the roles that insert documents evaluate the generated column.
-GRANT EXECUTE ON FUNCTION ow.document_search_vector(text,text) TO ow_writer,ow_collector;
+-- Every role may execute the function, like the built-in one that it replaces. It reads
+-- no table and has only the rights of its caller, so the table grants alone decide who
+-- can insert a document. That includes a restore login that does not own the schema.
+
 -- This rewrites the table and removes the statistics of the column.
 ALTER TABLE ow.documents ALTER COLUMN search_vector
     SET EXPRESSION AS (ow.document_search_vector(title,body));

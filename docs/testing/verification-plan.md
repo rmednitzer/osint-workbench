@@ -157,10 +157,10 @@ E25, fairness between generators and the behaviour of real inference servers sta
 `tests/test_text_storage_limits.py` runs import, feed, HTML and API acquisition with the
 actual logins. It covers the words at a cut, at the end of the indexed part and behind it,
 literal tags, the items behind a refused one, and slow and dense texts under the
-statement timeout. It also covers the refusal count of a failed run, the function rights,
-the upgrade from core 14 and restored checkpoints. `tests/test_api_parser.py` separates a
-defect of one item from a defect of its page. Identifiers in long documents, real sources
-and the upgrade of a large table stay open.
+statement timeout. It also covers the refusal count of a failed run, the upgrade from core
+14 and restored checkpoints, one of them with a login that has only table rights.
+`tests/test_api_parser.py` separates a defect of one item from a defect of its page.
+Identifiers in long documents, real sources and the upgrade of a large table stay open.
 
 ## Test strata and proof limits
 

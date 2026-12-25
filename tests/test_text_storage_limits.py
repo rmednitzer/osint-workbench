@@ -242,20 +242,6 @@ def test_index_misses_no_word_without_the_mark_and_needs_bounded_time(databases)
 
 
 @pytest.mark.integration
-def test_index_function_belongs_to_document_writers(roles):
-    with psycopg.connect(roles["admin"]) as conn:
-        allowed = {
-            name
-            for name in set(roles) - {"admin"}
-            if conn.execute(
-                "SELECT has_function_privilege(%s,%s,'EXECUTE')",
-                ("ow_test_" + name, "ow.document_search_vector(text,text)"),
-            ).fetchone()[0]
-        }
-        assert allowed == {"writer", "collector"}
-
-
-@pytest.mark.integration
 def test_core14_upgrade_keeps_vectors_and_restores_statistics(roles, tmp_path):
     with isolated(roles, retrieval=False) as target:
         with psycopg.connect(target["admin"]) as conn:
@@ -315,6 +301,12 @@ def test_restore_rebuilds_the_partial_index_and_keeps_the_refusal_count(
             with pytest.raises(WorkbenchError, match="^RECOVERY_COLUMNS_MISMATCH$"):
                 recovery.restore(admin, path, sha, root, **policy)
             return
+        if origin == "current":
+            # Table rights suffice, as for the restore login of the container profile.
+            with psycopg.connect(target["admin"]) as conn:
+                for right in ("USAGE ON", "ALL ON ALL TABLES IN", "ALL ON ALL SEQUENCES IN"):
+                    conn.execute(f"GRANT {right} SCHEMA ow TO ow_test_lifecycle")
+            admin = Database(target["lifecycle"])
         result = recovery.restore(admin, path, sha, root, **policy)
         assert result["adopted_core_v14"] is (origin == "core-14")
         assert [row[2] for row in runs(target)] == [0 if origin == "core-14" else 1]
