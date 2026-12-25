@@ -145,3 +145,4 @@ show that any requirement is met.
 | [ADR-0072](../adr/0072-identifier-search.md) | R10, R31 | Identifier search in long documents |
 | [ADR-0074](../adr/0074-job-repair.md) | R34, R49, R50 | Listing, acknowledgement and requeue of failed jobs, chunk events, health counts |
 | [ADR-0075](../adr/0075-holds-after-retirement-and-capacity-report.md) | R50, R54 | Holds on retired records until their purge, capacity report |
+| [ADR-0077](../adr/0077-closure-purge-and-run-history-pruning.md) | R54 | Purge of one item without a dataset ceiling, operator pruning of run history |

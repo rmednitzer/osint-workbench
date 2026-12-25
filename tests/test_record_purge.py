@@ -962,7 +962,7 @@ def test_post_purge_checkpoint_restores_but_older_data_cannot_be_reintroduced(co
 
 
 @pytest.mark.parametrize(
-    "version,profile", [(6, 2), (7, 3), (8, 3), (8, 4), (9, 4), (10, 4), (11, 4)]
+    "version,profile", [(6, 2), (7, 3), (8, 3), (8, 4), (9, 4), (10, 4), (11, 4), (15, 5)]
 )
 def test_known_core_checkpoint_adopts_into_current_schema(
     context, destination, encoder_bundle, version, profile
@@ -1102,3 +1102,310 @@ def test_profile3_purge_event_counts_remain_valid():
     for counts in ({**current, "unknown": 0}, {k: v for k, v in historical.items() if k != "jobs"}):
         with pytest.raises(ValueError):
             lifecycle.PurgeResult.model_validate_json(recovery._json({**base, "counts": counts}))
+
+
+BULK = """
+WITH n AS (SELECT i,
+  encode(sha256(convert_to(%(tag)s||'-k'||(i %% %(keys)s),'UTF8')),'hex') AS k,
+  encode(sha256(convert_to(%(tag)s||'-s'||i,'UTF8')),'hex') AS s,
+  encode(sha256(convert_to(%(tag)s||'-d'||i,'UTF8')),'hex') AS d
+  FROM generate_series(1,%(count)s) i),
+item AS (INSERT INTO ow.lifecycle_items(source_id,external_key)
+  SELECT DISTINCT 'fixture',k FROM n ON CONFLICT DO NOTHING),
+snap AS (INSERT INTO ow.snapshots(snapshot_id,source_id,raw_sha256,text_sha256,extractor)
+  SELECT s,'fixture',s,s,'text/1' FROM n),
+doc AS (INSERT INTO ow.documents(document_id,source_id,external_key,snapshot_id,title,body)
+  SELECT d,'fixture',k,s,'bulk','bulk' FROM n),
+job AS (INSERT INTO ow.jobs(job_id,kind,dedup_key,payload,status)
+  SELECT gen_random_uuid(),'document.accepted',d,jsonb_build_object('document_id',d),'succeeded'
+  FROM n RETURNING job_id)
+INSERT INTO ow.job_events(job_id,attempt,event)
+  SELECT job_id,1,e FROM job CROSS JOIN (VALUES ('claimed'),('succeeded')) x(e)
+"""
+
+
+def bulk(context, tag, count, *, keys=None):
+    """Documents with a snapshot, a job and two events, made on the server."""
+    with context["admin"].connect() as conn:
+        conn.execute(BULK, {"tag": tag, "count": count, "keys": keys or count + 1})
+
+
+def collection_run(context, raw=b"unrelated feed"):
+    with context["admin"].connect() as conn:
+        conn.execute(
+            "INSERT INTO ow.collection_runs(run_id,source_id,status,raw_sha256) "
+            "VALUES (%s,'fixture','succeeded',%s)",
+            (uuid.uuid4(), digest(raw)),
+        )
+
+
+def briefing(context, document):
+    """A supported briefing without accepted assertions that selects one document."""
+    content = {
+        "schema_version": 1,
+        "kind": "reviewed_assertion_digest",
+        "corpus_cutoff": "2026-01-01T00:00:00+00:00",
+        "selected_documents": [document],
+        "items": [],
+        "diversity": "not_assessed",
+        "degraded": True,
+        "omission_reason": "no_reviewed_assertions",
+    }
+    with context["admin"].connect() as conn:
+        conn.execute(
+            "INSERT INTO ow.briefings(briefing_id,content) VALUES (%s,%s)",
+            (digest(json.dumps(content, sort_keys=True).encode()), Jsonb(content)),
+        )
+
+
+def test_dataset_far_above_the_closure_ceilings_can_be_purged(context):
+    document = retired_document(context)
+    bulk(context, "corpus", 2_000)
+    with context["admin"].connect() as conn:
+        conn.execute(
+            "INSERT INTO ow.collection_runs(run_id,source_id,status) "
+            "SELECT gen_random_uuid(),'fixture','succeeded' FROM generate_series(1,%s)",
+            (record_purge.MAX_ROWS,),
+        )
+        total = conn.execute(
+            "SELECT (SELECT count(*) FROM ow.documents)*5+"
+            "(SELECT count(*) FROM ow.collection_runs) AS n"
+        ).fetchone()["n"]
+    assert total > 2 * record_purge.MAX_ROWS
+    result = apply(context, document)
+    assert result["counts"]["documents"] == 1 and result["counts"]["jobs"] == 1
+    assert_absent(context, [document])
+    with context["admin"].connect() as conn:
+        assert conn.execute("SELECT count(*) AS n FROM ow.documents").fetchone()["n"] == 2_000
+
+
+@pytest.mark.parametrize("ceiling", ["rows", "bytes", "plan", "policy"])
+def test_every_remaining_purge_ceiling_still_refuses(context, monkeypatch, ceiling):
+    document = retired_document(context)
+    module, name = {
+        "rows": (record_purge, "MAX_ROWS"),
+        "bytes": (record_purge, "MAX_METADATA"),
+        "plan": (record_purge, "MAX_PLAN"),
+        "policy": (lifecycle, "MAX_POLICY_ROWS"),
+    }[ceiling]
+    monkeypatch.setattr(module, name, 2)
+    with pytest.raises(WorkbenchError, match="^PURGE_LIMIT_EXCEEDED$"):
+        plan(context, document)
+
+
+def test_unrelated_work_between_plan_and_apply_keeps_the_plan_valid(context):
+    document = retired_document(context)
+    collection_run(context, b"synthetic purge raw")
+    path, receipt = plan(context, document)
+    collection_run(context, b"synthetic purge raw")
+    neighbour = context["writer"].ingest(
+        _input("Other evidence.", "neighbour"), b"other", context["store"]
+    )
+    briefing(context, neighbour)
+    assert record_purge.apply(context["purger"], path, receipt["sha256"])["sql_deleted"]
+    assert_absent(context, [document])
+    assert context["reader"].document(neighbour)
+
+
+@pytest.mark.parametrize("arrival", ["briefing", "job", "chunk", "shared-snapshot"])
+def test_new_reference_to_the_target_makes_the_plan_stale(context, arrival):
+    document = retired_document(context)
+    path, receipt = plan(context, document)
+    with context["admin"].connect() as conn:
+        if arrival == "job":
+            conn.execute(
+                "INSERT INTO ow.jobs(job_id,kind,dedup_key,payload) VALUES (%s,'late','late',%s)",
+                (uuid.uuid4(), Jsonb({"document_id": document})),
+            )
+        elif arrival == "chunk":
+            conn.execute(
+                "INSERT INTO ow.chunks VALUES (%s,%s,'late/1',0,0,1,%s,'x')",
+                ("c" * 64, document, "c" * 64),
+            )
+        elif arrival == "shared-snapshot":
+            conn.execute(
+                "INSERT INTO ow.documents(document_id,source_id,external_key,snapshot_id,title,"
+                "body) SELECT %s,source_id,%s,snapshot_id,title,body FROM ow.documents "
+                "WHERE document_id=%s",
+                ("d" * 64, "e" * 64, document),
+            )
+    if arrival == "briefing":
+        briefing(context, document)
+    before = state(context)
+    with pytest.raises(WorkbenchError, match="^PURGE_STALE_PLAN$"):
+        record_purge.apply(context["purger"], path, receipt["sha256"])
+    assert state(context) == before
+
+
+@pytest.mark.parametrize(
+    "fault,code",
+    [
+        ("malformed-briefing", "PURGE_UNSUPPORTED_PRODUCT"),
+        ("foreign-enrichment", "PURGE_CROSS_ITEM_REFERENCE"),
+        ("foreign-assertion", "PURGE_CROSS_ITEM_REFERENCE"),
+        ("returned-content", "RECOVERY_PURGED_CONTENT_PRESENT"),
+        ("policy-history", "LIFECYCLE_POLICY_HISTORY_MISMATCH"),
+    ],
+)
+def test_refusals_found_outside_the_rows_of_the_target(context, fault, code):
+    """Each fault sits in a row that the closure does not select by the target."""
+    document = retired_document(context)
+    writer, store = context["writer"], context["store"]
+    neighbour = writer.ingest(_input("Other evidence.", "neighbour"), b"other", store)
+    if fault == "returned-content":
+        earlier = writer.ingest(_input("Earlier evidence.", "earlier"), b"earlier", store)
+        with context["admin"].connect() as conn:
+            row = conn.execute(
+                "SELECT source_id,external_key,snapshot_id FROM ow.documents WHERE document_id=%s",
+                (earlier,),
+            ).fetchone()
+        change(context, earlier, "retire")
+        apply(context, earlier, name="earlier.owpurge")
+    with context["admin"].connect() as conn:
+        job = conn.execute(
+            "SELECT job_id FROM ow.jobs WHERE payload->>'document_id'=%s", (document,)
+        ).fetchone()["job_id"]
+        if fault == "malformed-briefing":
+            conn.execute(
+                "INSERT INTO ow.briefings(briefing_id,content) VALUES (%s,'{}')", ("f" * 64,)
+            )
+        elif fault == "foreign-enrichment":
+            conn.execute(
+                "INSERT INTO ow.enrichments VALUES ('foreign',%s,%s,'g','p','s','r','proposed')",
+                (neighbour, job),
+            )
+        elif fault == "foreign-assertion":
+            conn.execute(
+                "INSERT INTO ow.enrichments VALUES ('own',%s,%s,'g','p','s','r','proposed')",
+                (document, job),
+            )
+            conn.execute(
+                "INSERT INTO ow.assertions VALUES ('foreign','own',%s,'s','mentions','o','st',"
+                "'asserted',0,5,'Other')",
+                (neighbour,),
+            )
+        elif fault == "returned-content":
+            conn.execute(
+                "INSERT INTO ow.snapshots(snapshot_id,source_id,raw_sha256,text_sha256,extractor)"
+                " VALUES (%s,%s,%s,%s,'text/1')",
+                (row["snapshot_id"], row["source_id"], "1" * 64, "1" * 64),
+            )
+            conn.execute(
+                "INSERT INTO ow.documents(document_id,source_id,external_key,snapshot_id,title,"
+                "body) VALUES (%s,%s,%s,%s,'returned','returned')",
+                (earlier, row["source_id"], row["external_key"], row["snapshot_id"]),
+            )
+        else:
+            conn.execute(
+                "UPDATE ow.lifecycle_items SET retention_class='unrecorded' WHERE external_key="
+                "(SELECT external_key FROM ow.documents WHERE document_id=%s)",
+                (neighbour,),
+            )
+    before = state(context)
+    with pytest.raises(WorkbenchError, match=f"^{code}$"):
+        plan(context, document)
+    assert state(context) == before
+
+
+def test_whole_dataset_plan_of_an_earlier_release_replays_but_never_deletes(context):
+    document = retired_document(context)
+    path, _ = plan(context, document)
+    payload = json.loads(path.read_bytes())["payload"]
+    payload.update(format=1, inventory_sha256="a" * 64)
+    sha = digest(recovery._json(payload))
+    path.write_bytes(recovery._json({"payload": payload, "sha256": sha}))
+    before = state(context)
+    with pytest.raises(WorkbenchError, match="^PURGE_PLAN_FORMAT_UNSUPPORTED$"):
+        record_purge.apply(context["purger"], path, sha)
+    assert state(context) == before
+    # The earlier release applied it and lost the acknowledgement: the event holds its digest.
+    current, receipt = plan(context, document, name="current.owpurge", operation="lost-reply")
+    record_purge.apply(context["purger"], current, receipt["sha256"])
+    payload.update(request=json.loads(current.read_bytes())["payload"]["request"])
+    sha = digest(recovery._json(payload))
+    path.write_bytes(recovery._json({"payload": payload, "sha256": sha}))
+    with context["admin"].connect() as conn:
+        event = conn.execute(
+            "SELECT * FROM ow.lifecycle_events WHERE operation_id='lost-reply'"
+        ).fetchone()
+        request = lifecycle.purge_request_sha(
+            event["operation_id"],
+            event["source_id"],
+            event["external_key"],
+            event["actor"],
+            event["rationale"],
+            sha,
+        )
+        conn.execute(
+            "UPDATE ow.lifecycle_events SET request_sha256=%s,result=%s "
+            "WHERE operation_id='lost-reply'",
+            (request, Jsonb({**event["result"], "plan_sha256": sha})),
+        )
+    assert record_purge.apply(context["purger"], path, sha)["replayed"]
+
+
+def test_citing_briefing_behind_the_first_batch_is_still_deleted(context):
+    document = retired_document(context)
+    neighbour = context["writer"].ingest(
+        _input("Other evidence.", "neighbour"), b"other", context["store"]
+    )
+
+    def content(cited, cutoff):
+        return {
+            "schema_version": 1,
+            "kind": "reviewed_assertion_digest",
+            "corpus_cutoff": cutoff,
+            "selected_documents": [cited],
+            "items": [],
+            "diversity": "not_assessed",
+            "degraded": True,
+            "omission_reason": "no_reviewed_assertions",
+        }
+
+    def identifier(value):
+        return digest(json.dumps(value, sort_keys=True).encode())
+
+    others = [content(neighbour, f"cutoff-{i}") for i in range(45)]
+    last = max(identifier(value) for value in others)
+    cutoffs = (content(document, f"citing-{i}") for i in range(10_000))
+    citing = next(value for value in cutoffs if identifier(value) > last)
+    with context["admin"].connect() as conn:
+        for value in [*others, citing]:
+            conn.execute(
+                "INSERT INTO ow.briefings(briefing_id,content) VALUES (%s,%s)",
+                (identifier(value), Jsonb(value)),
+            )
+    assert apply(context, document)["counts"]["briefings"] == 1
+    with context["admin"].connect() as conn:
+        assert conn.execute("SELECT count(*) AS n FROM ow.briefings").fetchone()["n"] == 45
+
+
+FOREIGN_KEYS = """SELECT r.relname AS source, t.relname AS target,
+  (SELECT array_agg(a.attname::text ORDER BY k.n) FROM unnest(c.conkey) WITH ORDINALITY k(num,n)
+   JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k.num) AS columns,
+  EXISTS(SELECT 1 FROM pg_index i WHERE i.indrelid=c.conrelid AND i.indisvalid
+    AND i.indpred IS NULL AND (
+      -- The leading columns of the index are the columns of the key, in any order,
+      (i.indnkeyatts>=cardinality(c.conkey)
+        AND (i.indkey::int2[])[0:cardinality(c.conkey)-1] @> c.conkey)
+      -- or a unique index on some of them finds at most one row.
+      OR (i.indisunique AND c.conkey @> (i.indkey::int2[])[0:i.indnkeyatts-1]))) AS indexed
+FROM pg_constraint c JOIN pg_class r ON r.oid=c.conrelid JOIN pg_class t ON t.oid=c.confrelid
+JOIN pg_namespace n ON n.oid=t.relnamespace WHERE c.contype='f' AND n.nspname='ow'"""
+
+UNINDEXED = {
+    # The primary key starts with generation_id. PostgreSQL 18 skips over its few values,
+    # so a lookup by document alone stays fast (measured in ADR-0077).
+    ("retrieval_members", ("document_id",)),
+}
+
+
+def test_every_key_checked_by_a_purge_delete_has_an_index(context):
+    """A deleted row without one makes PostgreSQL read the whole referencing table."""
+    with context["admin"].connect() as conn:
+        keys = conn.execute(FOREIGN_KEYS).fetchall()
+    checked = [k for k in keys if k["target"] in record_purge.DELETE_ORDER]
+    assert len(checked) > 10
+    missing = {(k["source"], tuple(k["columns"])) for k in checked if not k["indexed"]}
+    expected = UNINDEXED if os.environ.get("OW_TEST_RETRIEVAL") == "1" else set()
+    assert missing == expected

@@ -24,7 +24,7 @@ schema owner:
 | `ow_dispatcher` | Routed cloud enrichment |
 | `ow_reviewer` | Assertion review, observation acceptance and history |
 | `ow_lifecycle` | Lifecycle operations; orphan GC with added read grants |
-| `ow_purger` | Retired-record SQL purge |
+| `ow_purger` | Retired-record SQL purge and pruning of collection run history |
 | `ow_accounting` | Cloud attempt settlement |
 
 `migrate`, `checkpoint` and `restore` use separate administrative logins. The

@@ -164,6 +164,51 @@ planning have their own, lower dataset limits; see
 [recovery](recovery.md#capture-contract) and
 [SQL purge](retired-record-purge.md#authority-and-upgrade).
 
+## Prune collection run history
+
+Every collection run adds one row to `ow.collection_runs`. An operator removes old rows
+with the purge credential, `OW_PURGE_DSN`. Nothing removes them by itself.
+
+```sh
+osint-workbench runs plan --older-than-days 90
+osint-workbench runs apply --cutoff "$CUTOFF" --sha256 "$REVIEWED_DIGEST"
+```
+
+`plan` changes nothing. It prints the `cutoff`, the number of `runs` that apply would
+delete, `next` and a `sha256`. `apply` takes the printed cutoff and digest, and returns
+`runs_deleted` and `next`.
+
+The history is handled in steps. One step reads at most 50,000 runs, by source and start
+time, so 1,000,000 runs need about 20 steps. `next` is `null` when the step reached the
+end. Otherwise it names the place where the step stopped. Give it to both commands of the
+following step, until `next` is `null`:
+
+```sh
+osint-workbench runs plan --older-than-days 90 --after "$NEXT"
+osint-workbench runs apply --cutoff "$CUTOFF" --sha256 "$REVIEWED_DIGEST" --after "$NEXT"
+```
+
+A step can print `runs` 0 with a `next`: everything that it read stays. There is nothing
+to apply. Plan again with `--after`. A step without `--after` starts at the beginning, so
+repeating it does not reach later runs.
+
+`apply` returns `RUN_PRUNE_STALE_PLAN` if the rows are no longer the same, for example
+after another prune, or if `--after` differs from the plan. After a lost reply, plan again
+with the same `--after`. A place that is damaged or names no source of this dataset returns
+`INVALID_RUN_PRUNE_REQUEST`. Both commands hold the exclusive lifecycle lock, in a
+measurement for up to 5.2 s. A preservation hold waits 5 s for it. Repeat a hold that
+returns `LIFECYCLE_BUSY`.
+
+A run is deleted if it ended before the cutoff, is not `running`, and either names no raw
+object or is not the first run of its source that names that object. The cutoff is at
+least one day old. So every raw object that a run named is still named, also after a later
+purge removes a snapshot of it. Garbage collection and checkpoints keep the same objects.
+
+The deleted rows held times, error codes and the counts of accepted, suppressed and
+refused entries. A checkpoint from before the prune still holds them and restores them.
+The history still grows by one row for each distinct raw body of each source. A feed whose
+bytes change at every fetch therefore keeps every run.
+
 ## Recovery policy and compatibility
 
 See [current contracts](../STATUS.md#current-contracts) for the schema pair and
@@ -174,7 +219,8 @@ progress that restore clears before reconciliation. Core v12 separates reviewer
 credentials and preserves legacy reviews as inactive history. Core v13 records job
 claim and remote-operation ownership; core v14 adds domain observations and
 reviewer acceptances; core v15 bounds the full-text index and counts refused items;
-core v16 adds identifiers to that index.
+core v16 adds identifiers to that index, adds indexes for purge and pruning and lets the
+purger prune collection runs.
 Retrieval v3/v4 add scoped purge authority and explicit
 exclusions; v5 narrows writer UPDATE grants. Published earlier migration bytes
 remain unchanged. Provision the lifecycle login separately and

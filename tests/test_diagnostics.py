@@ -211,7 +211,18 @@ def test_capacity_bounds_match_a_checkpoint_of_the_same_data(
         )
     rows = capacity["checkpoint_rows"]
     assert rows["used"] == "unknown" and rows["at_least"] == counted < exact["rows"]
-    assert capacity["purge_rows"] == {**rows, "limit": record_purge.MAX_ROWS}
+    # The purge ceilings apply to one deletion, so dataset counts say nothing about them.
+    for name, limit in (
+        ("purge_rows", record_purge.MAX_ROWS),
+        ("purge_metadata_bytes", record_purge.MAX_METADATA),
+        ("purge_plan_bytes", record_purge.MAX_PLAN),
+    ):
+        assert capacity[name] == {
+            "limit": limit,
+            "used": "unknown",
+            "at_least": "unknown",
+            "at_most": "unknown",
+        }
     text = sum(len(r["body"].encode()) for r in visible + readable("chunks"))
     assert capacity["checkpoint_metadata_bytes"]["at_least"] == text
     assert capacity["policy_revision"] == {
@@ -256,7 +267,7 @@ def test_capacity_bounds_match_a_checkpoint_of_the_same_data(
     monkeypatch.setenv("OW_READER_DSN", roles["writer"])
     refused = diagnostics.diagnose(check_capacity=True)
     assert refused["reader"]["state"] == "unavailable_or_unsafe"
-    assert refused["capacity"]["purge_rows"]["at_least"] == "unknown"
+    assert refused["capacity"]["checkpoint_rows"]["at_least"] == "unknown"
     assert refused["capacity"]["policy_revision"]["used"] == "unknown"
     assert refused["capacity"]["evidence_objects"]["used"] == len(objects)
     assert refused["missing_counts"] == list(diagnostics._COUNTS)

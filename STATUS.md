@@ -47,19 +47,24 @@ runbook has the full contract.
 | [Quality diagnostics](docs/local-quality.md) | Offline replay, paired comparison of two rankings, and local lexical, encoder and reranker runs on frozen cases | Public authored cases only. The one pretrained diagnostic tied with a token-overlap baseline, which is not the PostgreSQL search, and did not abstain on either unsupported query. No model is qualified |
 | [Domain records](docs/domain-observations.md) | Offline observation history with separate acceptance, an [advisory envelope](docs/advisory-records.md) and an operator [KEV projection](docs/kev-advisory-projection.md) with verified evidence | No upstream vulnerability store, applicability or prioritization. No regulatory record model. Catalogue presence does not show exposure |
 | [Governed cloud](docs/cloud-routes.md) | One explicit compatible route for extraction, deny by default, per-currency reservations, uncertain-outcome tracking, operator settlement under an accounting credential, refusal of output that repeats the active credential | Provider facts are declarations. No live provider, native adapter, streaming, batch, invoice import or correction. Never a fallback for local work |
-| [Lifecycle](docs/lifecycle.md) and [recovery](docs/recovery.md) | Retention, holds also on retired records, logical retirement, reviewed [orphan collection](docs/garbage-collection.md), [quarantine of abandoned staging files](docs/garbage-collection.md#abandoned-staging-files) and [SQL purge](docs/retired-record-purge.md), a private checkpoint and restore into an empty target under current policy | Purge and checkpoint stop at whole-dataset ceilings, and the [capacity report](docs/operational-profile.md#capacity-report) knows only bounds for most of them. No erasure of backups, WAL, shared containers or external copies. No point-in-time or full-host recovery |
+| [Lifecycle](docs/lifecycle.md) and [recovery](docs/recovery.md) | Retention, holds also on retired records, logical retirement, reviewed [orphan collection](docs/garbage-collection.md), [quarantine of abandoned staging files](docs/garbage-collection.md#abandoned-staging-files) and [SQL purge](docs/retired-record-purge.md) of one item, [pruning of run history](docs/lifecycle.md#prune-collection-run-history), a private checkpoint and restore into an empty target under current policy | Checkpoint stops at whole-dataset ceilings, and the [capacity report](docs/operational-profile.md#capacity-report) knows only bounds for most of them. Purge is bounded by its own item and the lifecycle policy. No erasure of backups, WAL, shared containers or external copies. No point-in-time or full-host recovery |
 | [Services and health](docs/operational-profile.md) | Non-root, sandboxed systemd templates for feed and API collection, chunking, local API enrichment and health, aggregate readiness with explicit limits and a format 2 report, sanitized diagnostics with a capacity report, an offline [template comparison](docs/deployment.md#offline-template-comparison), an isolated [Compose core](docs/compose-core.md) test | Thresholds are operator choices. A source without a collector attempt is not counted as unobserved, also when its collector has never run. No dispatcher unit, monitoring or alert delivery, backup automation or acceptance on an operational host |
 | [Build evidence](docs/build-evidence.md) and [publication](docs/publication-privacy.md) | Locked and hashed builds, tests on the exact installed wheel, signed provenance for main builds with a download check, a Python [SBOM](docs/sbom.md), reviewed licence and native-file evidence, scans of source, artifacts and commit metadata | Native, operating-system and model composition is incomplete. Redistribution is not cleared. No release exists. A clean scan does not prove anonymity |
 
 The generic worker claims only `document.accepted`. Enrichment claims only jobs of
-its exactly selected generator identity. Every other kind stays queued.
+its exactly selected generator identity. A `document.chunked` row records committed
+chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
 The hosted runs below cover commit `87e801b0` (2026-12-25) with core schema 15. They
-do not cover [ADR-0071](docs/adr/0071-feed-entries-and-block-breaks.md) to
-[ADR-0075](docs/adr/0075-holds-after-retirement-and-capacity-report.md) and core
-schema 16 yet.
+do not cover core schema 16 and the changes of
+[ADR-0071](docs/adr/0071-feed-entries-and-block-breaks.md),
+[ADR-0072](docs/adr/0072-identifier-search.md),
+[ADR-0073](docs/adr/0073-staging-file-quarantine.md),
+[ADR-0074](docs/adr/0074-job-repair.md),
+[ADR-0075](docs/adr/0075-holds-after-retirement-and-capacity-report.md) and
+[ADR-0077](docs/adr/0077-closure-purge-and-run-history-pruning.md) yet.
 
 | Check | Commit | Run | Result |
 | --- | --- | --- | --- |
@@ -89,7 +94,7 @@ lower priority.
 
 | Backlog item | Effect |
 | --- | --- |
-| [REC-1](docs/implementation-backlog.md#rec-1-whole-dataset-ceilings-block-purge-and-checkpoint) | Purge and checkpoint stop working above fixed dataset sizes. Collection history counts towards them, and the capacity report cannot see it |
+| [REC-1](docs/implementation-backlog.md#rec-1-dataset-ceilings-block-checkpoint-and-later-purge) | Checkpoint stops working above fixed dataset sizes, and the capacity report cannot see collection history. Purge stops above the lifecycle policy limits |
 
 ## What the evidence does not show
 

@@ -228,8 +228,9 @@ def _capacity(database, store):
         if referenced is not None:
             referenced_bytes = sum(sizes.get(sha, 0) for sha in referenced)
     return {
-        "purge_rows": entry(record_purge.MAX_ROWS, at_least=rows),
-        "purge_metadata_bytes": entry(record_purge.MAX_METADATA, at_least=metadata),
+        # The purge ceilings apply to the rows of one deletion, which the reader cannot count.
+        "purge_rows": entry(record_purge.MAX_ROWS),
+        "purge_metadata_bytes": entry(record_purge.MAX_METADATA),
         "purge_plan_bytes": entry(record_purge.MAX_PLAN),
         "checkpoint_rows": entry(recovery.MAX_ROWS, at_least=rows),
         "checkpoint_metadata_bytes": entry(recovery.MAX_METADATA, at_least=metadata),

@@ -1271,6 +1271,17 @@ This refines CA17 and CA7 under SC1, SC4 and SC6
 | U135: CA17/P: a late hold makes retired content visible, or appears to preserve an item that a purge removed | H4,H8; C135 change no visibility, refuse a purged item and reject a history with a hold after a purge | Read, search, briefing and ingestion after the hold; hold after purge and a forged history |
 | U136: CA7/P or T: report an estimate as an exact value or an unreadable value as zero, or hold the lifecycle lock so long that a preservation hold fails | H1,H2,H6,H8; C136 separate exact values from bounds, report unknown, take limits from the commands, add no grant, and count in short separate sessions under a deadline | Hidden collection history, a slow view on a large dataset, a left or vanishing staging file; compare bounds with a checkpoint, block and fail a count, hold during a report, use a wrong login |
 
+## Purge of one item and pruning of run history (2026-12-25)
+
+This refines CA17 under SC1 and SC4
+([ADR-0077](../adr/0077-closure-purge-and-run-history-pruning.md)).
+
+| Unsafe action | Hazard and constraint | Scenario and test |
+| --- | --- | --- |
+| U137: CA17/P: delete after missing a reference or a broken fact outside the rows that the plan reads | H4,H8; C137 find references by queries over whole tables, read every briefing, validate the whole policy and refuse what is not understood | A briefing of an unknown format, an enrichment or assertion of another item, returned purged content or an unrecorded policy value; `tests/test_record_purge.py` |
+| U138: CA17/T: apply a reviewed plan after a fact that it depends on changed | H4,H8; C138 bind every deleted row, the shared snapshots, the generations and the policy revision, under the exclusive lock | A briefing, job, chunk or shared snapshot arrives after the plan; unrelated work keeps the plan valid |
+| U139: CA17/P or T: prune run history that holds the last reference to a body, or a run in progress, or hold the lifecycle lock while the whole history is read | H4,H8; C139 keep the first run of each body of each source and every running run, bind a preview by digest, read a bounded number of runs in one step and grant only the purge operator | Garbage collection after a prune or a later purge deletes evidence; compare references, checkpoint and restore. Steps bounded to two runs cross sources and delete exactly the old runs |
+
 ## AI and MCP threat list mapping (2026-12-24)
 
 This note maps existing analysis to [published list identifiers](../references.md#s9).

@@ -100,9 +100,9 @@ exits 0 if the reader is compatible, whatever the usage is.
 
 | Entry | What it shows | Command that stops past the limit |
 | --- | --- | --- |
-| `purge_rows`, `purge_metadata_bytes`, `purge_plan_bytes` | Lower bound of rows and of visible text; the plan size is unknown | `purge plan`, `purge apply` |
+| `purge_rows`, `purge_metadata_bytes`, `purge_plan_bytes` | Limits of the rows that one purge deletes, not of the dataset; always unknown | `purge plan`, `purge apply` |
 | `checkpoint_rows`, `checkpoint_metadata_bytes`, `checkpoint_object_bytes`, `checkpoint_bundle_bytes` | Lower bounds; the objects are at most the whole store | `checkpoint`, `restore` |
-| `policy_revision`, `policy_rows`, `policy_bytes` | The revision is exact, the rows are a lower bound | `lifecycle export-policy`, then `checkpoint` |
+| `policy_revision`, `policy_rows`, `policy_bytes` | The revision is exact, the rows are a lower bound | `lifecycle export-policy`, then `checkpoint` and `purge` |
 | `gc_store_entries`, `gc_candidate_bytes`, `gc_plan_bytes`, `gc_references` | Entries are exact; candidates are at most the whole store; the references are a lower bound | `gc plan`, `gc apply` |
 | `evidence_objects`, `evidence_bytes` | Exact | New objects are refused once the count or the budget is reached |
 | `evidence_staging_files` | Exact, with limit 0 | New objects are refused while a staging file exists |
@@ -125,8 +125,8 @@ It leaves out briefings, collection runs and their state, finished jobs, job eve
 reviews, ledger attempts, domain history and released holds. The metadata bytes are those
 of visible document and chunk text. `gc_references` and the lower bound of
 `checkpoint_object_bytes` come from at most 10,001 visible snapshots, so the report cannot
-show that `gc_references` passes its limit. Collection runs grow with every tick (REC-1).
-So:
+show that `gc_references` passes its limit. Collection runs grow with every tick until an
+operator [prunes them](lifecycle.md#prune-collection-run-history). So:
 
 - `at_least` above `limit` shows that the command will refuse.
 - `used` or `at_most` within `limit` shows that this limit does not stop it.
@@ -144,7 +144,7 @@ also gives lower bounds if a name disappears while it runs, as during a write or
 collection. A name that is neither an object nor a staging file, or a store that this
 account cannot read, leaves all store values `unknown`. The report contains no path or
 identifier. No threshold is recommended here: decide from the growth that you observe
-between two reports, but only if `missing_counts` is empty in both. Past a purge ceiling no
+between two reports, but only if `missing_counts` is empty in both. Past a policy ceiling no
 supported command can remove records.
 
 ### Aggregate health

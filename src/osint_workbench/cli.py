@@ -10,6 +10,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from . import (
     cloud,
+    collection_history,
     diagnostics,
     evaluation,
     garbage_collection,
@@ -212,6 +213,12 @@ def main():
     purge.add_argument("--actor")
     purge.add_argument("--rationale")
     purge.add_argument("--sha256")
+    runs = sub.add_parser("runs")
+    runs.add_argument("action", choices=["plan", "apply"])
+    runs.add_argument("--older-than-days", type=int)
+    runs.add_argument("--cutoff")
+    runs.add_argument("--after")
+    runs.add_argument("--sha256")
     gc = sub.add_parser("gc")
     gc.add_argument("action", choices=["plan", "apply"])
     gc.add_argument("--file", type=Path, required=True)
@@ -475,6 +482,14 @@ def main():
                 if args.sha256 is None:
                     raise WorkbenchError("PURGE_PLAN_DIGEST_REQUIRED")
                 value = record_purge.apply(db, args.file, args.sha256)
+        elif args.command == "runs":
+            db = Database(_dsn("OW_PURGE_DSN"))
+            if args.action == "plan":
+                value = collection_history.plan(db, args.older_than_days, args.after)
+            else:
+                if args.sha256 is None:
+                    raise WorkbenchError("RUN_PRUNE_DIGEST_REQUIRED")
+                value = collection_history.apply(db, args.cutoff, args.sha256, args.after)
         elif args.command == "gc":
             db = Database(_dsn("OW_GC_DSN"))
             store = EvidenceStore(Path(os.environ["OW_EVIDENCE_ROOT"]), read_only=True)

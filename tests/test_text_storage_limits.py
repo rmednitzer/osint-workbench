@@ -279,7 +279,7 @@ def test_core14_upgrade_keeps_vectors_and_restores_statistics(roles, tmp_path):
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("origin", ["current", "core-14", "core-15", "forged"])
+@pytest.mark.parametrize("origin", ["current", "core-15", "core-14", "forged"])
 def test_restore_rebuilds_the_partial_index_and_keeps_the_refusal_count(
     databases, tmp_path, monkeypatch, origin
 ):
@@ -289,10 +289,9 @@ def test_restore_rebuilds_the_partial_index_and_keeps_the_refusal_count(
     collect(source(), Database(roles["collector"]), store)
     path = tmp_path / "checkpoint.owcp"
     sha = recovery.checkpoint(Database(roles["admin"]), store, path)["sha256"]
-    if origin == "core-14":
-        sha = _rewrite(path, lambda payload: published_pair(payload, 14))
-    elif origin == "core-15":
-        sha = _rewrite(path, lambda payload: published_pair(payload, 15))
+    if origin.startswith("core-"):
+        core = int(origin.removeprefix("core-"))
+        sha = _rewrite(path, lambda payload: published_pair(payload, core))
     elif origin == "forged":
         # A core 14 history cannot carry the count that core 15 introduced.
         def forge(payload):

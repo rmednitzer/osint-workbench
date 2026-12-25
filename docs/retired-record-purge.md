@@ -11,6 +11,8 @@ Use the [current schema pair](../STATUS.md#current-contracts), applied with the
 existing explicit migration commands. Core v7 introduced purge authority and the `purge`
 event; profile v3 scoped retrieval deletion, profile v4 adds exclusion deletion,
 and core v9/v10 make the retained accounting ledger readable to the purger.
+Core v16 adds indexes for purge and lets the purger delete collection runs with the
+separate [prune command](lifecycle.md#prune-collection-run-history); purge deletes none.
 Published earlier migrations are unchanged. Checkpoint format 2 and
 lifecycle-policy format 1 retain their format versions; their admitted tables and
 event vocabulary still depend on the exact migration pair. Earlier binaries
@@ -25,30 +27,24 @@ identities are refused. No existing worker or MCP reader receives purge authorit
 The role can directly delete rows if its credential is used outside this program;
 this is an operator boundary, not row-level capability confinement.
 
-Quiesce affected workers before planning. The reference implementation captures
-at most 10000 total rows and 16 MiB of serialized metadata across its known core
-and optional profile. A plan envelope is at most 4 MiB. The inventory includes all
-rows, so even an unrelated accepted mutation makes a plan stale. Counts and byte
-limits bound this reference profile; they are not whole-command time or memory
-proofs. Existing database statement and lifecycle-lock timeouts remain active.
+Quiesce affected workers before planning. Purge reads only the rows of the retired item
+and what refers to them. These limits apply to the rows that one purge deletes: 10,000
+rows, 16 MiB of serialized metadata and 4 MiB of plan. An item with very many versions can
+pass them. With one chunk and no enrichment a version is about seven rows.
 
-These limits apply to the whole dataset, not to the retired item. With small
-one-chunk documents that the chunk worker has processed, each document adds about 9
-rows, so `purge plan` fails with `PURGE_LIMIT_EXCEEDED` at about 1,100 documents.
-Larger bodies reach the 16 MiB limit first. Enrichment, reviews, vectors and more
-chunks also lower that number. So does time: every collection run adds one
-`ow.collection_runs` row that nothing removes. At the default interval of 900 s one
-source adds 96 rows a day and reaches the limit in about 104 days without any new
-document. Past a limit, no supported command can delete records: purge is the only
-one that does, and it refuses.
+Purge also reads every briefing of the dataset, to find those that name the target and to
+refuse one that it does not understand. It validates the whole lifecycle policy, which
+keeps the limits of its [export](lifecycle.md): 100,000 rows and 32 MiB. Past a limit, plan
+and apply return `PURGE_LIMIT_EXCEEDED`. Collection runs, other documents and their jobs
+count towards no purge limit.
 
-The inventory includes remote accounting attempts, keyed by `attempt_id`, in
-every state including denied and settled. Purge never deletes or updates those
-rows; changes to them invalidate a prior plan like other inventory changes.
-Their inclusion does not imply erasure of accounting or provider records.
+Plan and apply hold the exclusive lifecycle lock. A hold waits at most 5 s for it and then
+returns `LIFECYCLE_BUSY`, so place it again. With 50,000 documents and 2,000 briefings of
+50 documents, plan and apply took 3 to 4 s each on a 4-core VM
+([ADR-0077](adr/0077-closure-purge-and-run-history-pruning.md#verification-and-limits)).
 
-`osint-workbench diagnose --check-capacity` reports
-[usage against these limits](operational-profile.md#capacity-report).
+Remote accounting attempts are not part of a deletion. Purge never deletes or updates
+them. Their retention does not imply erasure of accounting or provider records.
 
 ## Plan and apply
 
@@ -69,7 +65,8 @@ osint-workbench purge plan --document-id "$DOCUMENT_ID" \
 
 The plan is a private, no-overwrite, mode-0600 artifact. Its canonical digest binds
 actor, rationale, operation, dataset, policy revision, exact migration/profile
-history, complete inventory digest and each affected primary key/row digest.
+history, each affected primary key and row digest, the shared snapshots and the
+invalidated generations.
 Review the plan with private tooling. In particular, inspect whole briefings that
 will be deleted, retained shared snapshots, generation invalidations and retained
 collection references. A digest proves agreement with reviewed bytes/structure;
@@ -79,8 +76,14 @@ it does not supply authorization, independent custody or semantic completeness.
 osint-workbench purge apply --file "$PRIVATE_PLAN" --sha256 "$REVIEWED_DIGEST"
 ```
 
-Apply recomputes the plan under exclusive cooperative lifecycle admission. It
-refuses stale inventory, active preservation holds, held collateral products,
+Apply recomputes the plan under exclusive cooperative lifecycle admission. A new or
+changed row of the target, a new briefing that names it, a newly shared snapshot or any
+lifecycle decision returns `PURGE_STALE_PLAN`: make a new plan. Ingestion of other items,
+their jobs, other briefings and collection runs leave the plan valid. The count of retained
+collection references in the plan is the count at plan time. A plan of a release before
+core 16 returns `PURGE_PLAN_FORMAT_UNSUPPORTED`, unless that release already recorded its
+purge; then the same plan and digest replay the result. Apply also
+refuses active preservation holds, held collateral products,
 unknown/malformed briefing contracts, inconsistent cross-item references,
 unsupported schema dependencies or broadened operator authority.
 
@@ -96,10 +99,9 @@ A replay reports the recorded decision; it is not a new deletion. Keep the priva
 plan and independently export/custody the latest lifecycle policy and its digest.
 Never infer completion from missing rows or a pre-commit external completion file.
 
-Replay still requires the current supported authority, schema, policy and bounded
-inventory, including absence of reintroduced purged content. Unrelated growth
-beyond this profile or changed admission can prevent the replay command from
-reaching the stored event. Preserve the uncertain outcome and reconcile the
+Replay still requires the current supported authority, schema and policy, including
+absence of reintroduced purged content. A policy beyond its limits or changed admission
+can prevent the replay command from reaching the stored event. Preserve the uncertain outcome and reconcile the
 durable event with trusted maintenance authority; do not bypass those checks or
 infer rollback. A separate bounded historical-receipt query remains future work.
 
@@ -157,7 +159,7 @@ root creation or metadata acceptance. It does not silently strip a historical
 checkpoint or attest destruction of that checkpoint. A post-purge checkpoint can
 restore the reduced SQL state; retained raw feeds can still contain the material.
 
-Exact known core-v4 through core-v13 checkpoints may be adopted only under the
+Exact known core-v4 through core-v15 checkpoints may be adopted only under the
 [published core/profile pairs and normalization rules](recovery.md#verification-boundary)
 and when current policy permits their contents. Unknown or mixed histories fail closed.
 A joint rollback of checkpoint, policy, digest and trusted minimum revision remains

@@ -13,6 +13,7 @@ from .contracts import Digest, Identifier, StrictModel
 from .errors import WorkbenchError
 from .text import digest
 
+# Ceilings of one deletion closure. The lifecycle policy has its own ceilings.
 MAX_ROWS = 10_000
 MAX_METADATA = 16 * 1024 * 1024
 MAX_PLAN = 4 * 1024 * 1024
@@ -142,7 +143,7 @@ class Row(StrictModel):
 
 class Plan(StrictModel):
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
-    format: Literal[1] = 1
+    format: Literal[2] = 2
     kind: Literal["retired_record_purge_plan"] = "retired_record_purge_plan"
     request: Request
     created_at: AwareDatetime
@@ -151,7 +152,6 @@ class Plan(StrictModel):
     migrations: dict[str, Digest]
     source_id: Identifier
     external_key: Digest
-    inventory_sha256: Digest
     rows: dict[str, tuple[Row, ...]]
     invalidated_generations: tuple[str, ...]
     shared_snapshots: tuple[Digest, ...]
@@ -163,6 +163,13 @@ class Plan(StrictModel):
         if type(value) is not int:
             raise ValueError("integer format required")
         return value
+
+
+class LegacyPlan(Plan):
+    """A whole-dataset plan of an earlier release: readable for replay, never applied."""
+
+    format: Literal[1] = 1
+    inventory_sha256: Digest
 
 
 def _authorize(conn, history):
@@ -256,11 +263,14 @@ def _authorize(conn, history):
       AND has_table_privilege(current_user,c.oid,'DELETE')""").fetchall()
     actual_deletes = {(r["nspname"], r["relname"]) for r in deletes}
     allowed_deletes = {("ow", name) for name in DELETE_ORDER if name in names}
+    # Purge keeps run history. The grant serves `collection_history.apply`.
+    allowed_deletes.add(("ow", "collection_runs"))
     if actual_deletes != allowed_deletes:
         raise WorkbenchError("PURGE_OPERATOR_REQUIRED")
 
 
-def _state(conn):
+def _admit(conn):
+    """Check authority, schema and dependencies. Return the migration history."""
     # Admit authority from catalog feedback before selecting protected history rows.
     # A denied principal must not fail first with a raw PostgreSQL privilege error.
     if not conn.execute(
@@ -300,43 +310,201 @@ def _state(conn):
         JOIN pg_namespace n ON n.oid=r.relnamespace WHERE c.contype='f'
         AND n.nspname='ow' AND (c.connamespace<>n.oid OR c.confdeltype<>'a') LIMIT 1""").fetchone():
         raise WorkbenchError("PURGE_UNSUPPORTED_DEPENDENCY")
-    tables, count, size = {}, 0, 0
-    names = recovery.CORE + (recovery.RETRIEVAL if "retrieval/1" in history else ())
-    for name in names:
-        columns = sql.SQL(",").join(map(sql.Identifier, recovery._columns(conn, name)))
-        query = sql.SQL("SELECT row_to_json(t)::text AS value FROM (SELECT {} FROM ow.{}) t")
-        values = []
-        with conn.cursor(name="purge_" + name) as cursor:
-            cursor.execute(query.format(columns, sql.Identifier(name)))
-            for row in cursor:
-                size += len(row["value"].encode())
-                count += 1
-                if count > MAX_ROWS or size > MAX_METADATA:
-                    raise WorkbenchError("PURGE_LIMIT_EXCEEDED")
-                values.append(json.loads(row["value"]))
-        tables[name] = sorted(values, key=lambda r: recovery._json(_key(name, r)))
-    control = tables["lifecycle_control"]
+    return history
+
+
+class _Budget:
+    def __init__(self, rows, size):
+        self.rows, self.size = rows, size
+
+    def take(self, value):
+        self.rows -= 1
+        self.size -= len(value.encode())
+        if self.rows < 0 or self.size < 0:
+            raise WorkbenchError("PURGE_LIMIT_EXCEEDED")
+
+
+def _query(conn, table, where="true"):
+    columns = sql.SQL(",").join(map(sql.Identifier, recovery._columns(conn, table)))
+    query = sql.SQL("SELECT row_to_json(t)::text AS value FROM (SELECT {} FROM ow.{} WHERE {}) t")
+    return query.format(columns, sql.Identifier(table), sql.SQL(where))
+
+
+def _select(conn, table, budget, where="true", params=()):
+    """Rows of one table that match, counted against the budget while they arrive."""
+    values = []
+    with conn.cursor(name="purge_" + table) as cursor:
+        cursor.execute(_query(conn, table, where), params)
+        for row in cursor:
+            budget.take(row["value"])
+            values.append(json.loads(row["value"]))
+    return sorted(values, key=lambda r: recovery._json(_key(table, r)))
+
+
+def _policy(conn):
+    """The whole lifecycle policy, under the ceilings of its own export."""
+    control = _select(conn, "lifecycle_control", _Budget(2, MAX_METADATA))
     if len(control) != 1:
         raise WorkbenchError("PURGE_INVALID_POLICY")
-    policy = {
-        "format": 1,
-        "kind": "lifecycle_policy",
-        "control": control[0],
-        "tables": {name: tables[name] for name in lifecycle.POLICY_TABLES},
-    }
-    lifecycle.validate_policy(policy)
-    lifecycle.assert_no_purged_documents(tables, policy)
-    return history, tables
+    budget = _Budget(lifecycle.MAX_POLICY_ROWS, lifecycle.MAX_POLICY)
+    tables = {name: _select(conn, name, budget) for name in lifecycle.POLICY_TABLES}
+    lifecycle.validate_policy(
+        {"format": 1, "kind": "lifecycle_policy", "control": control[0], "tables": tables}
+    )
+    # Content that an earlier purge removed must not have come back, for any item.
+    if conn.execute(
+        "SELECT 1 FROM ow.documents d JOIN ow.lifecycle_events e "
+        "ON e.source_id=d.source_id AND e.external_key=d.external_key "
+        "WHERE e.action='purge' LIMIT 1"
+    ).fetchone():
+        raise WorkbenchError("RECOVERY_PURGED_CONTENT_PRESENT")
+    return {"lifecycle_control": control, **tables}
 
 
 def _key(table, row):
     return {k: row[k] for k in KEYS[table]}
 
 
-def _closure(tables, request):
-    selected = next(
-        (d for d in tables["documents"] if d["document_id"] == request.document_id), None
-    )
+_BRIEFING = {
+    "schema_version",
+    "kind",
+    "corpus_cutoff",
+    "items",
+    "selected_documents",
+    "diversity",
+    "degraded",
+    "omission_reason",
+}
+_ITEM = {
+    "assertion_id",
+    "document_id",
+    "snapshot_id",
+    "source_id",
+    "statement",
+    "polarity",
+    "quote",
+    "start_offset",
+    "end_offset",
+    "review",
+}
+
+
+def _check_shape(briefing):
+    content = briefing["content"]
+    if (
+        not isinstance(content, dict)
+        or type(content.get("schema_version")) is not int
+        or content.get("schema_version") != 1
+        or set(content) != _BRIEFING
+        or content.get("kind") != "reviewed_assertion_digest"
+        or not isinstance(content.get("selected_documents"), list)
+        or not isinstance(content.get("items"), list)
+        or digest(json.dumps(content, sort_keys=True).encode()) != briefing["briefing_id"]
+    ):
+        raise WorkbenchError("PURGE_UNSUPPORTED_PRODUCT")
+    selected = content["selected_documents"]
+    if (
+        not 1 <= len(selected) <= 50
+        or len(content["items"]) > 100
+        or type(content.get("degraded")) is not bool
+        or content["degraded"] != (not bool(content["items"]))
+        or content.get("diversity") != "not_assessed"
+        or content.get("omission_reason")
+        != (None if content["items"] else "no_reviewed_assertions")
+        or not isinstance(content.get("corpus_cutoff"), str)
+        or any(not isinstance(i, str) for i in selected)
+        or len(set(selected)) != len(selected)
+        or any(
+            not isinstance(item, dict)
+            or set(item) != _ITEM
+            or not isinstance(item.get("document_id"), str)
+            or not isinstance(item.get("assertion_id"), str)
+            for item in content["items"]
+        )
+    ):
+        raise WorkbenchError("PURGE_UNSUPPORTED_PRODUCT")
+
+
+def _briefings(conn, documents, held, budget):
+    """Every briefing of the database is read and checked; those of the target are kept.
+
+    A briefing names documents only inside its content. No index finds them, and a
+    briefing that cannot be understood might name the target.
+    """
+    chosen = []
+    # Identifier order keeps the first refusal stable. An oversize row arrives as NULL.
+    query = sql.SQL(
+        "SELECT CASE WHEN octet_length(v.value)<=%s THEN v.value END AS value FROM ({}) v"
+    ).format(_query(conn, "briefings", "true ORDER BY briefing_id"))
+    with conn.cursor(name="purge_briefings") as cursor:
+        cursor.execute(query, (MAX_METADATA,))
+        while batch := cursor.fetchmany(20):
+            if any(row["value"] is None for row in batch):
+                raise WorkbenchError("PURGE_LIMIT_EXCEEDED")
+            briefings = [(row["value"], json.loads(row["value"])) for row in batch]
+            named, cited = set(), set()
+            for _, briefing in briefings:
+                _check_shape(briefing)
+                named.update(briefing["content"]["selected_documents"])
+                cited.update(i["assertion_id"] for i in briefing["content"]["items"])
+            by_document = {
+                r["document_id"]: r
+                for r in conn.execute(
+                    "SELECT document_id,source_id,external_key,snapshot_id FROM ow.documents "
+                    "WHERE document_id=ANY(%s::text[])",
+                    (list(named),),
+                ).fetchall()
+            }
+            by_assertion = {
+                r["assertion_id"]: r
+                for r in conn.execute(
+                    "SELECT assertion_id,document_id,statement,polarity,quote,start_offset,"
+                    "end_offset FROM ow.assertions WHERE assertion_id=ANY(%s::text[])",
+                    (list(cited),),
+                ).fetchall()
+            }
+            for value, briefing in briefings:
+                selected = briefing["content"]["selected_documents"]
+                if any(i not in by_document for i in selected):
+                    raise WorkbenchError("PURGE_UNSUPPORTED_PRODUCT")
+                for item in briefing["content"]["items"]:
+                    assertion = by_assertion.get(item["assertion_id"])
+                    if (
+                        not assertion
+                        or assertion["document_id"] != item["document_id"]
+                        or item["document_id"] not in selected
+                        or item["review"] != "accepted"
+                        or item["snapshot_id"] != by_document[item["document_id"]]["snapshot_id"]
+                        or item["source_id"] != by_document[item["document_id"]]["source_id"]
+                        or any(
+                            item[k] != assertion[k]
+                            for k in (
+                                "statement",
+                                "polarity",
+                                "quote",
+                                "start_offset",
+                                "end_offset",
+                            )
+                        )
+                    ):
+                        raise WorkbenchError("PURGE_UNSUPPORTED_PRODUCT")
+                if documents.intersection(selected):
+                    if any(
+                        (by_document[i]["source_id"], by_document[i]["external_key"]) in held
+                        for i in selected
+                    ):
+                        raise WorkbenchError("PURGE_HELD_COLLATERAL")
+                    budget.take(value)
+                    chosen.append(briefing)
+    return sorted(chosen, key=lambda r: recovery._json(_key("briefings", r)))
+
+
+def _closure(conn, history, policy, request):
+    """The rows that the deletion touches, found by queries over the whole database."""
+    selected = conn.execute(
+        "SELECT source_id,external_key FROM ow.documents WHERE document_id=%s",
+        (request.document_id,),
+    ).fetchone()
     if selected is None:
         raise WorkbenchError("DOCUMENT_NOT_FOUND")
     logical = selected["source_id"], selected["external_key"]
@@ -344,45 +512,69 @@ def _closure(tables, request):
     def key(d):
         return d["source_id"], d["external_key"]
 
-    if not any(key(t) == logical for t in tables["lifecycle_tombstones"]):
+    if not any(key(t) == logical for t in policy["lifecycle_tombstones"]):
         raise WorkbenchError("PURGE_RETIREMENT_REQUIRED")
-    held = {key(h) for h in tables["lifecycle_holds"] if h["released_at"] is None}
+    held = {key(h) for h in policy["lifecycle_holds"] if h["released_at"] is None}
     if logical in held:
         raise WorkbenchError("DOCUMENT_HELD")
-    chosen = {n: [] for n in DELETE_ORDER if n in tables}
-    chosen["documents"] = [d for d in tables["documents"] if key(d) == logical]
-    documents = {d["document_id"] for d in chosen["documents"]}
-    for row in tables["domain_observations"]:
-        if (row["document_id"] in documents) != (key(row) == logical):
-            raise WorkbenchError("PURGE_UNSUPPORTED_DEPENDENCY")
-        if key(row) == logical:
-            chosen["domain_observations"].append(row)
-    operations = {o["operation_id"] for o in chosen["domain_observations"]}
-    chosen["domain_acceptances"] = [
-        a for a in tables["domain_acceptances"] if a["operation_id"] in operations
-    ]
-    chosen["enrichments"] = [e for e in tables["enrichments"] if e["document_id"] in documents]
+    retrieval = "retrieval/1" in history
+    names = recovery.CORE + (recovery.RETRIEVAL if retrieval else ())
+    chosen = {n: [] for n in DELETE_ORDER if n in names}
+    budget = _Budget(MAX_ROWS, MAX_METADATA)
+
+    def select(table, where, *params):
+        return _select(conn, table, budget, where, params)
+
+    chosen["documents"] = select("documents", "source_id=%s AND external_key=%s", *logical)
+    ids = [d["document_id"] for d in chosen["documents"]]
+    documents = set(ids)
+    by_document_id = "document_id=ANY(%s::text[])"
+    observed = select(
+        "domain_observations",
+        by_document_id + " OR (source_id=%s AND external_key=%s)",
+        ids,
+        *logical,
+    )
+    if any((row["document_id"] in documents) != (key(row) == logical) for row in observed):
+        raise WorkbenchError("PURGE_UNSUPPORTED_DEPENDENCY")
+    chosen["domain_observations"] = observed
+    chosen["domain_acceptances"] = select(
+        "domain_acceptances",
+        "operation_id=ANY(%s::uuid[])",
+        [o["operation_id"] for o in observed],
+    )
+    chosen["enrichments"] = select("enrichments", by_document_id, ids)
     enrichments = {e["enrichment_id"] for e in chosen["enrichments"]}
-    for a in tables["assertions"]:
-        if a["document_id"] in documents or a["enrichment_id"] in enrichments:
-            if a["document_id"] not in documents or a["enrichment_id"] not in enrichments:
-                raise WorkbenchError("PURGE_CROSS_ITEM_REFERENCE")
-            chosen["assertions"].append(a)
-    assertions = {a["assertion_id"] for a in chosen["assertions"]}
-    chosen["assertion_reviews"] = [
-        r for r in tables["assertion_reviews"] if r["assertion_id"] in assertions
-    ]
-    jobs = {e["job_id"] for e in chosen["enrichments"]}
-    jobs |= {
-        j["job_id"]
-        for j in tables["jobs"]
-        if isinstance(j["payload"], dict) and j["payload"].get("document_id") in documents
-    }
+    chosen["assertions"] = select(
+        "assertions",
+        by_document_id + " OR enrichment_id=ANY(%s::text[])",
+        ids,
+        list(enrichments),
+    )
     if any(
-        e["job_id"] in jobs and e["document_id"] not in documents for e in tables["enrichments"]
+        a["document_id"] not in documents or a["enrichment_id"] not in enrichments
+        for a in chosen["assertions"]
     ):
         raise WorkbenchError("PURGE_CROSS_ITEM_REFERENCE")
-    by_job = {j["job_id"]: j for j in tables["jobs"]}
+    chosen["assertion_reviews"] = select(
+        "assertion_reviews",
+        "assertion_id=ANY(%s::text[])",
+        [a["assertion_id"] for a in chosen["assertions"]],
+    )
+    chosen["jobs"] = select(
+        "jobs",
+        "job_id=ANY(%s::uuid[]) OR payload->>'document_id'=ANY(%s::text[])",
+        [e["job_id"] for e in chosen["enrichments"]],
+        ids,
+    )
+    jobs = [j["job_id"] for j in chosen["jobs"]]
+    if conn.execute(
+        "SELECT 1 FROM ow.enrichments WHERE job_id=ANY(%s::uuid[]) "
+        "AND NOT document_id=ANY(%s::text[]) LIMIT 1",
+        (jobs, ids),
+    ).fetchone():
+        raise WorkbenchError("PURGE_CROSS_ITEM_REFERENCE")
+    by_job = {j["job_id"]: j for j in chosen["jobs"]}
     for enrichment in chosen["enrichments"]:
         job = by_job.get(enrichment["job_id"])
         if (
@@ -391,123 +583,48 @@ def _closure(tables, request):
             or job["payload"].get("document_id") != enrichment["document_id"]
         ):
             raise WorkbenchError("PURGE_CROSS_ITEM_REFERENCE")
-    chosen["jobs"] = [j for j in tables["jobs"] if j["job_id"] in jobs]
-    chosen["job_events"] = [e for e in tables["job_events"] if e["job_id"] in jobs]
-    chosen["job_acknowledgements"] = [
-        a for a in tables["job_acknowledgements"] if a["job_id"] in jobs
-    ]
-    chosen["chunks"] = [c for c in tables["chunks"] if c["document_id"] in documents]
-    chosen["document_heads"] = [
-        h for h in tables["document_heads"] if h["document_id"] in documents
-    ]
-    by_document = {d["document_id"]: d for d in tables["documents"]}
-    by_assertion = {a["assertion_id"]: a for a in tables["assertions"]}
-    for briefing in tables["briefings"]:
-        content = briefing["content"]
-        if (
-            not isinstance(content, dict)
-            or type(content.get("schema_version")) is not int
-            or content.get("schema_version") != 1
-            or set(content)
-            != {
-                "schema_version",
-                "kind",
-                "corpus_cutoff",
-                "items",
-                "selected_documents",
-                "diversity",
-                "degraded",
-                "omission_reason",
-            }
-            or content.get("kind") != "reviewed_assertion_digest"
-            or not isinstance(content.get("selected_documents"), list)
-            or not isinstance(content.get("items"), list)
-            or digest(json.dumps(content, sort_keys=True).encode()) != briefing["briefing_id"]
-        ):
-            raise WorkbenchError("PURGE_UNSUPPORTED_PRODUCT")
-        selected_ids, item_ids = content["selected_documents"], set()
-        if (
-            not 1 <= len(selected_ids) <= 50
-            or len(content["items"]) > 100
-            or type(content.get("degraded")) is not bool
-            or content["degraded"] != (not bool(content["items"]))
-            or content.get("diversity") != "not_assessed"
-            or content.get("omission_reason")
-            != (None if content["items"] else "no_reviewed_assertions")
-            or not isinstance(content.get("corpus_cutoff"), str)
-            or any(not isinstance(i, str) or i not in by_document for i in selected_ids)
-            or len(set(selected_ids)) != len(selected_ids)
-        ):
-            raise WorkbenchError("PURGE_UNSUPPORTED_PRODUCT")
-        for item in content["items"]:
-            if (
-                not isinstance(item, dict)
-                or set(item)
-                != {
-                    "assertion_id",
-                    "document_id",
-                    "snapshot_id",
-                    "source_id",
-                    "statement",
-                    "polarity",
-                    "quote",
-                    "start_offset",
-                    "end_offset",
-                    "review",
-                }
-                or not isinstance(item.get("document_id"), str)
-                or not isinstance(item.get("assertion_id"), str)
-            ):
-                raise WorkbenchError("PURGE_UNSUPPORTED_PRODUCT")
-            assertion = by_assertion.get(item["assertion_id"])
-            if (
-                not assertion
-                or assertion["document_id"] != item["document_id"]
-                or item["document_id"] not in selected_ids
-                or item["review"] != "accepted"
-                or item["snapshot_id"] != by_document[item["document_id"]]["snapshot_id"]
-                or item["source_id"] != by_document[item["document_id"]]["source_id"]
-                or any(
-                    item[k] != assertion[k]
-                    for k in ("statement", "polarity", "quote", "start_offset", "end_offset")
-                )
-            ):
-                raise WorkbenchError("PURGE_UNSUPPORTED_PRODUCT")
-            item_ids.add(item["document_id"])
-        referenced = set(selected_ids) | item_ids
-        if referenced & documents:
-            if any(key(by_document[i]) in held for i in referenced):
-                raise WorkbenchError("PURGE_HELD_COLLATERAL")
-            chosen["briefings"].append(briefing)
-    snapshots = {d["snapshot_id"] for d in chosen["documents"]}
-    shared = snapshots & {
-        d["snapshot_id"] for d in tables["documents"] if d["document_id"] not in documents
+    chosen["job_events"] = select("job_events", "job_id=ANY(%s::uuid[])", jobs)
+    chosen["job_acknowledgements"] = select("job_acknowledgements", "job_id=ANY(%s::uuid[])", jobs)
+    chosen["chunks"] = select("chunks", by_document_id, ids)
+    chosen["document_heads"] = select("document_heads", by_document_id, ids)
+    chosen["briefings"] = _briefings(conn, documents, held, budget)
+    snapshots = [d["snapshot_id"] for d in chosen["documents"]]
+    shared = {
+        r["snapshot_id"]
+        for r in conn.execute(
+            "SELECT DISTINCT snapshot_id FROM ow.documents "
+            "WHERE snapshot_id=ANY(%s::text[]) AND NOT document_id=ANY(%s::text[])",
+            (snapshots, ids),
+        ).fetchall()
     }
-    chosen["snapshots"] = [s for s in tables["snapshots"] if s["snapshot_id"] in snapshots - shared]
-    generations = set()
-    if "retrieval_members" in tables:
-        for name in ("retrieval_members", "retrieval_exclusions", "retrieval_vectors"):
-            chosen[name] = [r for r in tables[name] if r["document_id"] in documents]
-            generations.update(r["generation_id"] for r in chosen[name])
-        chosen["retrieval_active"] = [
-            r for r in tables["retrieval_active"] if r["generation_id"] in generations
-        ]
-    residual = sum(
-        r["source_id"] == logical[0] and r.get("raw_sha256") is not None
-        for name in ("collection_runs", "collection_state")
-        for r in tables[name]
+    chosen["snapshots"] = select(
+        "snapshots", "snapshot_id=ANY(%s::text[])", list(set(snapshots) - shared)
     )
-    return logical, chosen, generations, shared, residual
+    generations = set()
+    if retrieval:
+        for name in ("retrieval_members", "retrieval_exclusions", "retrieval_vectors"):
+            chosen[name] = select(name, by_document_id, ids)
+            generations.update(r["generation_id"] for r in chosen[name])
+        chosen["retrieval_active"] = select(
+            "retrieval_active", "generation_id=ANY(%s::uuid[])", list(generations)
+        )
+    return logical, chosen, generations, shared
 
 
-def _make_plan(conn, request, created_at=None, state=None):
-    history, tables = _state(conn) if state is None else state
-    logical, chosen, generations, shared, residual = _closure(tables, request)
+def _make_plan(conn, history, policy, request, created_at=None):
+    logical, chosen, generations, shared = _closure(conn, history, policy, request)
     rows = {
         name: tuple(Row(key=_key(name, r), sha256=digest(recovery._json(r))) for r in values)
         for name, values in chosen.items()
     }
-    control = tables["lifecycle_control"][0]
+    control = policy["lifecycle_control"][0]
+    residual = conn.execute(
+        "SELECT (SELECT count(*) FROM ow.collection_runs "
+        "WHERE source_id=%s AND raw_sha256 IS NOT NULL) + "
+        "(SELECT count(*) FROM ow.collection_state "
+        "WHERE source_id=%s AND raw_sha256 IS NOT NULL) AS n",
+        (logical[0], logical[0]),
+    ).fetchone()["n"]
     return Plan(
         request=request,
         created_at=created_at
@@ -517,7 +634,6 @@ def _make_plan(conn, request, created_at=None, state=None):
         migrations=history,
         source_id=logical[0],
         external_key=logical[1],
-        inventory_sha256=digest(recovery._json(tables)),
         rows=rows,
         invalidated_generations=tuple(sorted(generations)),
         shared_snapshots=tuple(sorted(shared)),
@@ -533,7 +649,8 @@ def plan(db, path: Path, *, document_id, operation_id, actor, rationale):
         raise WorkbenchError("INVALID_PURGE_REQUEST")
     with db.connect(lifecycle_exclusive=True) as conn:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-        value = _make_plan(conn, request)
+        history = _admit(conn)
+        value = _make_plan(conn, history, _policy(conn), request)
         payload = value.model_dump(mode="json")
         sha = digest(recovery._json(payload))
         bundle = recovery._json({"payload": payload, "sha256": sha})
@@ -556,21 +673,22 @@ def _delete_rows(conn, table, keys):
         sql.SQL("{}=%s").format(sql.Identifier(k)) for k in KEYS[table]
     )
     query = sql.SQL("DELETE FROM ow.{} WHERE ").format(sql.Identifier(table)) + conditions
-    total = 0
-    for key in keys:
-        total += conn.execute(query, tuple(key[k] for k in KEYS[table])).rowcount
-    return total
+    # One pipeline for all rows: the exclusive lifecycle lock is held meanwhile.
+    with conn.cursor() as cursor:
+        cursor.executemany(query, [tuple(key[k] for k in KEYS[table]) for key in keys])
+        return cursor.rowcount
 
 
 def apply(db, path: Path, expected_sha: str):
     try:
-        value = Plan.model_validate_json(
-            recovery._json(recovery._read_envelope(path, expected_sha, limit=MAX_PLAN))
-        )
-    except (ValueError, TypeError, KeyError, RecursionError):
+        payload = recovery._read_envelope(path, expected_sha, limit=MAX_PLAN)
+        model = LegacyPlan if payload.get("format") == 1 else Plan
+        value = model.model_validate_json(recovery._json(payload))
+    except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
         raise WorkbenchError("INVALID_PURGE_PLAN") from None
     with db.connect(lifecycle_exclusive=True) as conn:
-        state = _state(conn)
+        history = _admit(conn)
+        policy = _policy(conn)
         prior = conn.execute(
             "SELECT * FROM ow.lifecycle_events WHERE operation_id=%s", (value.request.operation_id,)
         ).fetchone()
@@ -590,7 +708,14 @@ def apply(db, path: Path, expected_sha: str):
             if str(result.dataset_id) != str(control["dataset_id"]):
                 raise WorkbenchError("PURGE_OPERATION_CONFLICT")
             return {**result.model_dump(mode="json"), "replayed": True}
-        observed = _make_plan(conn, value.request, value.created_at, state)
+        if isinstance(value, LegacyPlan):
+            raise WorkbenchError("PURGE_PLAN_FORMAT_UNSUPPORTED")
+        observed = _make_plan(conn, history, policy, value.request, value.created_at)
+        # Every collection run of the source changes this count. It informs the
+        # reviewer; the deletion does not depend on it.
+        observed = observed.model_copy(
+            update={"retained_collection_references": value.retained_collection_references}
+        )
         if observed != value or value.policy_revision >= 100_000:
             raise WorkbenchError("PURGE_STALE_PLAN")
         counts = {key: 0 for key in lifecycle.PURGE_COUNT_KEYS}

@@ -141,6 +141,15 @@ competing records and reviewers, incomplete or failed checks, removals,
 credential separation, retirement, purge and checkpoint restore. Format-specific
 parsers, regulatory semantics and publication receipts stay open.
 
+### Purge of one item and run history pruning
+
+[ADR-0077](../adr/0077-closure-purge-and-run-history-pruning.md) maps to subsets of E39
+and E48. `tests/test_record_purge.py` and `tests/test_collection_history.py` cover a corpus
+above the old limits, the remaining limits, stale plans, references outside the deleted
+rows, pruning in bounded steps, pruning authority, kept evidence references and an index for
+every foreign key that a purge delete checks. Copy expiry, erasure and large-corpus
+checkpoints stay open.
+
 ### Readiness before a local enrichment claim
 
 [ADR-0069](../adr/0069-readiness-before-claim.md) maps to subsets of E25, E26 and

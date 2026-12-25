@@ -49,8 +49,8 @@ and current binaries; see [ADR-0033](adr/0033-durable-store-admission.md).
 Limits are 100,000 rows across all application tables, 32 MiB row metadata, 64 MiB
 referenced object bytes and 128 MiB total file. This in-memory reference profile
 rejects larger datasets; it is not a streaming large-corpus backup. The row count
-also includes one `ow.collection_runs` row for every collection run, which nothing
-removes. Output uses a new 0600 file, fsync and no-overwrite promotion. Partial
+also includes one `ow.collection_runs` row for every collection run until an operator
+[prunes old runs](lifecycle.md#prune-collection-run-history). Output uses a new 0600 file, fsync and no-overwrite promotion. Partial
 private staging files may remain after process/host failure and require operator
 inspection.
 
@@ -191,8 +191,9 @@ core v11 adds private API cursor/profile/page/history state;
 core v12 adds authenticated review provenance. Core v13 records job claim and
 remote operation ownership. Core v14 adds domain observations and reviewer
 acceptances. Core v15 bounds the full-text index and counts refused items per
-collection run. Core v16 adds identifiers to the full-text index. Profile v4 adds
-explicit retrieval exclusions and v5 narrows writer UPDATE grants. Exact published legacy pairs
+collection run. Core v16 adds identifiers to the full-text index and indexes for purge and
+pruning, and lets the purger prune collection runs. Profile v4 adds explicit retrieval
+exclusions and v5 narrows writer UPDATE grants. Exact published legacy pairs
 are admitted only when every recorded migration digest and expected column/table
 set matches:
 
