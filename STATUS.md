@@ -57,18 +57,19 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
-The hosted runs below cover commit `8e93c1d9` (2026-12-25). They do not cover
-[ADR-0078](docs/adr/0078-streamed-checkpoints.md) or checkpoint format 3 yet.
+Application code and SQL are those of commit `be75b13a` (2026-12-25). Since then only
+documentation changed.
 
 | Check | Commit | Run | Result |
 | --- | --- | --- | --- |
-| Foundation: installed-wheel suite, Compose core and dependency audit | `8e93c1d9` | 51776495482 | Passed on the first attempt. 2,256 tests passed on each required platform, none skipped |
-| Disposable service acceptance under systemd | `8e93c1d9`, core schema 16 | 51776497952 | Passed on both platforms on the first attempt |
-| Signing, download check and CodeQL default setup | `0a73d756` | 51759724795, 51759725048 | Passed on `main`. They cover the code before core schema 16 and the decisions [ADR-0071](docs/adr/0071-feed-entries-and-block-breaks.md) to ADR-0077 |
+| Foundation: installed-wheel suite, Compose core and dependency audit | `be75b13a` | 51803920749 | Passed on the first attempt. 2,288 tests passed on each required platform, none skipped |
+| Disposable service acceptance under systemd | `be75b13a`, core schema 16 | 51803923238 | Passed on both platforms on the first attempt |
+| Signing, download check and CodeQL default setup | `ff31254b` | 51793429756, 51793428070 | Passed on `main`. They cover the code before checkpoint format 3 and [ADR-0078](docs/adr/0078-streamed-checkpoints.md) |
 
-The [receipt](docs/testing/core-16-acceptance-2026-12-25.json) holds the facts of
-these runs. The first two were started by hand on the development branch. Earlier
-receipts cover the [text storage limits](docs/testing/text-storage-acceptance-2026-12-25.json),
+The [receipt](docs/testing/streamed-checkpoints-acceptance-2026-12-25.json) holds the facts
+of these runs. The first two were started by hand on the development branch. Earlier
+receipts cover [core schema 16](docs/testing/core-16-acceptance-2026-12-25.json), the
+[text storage limits](docs/testing/text-storage-acceptance-2026-12-25.json),
 the [checks before a claim](docs/testing/readiness-acceptance-2026-12-24.json) and the
 [credential harness](docs/testing/service-acceptance-2026-12-24.json) on a runner with a
 `noexec` `/run`. GitHub deletes the originals after its retention period.

@@ -1,0 +1,384 @@
+{
+ "format": "osint-workbench-streamed-checkpoints-acceptance-v1",
+ "date": "2026-12-25",
+ "purpose": "Hosted verification of checkpoint format 3 and the changes of ADR-0078 on core schema 16.",
+ "method": "Run and leg facts come from read-only GitHub REST requests for each run, its jobs and its job logs. A script copied them; no value was entered by hand.",
+ "core_schema": 16,
+ "service_acceptance": {
+  "run_id": 51803923238,
+  "commit": "be75b13ae2de9fdbeef0f32236b53e9628a38032",
+  "attempt": 1,
+  "event": "workflow_dispatch",
+  "created_at": "2026-12-25T15:02:41Z",
+  "conclusion": "success",
+  "legs": [
+   {
+    "ubuntu": "24.04",
+    "job_id": 160153248357,
+    "conclusion": "success",
+    "started_at": "2026-12-25T15:02:45Z",
+    "completed_at": "2026-12-25T15:04:18Z",
+    "runner": "ubuntu-24.04 20261129.29.1 AWS",
+    "python": "3.12.3",
+    "wheel_sha256": "aca020bc650b62966259c8fc3c499a3a3f7390f0175aa1de67c695c8ca085c12",
+    "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
+    "deployment_accepted": true,
+    "credential_report": {
+     "accepted": true,
+     "credential_delivery": true,
+     "missing_delivery_denied": true,
+     "missing_name_denied": true,
+     "source_file_isolation": true,
+     "live_cross_unit_isolation": true,
+     "owned_units_stopped": true,
+     "installed_wheel": true,
+     "external_requests": false,
+     "run_mount_noexec": true
+    }
+   },
+   {
+    "ubuntu": "26.04",
+    "job_id": 160153248766,
+    "conclusion": "success",
+    "started_at": "2026-12-25T15:02:50Z",
+    "completed_at": "2026-12-25T15:04:45Z",
+    "runner": "ubuntu-26.04 20261214.36.1 Azure",
+    "python": "3.14.4",
+    "wheel_sha256": "aca020bc650b62966259c8fc3c499a3a3f7390f0175aa1de67c695c8ca085c12",
+    "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
+    "deployment_accepted": true,
+    "credential_report": {
+     "accepted": true,
+     "credential_delivery": true,
+     "missing_delivery_denied": true,
+     "missing_name_denied": true,
+     "source_file_isolation": true,
+     "live_cross_unit_isolation": true,
+     "owned_units_stopped": true,
+     "installed_wheel": true,
+     "external_requests": false,
+     "run_mount_noexec": false
+    }
+   }
+  ]
+ },
+ "deployment_report": {
+  "scope": "Identical in all 2 legs",
+  "report": {
+   "accepted": true,
+   "empty_config_tick": true,
+   "journal_service_uid": true,
+   "state_write": true,
+   "capabilities_zero": true,
+   "code_mount_read_only": true,
+   "writable_executable_denied": true,
+   "supervisor_timeout": true,
+   "timeout_child_stopped": true,
+   "synthetic_database_tick": true,
+   "collector_scope_validated": true,
+   "disabled_source_persisted": true,
+   "disabled_source_no_work": true,
+   "database_journal_service_uid": true,
+   "writer_identity_refused": true,
+   "admin_identity_refused": true,
+   "unsafe_identity_no_source_or_evidence_writes": true,
+   "operational_fixture_tested": true,
+   "worker_auth_failure_no_claim": true,
+   "worker_jobs_and_chunks_verified": true,
+   "worker_restart_no_duplicates": true,
+   "separate_account_cas_read_only": true,
+   "other_role_config_denied": true,
+   "reader_lexical_service_read": true,
+   "health_reader_startup_failure": true,
+   "health_timer_socket_recovery": true,
+   "health_profile_journal_verified": true,
+   "health_threshold_failure_recovery": true,
+   "worker_timer_activation_tested": true,
+   "health_timer_activation_tested": true,
+   "html_service_collector_uid_tested": true,
+   "html_conditional_reuse_versions_tested": true,
+   "html_parser_failure_recovery_tested": true,
+   "html_raw_text_extractor_identity_tested": true,
+   "html_worker_reader_tested": true,
+   "enabled_http_tick": true,
+   "conditional_304_no_duplicates": true,
+   "http_failure_backoff": true,
+   "retry_after_seconds_persisted": true,
+   "not_due_no_http": true,
+   "changed_feed_immutable_versions": true,
+   "job_and_cas_evidence_verified": true,
+   "accelerated_timer_triggered": true,
+   "enabled_http_journal_service_uid": true,
+   "disconnected_namespace_fixture": true,
+   "unix_socket_scram_verified": true,
+   "api_https_service_tested": true,
+   "api_loaded_credential_tested": true,
+   "api_partial_terminal_evidence_tested": true,
+   "api_timer_activation_tested": true,
+   "api_auth_failure_rotation_tested": true,
+   "api_missing_credential_no_dispatch": true,
+   "api_backoff_recovery_no_duplicates": true,
+   "api_worker_reader_tested": true,
+   "api_external_provider_tested": false,
+   "kev_format_service_worker_reader_tested": true,
+   "kev_replay_schema_refusal_tested": true,
+   "oauth_loaded_secret_token_resource_tested": true,
+   "oauth_denial_backoff_recovery_tested": true,
+   "oauth_token_nonretention_tested": true,
+   "local_api_service_uid_and_credential": true,
+   "local_api_batch_cap_and_identity": true,
+   "local_api_credential_refusal_and_recovery": true,
+   "local_api_outage_leaves_jobs_unclaimed": true,
+   "local_api_uncertainty_survives_service_restart": true,
+   "local_api_model_quality_tested": false,
+   "external_sources_tested": false,
+   "synthetic_database_tested": true,
+   "timer_activation_tested": true,
+   "production_timer_durations_tested": false,
+   "https_tls_tested": false,
+   "owned_units_removed": true
+  }
+ },
+ "foundation": {
+  "run_id": 51803920749,
+  "workflow": "Verify foundation",
+  "commit": "be75b13ae2de9fdbeef0f32236b53e9628a38032",
+  "attempt": 1,
+  "event": "workflow_dispatch",
+  "created_at": "2026-12-25T15:02:40Z",
+  "conclusion": "success",
+  "jobs": [
+   {
+    "name": "Ubuntu 24.04 / Python 3.12 / build",
+    "job_id": 160153288979,
+    "conclusion": "success"
+   },
+   {
+    "name": "Ubuntu 24.04 / Python 3.12 / continuity",
+    "job_id": 160157832462,
+    "conclusion": "success"
+   },
+   {
+    "name": "Ubuntu 24.04 / Python 3.12 / verify",
+    "job_id": 160153388181,
+    "conclusion": "success",
+    "tests": "2288 passed"
+   },
+   {
+    "name": "Ubuntu 26.04 / Python 3.14 / build",
+    "job_id": 160153289087,
+    "conclusion": "success"
+   },
+   {
+    "name": "Ubuntu 26.04 / Python 3.14 / continuity",
+    "job_id": 160157732971,
+    "conclusion": "success"
+   },
+   {
+    "name": "Ubuntu 26.04 / Python 3.14 / verify",
+    "job_id": 160153404638,
+    "conclusion": "success",
+    "tests": "2288 passed"
+   },
+   {
+    "name": "acceptance",
+    "job_id": 160153826823,
+    "conclusion": "success"
+   },
+   {
+    "name": "attest-builds",
+    "job_id": 160157916966,
+    "conclusion": "skipped"
+   },
+   {
+    "name": "compose-core / synthetic-core",
+    "job_id": 160153242615,
+    "conclusion": "success"
+   },
+   {
+    "name": "dependency-audit / dependency-audit (ubuntu-24.04, 24.04, 3.12)",
+    "job_id": 160153243070,
+    "conclusion": "success"
+   },
+   {
+    "name": "dependency-audit / dependency-audit (ubuntu-24.04, 24.04, 3.13)",
+    "job_id": 160153242971,
+    "conclusion": "success"
+   },
+   {
+    "name": "dependency-audit / dependency-audit (ubuntu-26.04, 26.04, 3.14)",
+    "job_id": 160153243047,
+    "conclusion": "success"
+   },
+   {
+    "name": "installed-artifact",
+    "job_id": 160157884821,
+    "conclusion": "success"
+   },
+   {
+    "name": "renovate-policy",
+    "job_id": 160153242317,
+    "conclusion": "success"
+   },
+   {
+    "name": "repository-policy",
+    "job_id": 160153242769,
+    "conclusion": "success"
+   },
+   {
+    "name": "verify-download",
+    "job_id": 160157919005,
+    "conclusion": "skipped"
+   }
+  ]
+ },
+ "previous_main": {
+  "scope": "Runs on main for the commit before this change. They cover the earlier application wheel.",
+  "runs": [
+   {
+    "run_id": 51793429756,
+    "workflow": "Verify foundation",
+    "commit": "ff31254bb37f27115bd1b61a9af805c9520029b8",
+    "attempt": 1,
+    "event": "push",
+    "created_at": "2026-12-25T13:36:44Z",
+    "conclusion": "success",
+    "jobs": [
+     {
+      "name": "Ubuntu 24.04 / Python 3.12 / build",
+      "job_id": 160119900241,
+      "conclusion": "success"
+     },
+     {
+      "name": "Ubuntu 24.04 / Python 3.12 / continuity",
+      "job_id": 160124984264,
+      "conclusion": "success"
+     },
+     {
+      "name": "Ubuntu 24.04 / Python 3.12 / verify",
+      "job_id": 160119982095,
+      "conclusion": "success",
+      "tests": "2256 passed"
+     },
+     {
+      "name": "Ubuntu 26.04 / Python 3.14 / build",
+      "job_id": 160119900243,
+      "conclusion": "success"
+     },
+     {
+      "name": "Ubuntu 26.04 / Python 3.14 / continuity",
+      "job_id": 160123746212,
+      "conclusion": "success"
+     },
+     {
+      "name": "Ubuntu 26.04 / Python 3.14 / verify",
+      "job_id": 160120015795,
+      "conclusion": "success",
+      "tests": "2256 passed"
+     },
+     {
+      "name": "acceptance",
+      "job_id": 160120394986,
+      "conclusion": "success"
+     },
+     {
+      "name": "attest-builds",
+      "job_id": 160125064832,
+      "conclusion": "success"
+     },
+     {
+      "name": "compose-core / synthetic-core",
+      "job_id": 160119854510,
+      "conclusion": "success"
+     },
+     {
+      "name": "dependency-audit / dependency-audit (ubuntu-24.04, 24.04, 3.12)",
+      "job_id": 160119854549,
+      "conclusion": "success"
+     },
+     {
+      "name": "dependency-audit / dependency-audit (ubuntu-24.04, 24.04, 3.13)",
+      "job_id": 160119854246,
+      "conclusion": "success"
+     },
+     {
+      "name": "dependency-audit / dependency-audit (ubuntu-26.04, 26.04, 3.14)",
+      "job_id": 160119854522,
+      "conclusion": "success"
+     },
+     {
+      "name": "installed-artifact",
+      "job_id": 160125029944,
+      "conclusion": "success"
+     },
+     {
+      "name": "renovate-policy",
+      "job_id": 160119854251,
+      "conclusion": "success"
+     },
+     {
+      "name": "repository-policy",
+      "job_id": 160119853858,
+      "conclusion": "success"
+     },
+     {
+      "name": "verify-download",
+      "job_id": 160125133518,
+      "conclusion": "success"
+     }
+    ]
+   },
+   {
+    "run_id": 51793428070,
+    "workflow": "Push on main",
+    "commit": "ff31254bb37f27115bd1b61a9af805c9520029b8",
+    "attempt": 1,
+    "event": "dynamic",
+    "created_at": "2026-12-25T13:36:43Z",
+    "conclusion": "success",
+    "jobs": [
+     {
+      "name": "Analyze (actions)",
+      "job_id": 160119854054,
+      "conclusion": "success"
+     },
+     {
+      "name": "Analyze (python)",
+      "job_id": 160119854362,
+      "conclusion": "success"
+     }
+    ]
+   }
+  ]
+ },
+ "source": {
+  "commit": "be75b13ae2de9fdbeef0f32236b53e9628a38032",
+  "tree": "a2b878d1081abbeb7e02166494725cdae89337df",
+  "files_sha256": {
+   "containers/core/acceptance.py": "976459abc86ced3830af0e55c4dbb026d36b9518ae7c64fcb9c1cf185da4bc9e",
+   "scripts/test_reference_deployment.py": "09333063265502b6da3182fe8bb37ccd151ef7e9ebc3908969deec09d8309c0d",
+   "src/osint_workbench/cli.py": "2bb9786dcdfdb29b7abbe8e6857048b1bc36a028ae8778c3e005595d4068b8ae",
+   "src/osint_workbench/database.py": "a22733378ec5ade32b56b46d3b927fd24f1b6e154d3e8f8261a577b64764e1c2",
+   "src/osint_workbench/diagnostics.py": "119d2ab7c3ee51598d75fe2f2aae7ac58bb04d719bfa2c0e56fdf1a6b793e186",
+   "src/osint_workbench/evidence.py": "af0664ba81f1098e5426e54f7bfa2adb1034f4a264d814b44d2abb38bd9a8569",
+   "src/osint_workbench/garbage_collection.py": "91d11c677f1cbf06cea0854bb7f9ff2d1e13f9d3ebb6cff9897d2ea739c05d74",
+   "src/osint_workbench/lifecycle.py": "d9d62fc0b5b60585bad3c5b8e772b53496b39ea3f37c7ff463edeaa9e9142429",
+   "src/osint_workbench/observations.py": "29ab98dfdea8fa68061a7c3873c989cf0c525e14d4f37f7fed9fba7d9662550a",
+   "src/osint_workbench/recovery.py": "ab2764dfe6af6fb826782e660b96a0e590c6a24a36d406bad36b9908aad368ff",
+   "src/osint_workbench/vector_index.py": "670d0b16c9643b4e6bd22e04127b5cf4d1d91363cb758a525c2dbf7f131b51cb",
+   "tests/test_checkpoint_stream.py": "476054a776f0cebbe78d1b61e13a931f9d6251ca2bb348e8e00ce20ac75c3ae8",
+   "tests/test_cloud_settlement.py": "4bec469c5b5258d18401bae54f51dac38e167515bf9a6a8abed8acc9aecb287b",
+   "tests/test_diagnostics.py": "e82fda257c17c36968b9cc76374e400fa7f2b4d618cd1d1ca69a87e5fe42d61a",
+   "tests/test_record_purge.py": "1397514aee93dc84d9b33808dbe409ff821eb5d16c7a9c4b10ee8f8f914ec67d",
+   "tests/test_recovery.py": "a994a3bec7f1a214e3df1fcbbe555528c2ce7735a1f214d4874a2da8a9ae8d94",
+   "tests/test_recovery_diagnostics.py": "9ce6619e2dc49b4d2c7b18cc3e2dd9c9a0b8b51ed5f432cdf338a1ecccada634",
+   "tests/test_scheduled_collection.py": "67fccf0e58fa81edbf3fe8fec3f9748956dc033d2b78c5e04ea2615e72394591",
+   "uv.lock": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d"
+  }
+ },
+ "limits": [
+  "Disposable GitHub-hosted x86_64 runners with synthetic peers. No operational host, live provider, model quality or sustained load.",
+  "The service run shows that the installed units work with the changed code. It takes no checkpoint and runs no restore under systemd. The foundation run covers those with its tests on a disposable PostgreSQL 18 and with a small checkpoint in the container profile.",
+  "These runs were started by hand on the development branch. They do not replace the checks of the pull request or the signed build on main."
+ ]
+}

@@ -350,8 +350,8 @@ Added after the audit. The text above is unchanged.
 
 - [ADR-0078](../adr/0078-streamed-checkpoints.md) closes the last step of REC-1 and with
   it the item. Checkpoints are written and read as a stream, with higher ceilings, and
-  `checkpoint --measure` reports the use of each ceiling. The hosted runs do not cover
-  this change yet.
+  `checkpoint --measure` reports the use of each ceiling. The
+  [receipt](streamed-checkpoints-acceptance-2026-12-25.json) holds the hosted runs of `be75b13a`.
 - Four gaps remain and have items of their own: raw bodies that only collection runs name
   (REC-10), items with very many versions (REC-11), ceilings that were not measured at
   their value (REC-12) and limits that no command reports exactly (REC-13).

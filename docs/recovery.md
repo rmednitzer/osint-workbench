@@ -242,8 +242,8 @@ unknown tables, resource limits, symlink/no-overwrite and non-regular-file rejec
 compares each row and object, refuses truncated, reordered, edited and extended
 files and a file that changes during a restore, runs holds, ingestion, migration and
 collection during a capture, and lowers each remaining ceiling.
-The CI receipt applies only to its named revision, and no hosted run covers format 3
-yet. There are no operational data, cross-major restore, encrypted-backup service,
+The [CI receipt](testing/streamed-checkpoints-acceptance-2026-12-25.json) applies only to
+its named revision. There are no operational data, cross-major restore, encrypted-backup service,
 PITR, host-loss exercise or complete lifecycle acceptance claims. Format-1
 checkpoints require their previous isolated tool/schema pair; they are rejected
 here, not silently assigned a new policy lineage. Full consumer export and outbound

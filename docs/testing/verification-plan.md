@@ -214,8 +214,8 @@ checkpoints stay open.
 refuses damaged and edited files, runs other commands during a capture, keeps the
 evidence budget and lowers each remaining ceiling. The Compose core test takes a small
 checkpoint in the container profile and restores it. Cross-major restore, encrypted copies,
-host loss and a dataset near the ceilings stay open, and the hosted runs do not cover this
-change yet.
+host loss and a dataset near the ceilings stay open. The
+[receipt](streamed-checkpoints-acceptance-2026-12-25.json) holds the hosted runs.
 
 ## Test strata and proof limits
 

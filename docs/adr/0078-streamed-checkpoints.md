@@ -133,4 +133,5 @@ Not measured: any ceiling at its value, so the time of a restore of 5,000,000 ro
 16 GiB and of its longest statement is unknown; long documents in several retrieval
 generations; a recovery login without superuser rights on a large dataset; slow storage;
 and a large dataset in the container profile, whose test restores a small checkpoint. The
-hosted runs do not cover this change yet.
+[receipt](../testing/streamed-checkpoints-acceptance-2026-12-25.json) holds the
+hosted runs of `be75b13a`.
