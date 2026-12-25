@@ -295,7 +295,7 @@ scenarios that a workstream owns.
 
 | Decision | Recommendation and reason |
 | --- | --- |
-| Content of the first release | Import, collection, lexical search, stdio MCP, health and recovery. These have native tests and container or service runs on core schema 15. Mark inference, cloud and domain profiles experimental, and apply R13 per profile |
+| Content of the first release | Import, collection, lexical search, stdio MCP, health and recovery. These have native tests and container or service runs on core schema 16. Mark inference, cloud and domain profiles experimental, and apply R13 per profile |
 | Quality targets (BRF-1) | One encoder diagnostic on public cases has already run. Decide before the next candidate runs, and measure on held-out cases that no candidate has seen, because targets chosen after a result prove nothing |
 | Dependency time frames (SEC-8) | Proposal: 7 days for a known-exploited or critical reachable flaw, 30 days for high, otherwise the next maintenance cycle |
 | Vulnerability report response time | SECURITY.md states that no response time is committed. State a time frame, or keep that text and record OSPS control VM-01.01 as not met. Reporters otherwise cannot plan disclosure |

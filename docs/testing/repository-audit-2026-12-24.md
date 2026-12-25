@@ -341,7 +341,7 @@ Added after the audit. The text above is unchanged.
   REC-6 and the first step of REC-1.
   [ADR-0077](../adr/0077-closure-purge-and-run-history-pruning.md) closes steps 2 and 3 of
   REC-1. Checkpoints still stop at fixed dataset sizes.
-- Core schema 16 carries the changes of ADR-0072, ADR-0074 and ADR-0077. The hosted runs
-  do not cover these changes yet.
+- Core schema 16 carries the changes of ADR-0072, ADR-0074 and ADR-0077. The
+  [receipt](core-16-acceptance-2026-12-25.json) holds the hosted runs of `8e93c1d9`.
 - [ADR-0076](../adr/0076-quality-targets.md) proposes values for BRF-1. The owner has not
   decided.

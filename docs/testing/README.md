@@ -56,6 +56,7 @@ core schema version.
 | `d7215ab1` | 14 | 51593406405, 51593852367 | [Service acceptance](service-acceptance-2026-12-24.json) | Corrected credential harness. Both runs passed, the second one with a `noexec` `/run` on Ubuntu 24.04 |
 | `de1ecbab` | 14 | 51666892207 | [Readiness acceptance](readiness-acceptance-2026-12-24.json) | Local API enrichment leaves queued jobs unclaimed during a server outage and an unresolved receipt. The record also holds the foundation run of the same commit |
 | `87e801b0` | 15 | 51752010372 | [Text storage acceptance](text-storage-acceptance-2026-12-25.json) | The same checks on core schema 15. The record also holds the foundation run of the same commit and both runs of the commit before it. There the container restore failed, because its login has only table rights and could not execute the new index function |
+| `8e93c1d9` | 16 | 51776497952 | [Core 16 acceptance](core-16-acceptance-2026-12-25.json) | The same checks on core schema 16. A completed chunk job leaves nothing pending, and an unclaimed job fails the health check. The record also holds the foundation run of the same commit |
 
 ## Foundation and profile records
 
