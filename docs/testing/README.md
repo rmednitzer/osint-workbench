@@ -14,6 +14,7 @@ successor note. Add a row here with each new record.
 
 | Date | Record | Question it answers |
 | --- | --- | --- |
+| 2026-12-25 | [Staging and capacity CodeQL alerts](staging-codeql-triage-2026-12-25.md) | Why nine path alerts of pull request 101 were dismissed |
 | 2026-12-24 | [Repository audit](repository-audit-2026-12-24.md) | Which defects, stale claims and open standards questions exist at `e9482111` |
 | 2026-10-19 | [Roadmap alignment](roadmap-alignment-2026-10-19.md) | Which workstream owns each requirement and full scenario |
 | 2026-10-19 | [Test cost](test-cost-review-2026-10-19.md) | Where test time goes, and which costs were cut without dropping a case |
