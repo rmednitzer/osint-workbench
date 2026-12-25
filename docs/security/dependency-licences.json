@@ -2361,7 +2361,7 @@
     {
       "name": "osint-workbench",
       "filename": "osint_workbench-0.1.0.dev1-py3-none-any.whl",
-      "sha256": "e95d73dad01200bdad30ce186ff85cc717d80235b40f5f442c3c22baa8223db8"
+      "sha256": "ce508e78627fd375a3649d9e5b6f9424bff045daa9ceaab577f28f6078faaef1"
     },
     {
       "name": "packaging",

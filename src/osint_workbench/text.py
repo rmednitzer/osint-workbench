@@ -51,6 +51,7 @@ def html_text(value: str) -> str:
 
 
 _JOIN = r"[.\-:+~\u2010-\u2015\u2212]"
+_DIGIT_JOIN = r"[,/'\u2019]"
 
 
 def evidence_span(text: str, proposed_quote: str) -> tuple[int, int, str]:
@@ -70,7 +71,10 @@ def evidence_span(text: str, proposed_quote: str) -> tuple[int, int, str]:
     haystack = "".join(folded)
     pattern = r"\s+".join(re.escape(token.casefold()) for token in proposed_quote.split())
     # Prefer an occurrence that does not begin or end inside an identifier or version.
-    whole = rf"(?<!\w)(?<!\w{_JOIN})(?:{pattern})(?!{_JOIN}?\w)"
+    whole = (
+        rf"(?<!\w)(?<!\w{_JOIN})(?<!::)(?!(?<=\d{_DIGIT_JOIN})\d)(?:{pattern})"
+        rf"(?!(?:::|{_JOIN})?\w)(?!(?<=\d){_DIGIT_JOIN}\d)"
+    )
     match = re.search(whole, haystack) or re.search(pattern, haystack)
     if not match:
         raise WorkbenchError("EVIDENCE_NOT_FOUND")
@@ -92,7 +96,7 @@ _DASHES = re.compile("[\u2012-\u2015\u2212]")
 _SEPARATE_FORMS = ("<super>", "<sub>", "<fraction>", "<circle>", "<compat>", "<square>")
 
 
-def _numeric_tokens(value: str) -> set[str]:
+def _tokens(value: str) -> list[str]:
     parts: list[str] = []
     previous, previous_form = "", False
     for char in value:
@@ -115,13 +119,20 @@ def _numeric_tokens(value: str) -> set[str]:
     value = unicodedata.normalize("NFKC", "".join(parts))
     value = unicodedata.normalize("NFKC", value.casefold())
     # U+2010 is a hyphen by name. NFKC also maps the non-breaking hyphen to it.
-    tokens = _TOKEN.findall(value.replace("\u2010", "-"))
+    return _TOKEN.findall(value.replace("\u2010", "-"))
+
+
+def _numeric(tokens: list[str]) -> set[str]:
     return {token for token in tokens if any(char.isdigit() for char in token)}
 
 
-def _quoted_tokens(value: str) -> set[str]:
-    # In a source a dash can be a hyphen of an identifier or the "to" of a range.
-    return _numeric_tokens(_DASHES.sub("-", value)) | _numeric_tokens(value)
+def _whole_tokens(before: str, quote: str, after: str) -> set[str]:
+    """Tokens with a digit in quote, without one that continues before or after it."""
+    tokens = _tokens(quote)
+    # An edge cuts a token if the text has other tokens when it is split there.
+    cut_start = _tokens(before) + tokens != _tokens(before + quote)
+    cut_end = tokens + _tokens(after) != _tokens(quote + after)
+    return _numeric(tokens[cut_start : len(tokens) - cut_end])
 
 
 def numbers_quoted(text: str, start: int, end: int, values: list[str]) -> bool:
@@ -136,8 +147,10 @@ def numbers_quoted(text: str, start: int, end: int, values: list[str]) -> bool:
         left -= 1
     while right < len(text) and not text[right].isspace():
         right += 1
-    quoted = _quoted_tokens(text[start:end]) & _quoted_tokens(text[left:right])
-    return all(_numeric_tokens(_DASHES.sub("-", value)) <= quoted for value in values)
+    parts = text[left:start], text[start:end], text[end:right]
+    # In a source a dash can be a hyphen of an identifier or the "to" of a range.
+    quoted = _whole_tokens(*parts) | _whole_tokens(*(_DASHES.sub("-", part) for part in parts))
+    return all(_numeric(_tokens(_DASHES.sub("-", value))) <= quoted for value in values)
 
 
 def chunks(text: str, size: int = 1800, overlap: int = 150) -> list[dict]:

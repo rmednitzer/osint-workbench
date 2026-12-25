@@ -266,6 +266,10 @@ def test_a_quotation_cut_inside_an_identifier_does_not_hold_its_part(cut):
     text = "It affects CVE-2026-12345."
     start = text.index(cut)
     assert not numbers_quoted(text, start, start + len(cut), [cut])
+    # The same text as a whole token after or before the quotation does not count.
+    for text in (f"CVE-2026-12345;{cut}.", f"{cut};CVE-2026-12345."):
+        start = text.index(cut, 0 if text.startswith("CVE-2026-12345") else len(cut))
+        assert not numbers_quoted(text, start, start + len(cut), [cut])
     # The same text as a whole token elsewhere in the quotation counts.
     both = f"{cut} and CVE-2026-12345"
     assert numbers_quoted(both, 0, len(both) - 1, [cut])
@@ -287,6 +291,10 @@ def test_numbers_elsewhere_in_the_source_are_not_quoted():
         ("Affects CVE-2026-12345. Also affects CVE-2026-1234.", "affects CVE-2026-1234", 29),
         ("Fixed in version 1.2.3. Still open: version 1.2 only.", "version 1.2", 36),
         ("See X-2026-1 and 2026-1.", "2026-1", 17),
+        ("There are 1,000 servers and 1 affected host.", "1", 28),
+        ("There are 2,001 servers and 001 is one.", "001", 28),
+        ("From 2001:db8::1 to 2001:db8 only.", "2001:db8", 20),
+        ("Between ::1 and 1 host.", "1", 16),
         # Without a whole occurrence the first one is still located.
         ("prefix-abc and abcdef", "abc", 7),
     ],

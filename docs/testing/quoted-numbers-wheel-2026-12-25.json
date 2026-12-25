@@ -3,7 +3,7 @@
   "date": "2026-12-25",
   "baseline_commit": "592b7ab31752df812b5f60086350c9cbac8cac6e",
   "baseline_wheel_sha256": "aca020bc650b62966259c8fc3c499a3a3f7390f0175aa1de67c695c8ca085c12",
-  "candidate_wheel_sha256": "e95d73dad01200bdad30ce186ff85cc717d80235b40f5f442c3c22baa8223db8",
+  "candidate_wheel_sha256": "ce508e78627fd375a3649d9e5b6f9424bff045daa9ceaab577f28f6078faaef1",
   "candidate_readme_sha256": "710b2f6181bfa52c41326672b7694cf19cf0a6f3710180af4ef929e7c31789d2",
   "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
   "baseline_archive_members": 73,

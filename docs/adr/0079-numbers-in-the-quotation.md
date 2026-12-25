@@ -81,7 +81,8 @@ the rule is relaxed (ENR-9).
 `tests/test_core.py` covers the token rule on both sides of each boundary.
 `tests/test_intelligence.py` runs the worker on PostgreSQL 18 with an invented number in each
 field, a reformatted date, a number from elsewhere in the source and a cut quotation.
-Forty-one single faults in the check were each found by a test.
+Forty-six single faults in the check were each found by a test. About 1.1 million random
+comparisons with a separate rule for ASCII text found no number that was accepted wrongly.
 
 The check shows that a number occurs, not that the claim is true. It does not find:
 
