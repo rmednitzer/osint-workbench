@@ -111,9 +111,9 @@ effects. Private checkpoints are not consumer exports.
 
 Configuration and import paths must name regular files, and the last component must
 not be a symbolic link. A feed configuration may have 8 MiB. A text import may have
-4,000,000 UTF-8 bytes and 1,000,000 Unicode code points. PostgreSQL also refuses text
-whose full-text index would exceed 1,048,575 bytes, which very long texts with few
-repeated words can reach. See the
+4,000,000 UTF-8 bytes and 1,000,000 Unicode code points, but no NUL character. The
+full-text index of one document holds at most 1,048,575 bytes. Search therefore covers
+only the first part of a very long text with few repeated words. See the
 [file-admission boundary](docs/security/secure-development.md#threat-boundary-review).
 
 ## Development and verification

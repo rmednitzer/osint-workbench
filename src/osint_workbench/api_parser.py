@@ -10,7 +10,7 @@ import sys
 from pydantic import TypeAdapter, ValidationError
 
 from .advisory import UtcDatetime
-from .contracts import DocumentInput, Identifier
+from .contracts import DocumentInput, Identifier, admit_document
 from .errors import WorkbenchError
 from .kev import parse_catalogue
 
@@ -58,18 +58,16 @@ def _bounded_depth(value: str) -> None:
             depth -= 1
 
 
-def _string(value, maximum: int) -> str:
-    if type(value) is not str or not 1 <= len(value) <= maximum:
+def _string(value) -> str:
+    if type(value) is not str or not value:
         raise ValueError("invalid string")
-    # JSON escape sequences can represent lone surrogates. They are not UTF-8
-    # evidence and must not escape into storage or the parser wire response.
-    value.encode("utf-8")
     return value
 
 
-def _serialize(documents: list[DocumentInput], cursor: str | None) -> bytes:
+def _serialize(documents: list[DocumentInput | None], cursor: str | None) -> bytes:
+    rows = [None if d is None else d.model_dump(mode="json") for d in documents]
     result = json.dumps(
-        {"documents": [d.model_dump(mode="json") for d in documents], "next_cursor": cursor},
+        {"documents": rows, "next_cursor": cursor},
         ensure_ascii=False,
         allow_nan=False,
         separators=(",", ":"),
@@ -89,8 +87,12 @@ def item_limit(adapter: str) -> int:
 
 def parse(
     raw: bytes, source_id: str, adapter: str = "bounded-json-pages/1"
-) -> tuple[list[DocumentInput], str | None]:
-    """Validate one strict page; reject malformed records without partial admission."""
+) -> tuple[list[DocumentInput | None], str | None]:
+    """Validate one strict page; reject malformed records without partial admission.
+
+    A well-formed item whose content no document can hold becomes None. JSON escapes
+    can represent NUL and unpaired surrogates, which are not storable UTF-8 text.
+    """
     if type(raw) is not bytes:
         raise WorkbenchError("API_PARSE_FAILED")
     if len(raw) > MAX_INPUT:
@@ -125,22 +127,21 @@ def parse(
                 {"id", "title", "text", "published_at"},
             ):
                 raise ValueError("invalid item")
-            identity = _string(item["id"], 1024)
+            identity, title, body = (_string(item[key]) for key in ("id", "title", "text"))
             if identity in identities:
                 raise ValueError("duplicate item")
             identities.add(identity)
             published = item.get("published_at")
             if published is not None:
                 published = _TIMESTAMP.validate_json(json.dumps(published), strict=True)
-            documents.append(
-                DocumentInput(
-                    source_id=source_id,
-                    external_id=identity,
-                    title=_string(item["title"], 2000),
-                    text=_string(item["text"], 1_000_000),
-                    published_at=published,
-                )
+            document = admit_document(
+                source_id=source_id,
+                external_id=identity,
+                title=title,
+                text=body,
+                published_at=published,
             )
+            documents.append(document if len(identity) <= 1024 else None)
         _serialize(documents, cursor)
         return documents, cursor
     except (ValueError, TypeError, ValidationError, RecursionError, OverflowError):

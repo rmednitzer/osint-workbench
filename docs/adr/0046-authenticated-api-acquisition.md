@@ -91,3 +91,10 @@ and replay precautions. Do not edit/delete the published migration or simply dro
 new columns in place. Revocation and secure credential reprovisioning are separate
 operator actions. Data already disclosed to existing readers is not recalled by
 code rollback.
+
+## Successor context (2026-12-25)
+
+[ADR-0070](0070-text-storage-limits.md) refines the page rule. An item with NUL, an
+unpaired surrogate or a value over its length limit is refused alone and counted. The
+other items of its page are accepted, and the cursor advances. Every other defect still
+refuses the whole page.

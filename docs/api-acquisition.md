@@ -120,12 +120,16 @@ UTF-8 JSON object contains exactly `items` and `next_cursor`:
 ```
 
 Each item contains exactly `id`, `title`, `text` and optionally `published_at`.
-IDs are nonempty and at most 1024 characters, titles at most 2000 and text at most
-1000000; timestamps use the parser's UTC datetime contract. A page has at most
-1000 items and no duplicate IDs. Unknown fields, duplicate JSON keys, nonfinite
-numbers, invalid UTF-8/surrogates, invalid timestamps and nesting beyond 32 levels
-reject the entire page. `next_cursor` is null or at most 1024 printable ASCII
-characters. An empty items list is valid and does not imply deletion.
+The first three are nonempty strings; timestamps use the parser's UTC datetime
+contract. A page has at most 1000 items and no duplicate IDs. Unknown fields, empty
+strings, wrong types, duplicate JSON keys, nonfinite numbers, invalid UTF-8, invalid
+timestamps and nesting beyond 32 levels reject the entire page. `next_cursor` is null or
+at most 1024 printable ASCII characters. An empty items list is valid and does not
+imply deletion.
+
+An item is refused on its own if no document can hold its content: an ID above 1024
+characters, a title above 2000, a text above 1000000, NUL in the title or text, or an
+unpaired surrogate escape in the ID, title or text. The rest of the page is accepted.
 
 The parser runs in a subprocess with an environment stripped of caller secrets,
 CPU/address-space/output/file-descriptor limits, an eight-second-or-remaining
@@ -173,13 +177,12 @@ leaves the stored continuation in place, so later ticks fail again. Reconcile wi
 the provider and use `--restart` if a new cycle is intended. No implicit reset
 skips the unresolved cycle.
 
-Two kinds of item pass the parser but cannot be stored: a NUL character in `title`
-or `text`, and distinct words that exceed PostgreSQL's 1,048,575-byte full-text
-index limit (possible below the 1,000,000-character cap, for example in a long list
-of hashes). Both report `API_BACKEND_FAILURE`. The whole page rolls back and the
-cursor does not advance, so ticks keep failing while the provider serves that item,
-also after `--restart`. Check the provider's data before treating this code as a
-database outage. Tracked in the [backlog](implementation-backlog.md).
+A refused item does not hold back its page: the cursor advances.
+`refused_documents` in the result and in the run row counts these items without a
+reason for each. The run keeps the raw page, and an earlier version of the item stays
+current. A very long text with few repeated words or with long runs without a space is
+accepted, but search can miss some of its words. See
+[lexical matching](mcp-read-contract.md#lexical-matching).
 
 Checkpoints are private and include this state. Restore clears every API cursor,
 profile hash, page counter and cursor history, disables sources and requires

@@ -110,13 +110,16 @@ def _documents(raw, source_id, deadline, adapter="bounded-json-pages/1"):
         decoded = json.loads(data)
         if set(decoded) != {"documents", "next_cursor"} or len(decoded["documents"]) > limit:
             raise ValueError
+        # None stands for an item that the parser refused, see `admit_document`.
         documents = [
-            DocumentInput.model_validate_json(json.dumps(row)) for row in decoded["documents"]
+            None if row is None else DocumentInput.model_validate_json(json.dumps(row))
+            for row in decoded["documents"]
         ]
-        if any(d.source_id != source_id for d in documents):
+        if any(d is not None and d.source_id != source_id for d in documents):
             raise ValueError
         cursor = decoded["next_cursor"]
-        if adapter == "cisa-kev/1" and cursor is not None:
+        # A KEV catalogue is one page and is admitted whole or not at all.
+        if adapter == "cisa-kev/1" and (cursor is not None or None in decoded["documents"]):
             raise ValueError
         if cursor is not None and (
             not isinstance(cursor, str)
@@ -232,7 +235,7 @@ def collect_api(source: ApiSource, db, store, *, max_pages=1, timeout=60, restar
             (run_id, source.source_id),
         )
         conn.commit()
-        accepted = pages = 0
+        accepted = refused = pages = 0
         cursor, page, seen = state["api_cursor"], state["api_page"], state["api_seen_cursors"]
         try:
             if page >= 128:
@@ -265,8 +268,10 @@ def collect_api(source: ApiSource, db, store, *, max_pages=1, timeout=60, restar
                     (str(remaining_ms), str(remaining_ms)),
                 )
                 raw_sha = store.put(raw)
+                storable = [document for document in documents if document is not None]
+                unstorable = len(documents) - len(storable)
                 count = suppressed = 0
-                for document in documents:
+                for document in storable:
                     fetch._remaining(deadline)
                     try:
                         assert_key_visible(
@@ -304,9 +309,10 @@ def collect_api(source: ApiSource, db, store, *, max_pages=1, timeout=60, restar
                 )
                 conn.execute(
                     "UPDATE ow.collection_runs SET "
-                    "accepted_documents=accepted_documents+%s,suppressed_documents=suppressed_documents+%s,raw_sha256=%s,http_status=200"
+                    "accepted_documents=accepted_documents+%s,suppressed_documents=suppressed_documents+%s,"
+                    "refused_documents=refused_documents+%s,raw_sha256=%s,http_status=200"
                     " WHERE run_id=%s",
-                    (count, suppressed, raw_sha, run_id),
+                    (count, suppressed, unstorable, raw_sha, run_id),
                 )
                 if next_cursor is None:
                     conn.execute(
@@ -320,6 +326,7 @@ def collect_api(source: ApiSource, db, store, *, max_pages=1, timeout=60, restar
                     )
                 conn.commit()
                 accepted += count
+                refused += unstorable
                 pages += 1
                 cursor = next_cursor
                 if cursor is None:
@@ -350,6 +357,7 @@ def collect_api(source: ApiSource, db, store, *, max_pages=1, timeout=60, restar
             return {
                 "status": "success" if complete else "partial",
                 "documents": accepted,
+                "refused_documents": refused,
                 "pages": pages,
                 "run_id": str(run_id),
             }

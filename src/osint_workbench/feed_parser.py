@@ -1,4 +1,7 @@
-"""Disposable feed parser process. Receives bytes, returns a bounded typed document list."""
+"""Disposable feed parser process. Receives bytes, returns a bounded typed document list.
+
+The list holds None for an entry whose content no document can hold.
+"""
 
 import calendar
 import json
@@ -6,7 +9,7 @@ import sys
 from datetime import UTC, datetime
 from io import BytesIO
 
-from .contracts import DocumentInput
+from .contracts import DocumentInput, admit_document
 from .errors import WorkbenchError
 from .text import html_text
 
@@ -14,7 +17,7 @@ MAX_FEED = 10 * 1024 * 1024
 MAX_RESULT = 16 * 1024 * 1024
 
 
-def parse(raw: bytes, source_id: str) -> list[DocumentInput]:
+def parse(raw: bytes, source_id: str) -> list[DocumentInput | None]:
     import feedparser
 
     if not isinstance(raw, bytes):
@@ -44,7 +47,7 @@ def parse(raw: bytes, source_id: str) -> list[DocumentInput]:
             except (ValueError, OverflowError, OSError):
                 raise WorkbenchError("FEED_INVALID_DATE") from None
         documents.append(
-            DocumentInput(
+            admit_document(
                 source_id=source_id,
                 external_id=identity,
                 title=title[:2000],
@@ -65,7 +68,9 @@ def main():
         resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_RESULT,) * 2)
         resource.setrlimit(resource.RLIMIT_NOFILE, (32, 32))
         documents = parse(sys.stdin.buffer.read(MAX_FEED + 1), sys.argv[1])
-        result = json.dumps([d.model_dump(mode="json") for d in documents]).encode()
+        result = json.dumps(
+            [None if d is None else d.model_dump(mode="json") for d in documents]
+        ).encode()
         if len(result) > MAX_RESULT:
             raise WorkbenchError("FEED_RESULT_LIMIT")
         sys.stdout.buffer.write(result)

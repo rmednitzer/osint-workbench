@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scope": "runtime-plus-retrieval; CPython3.12 Linux x86_64 installed wheel evidence and reviewed supported archive variants; no legal approval",
-  "review_date": "2026-12-24",
+  "review_date": "2026-12-25",
   "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
   "distributions": [
     {
@@ -1066,8 +1066,8 @@
       "evidence": [
         {
           "path": "osint_workbench-0.1.0.dev1.dist-info/METADATA",
-          "sha256": "69fc50b95409e404431c08099e9ade75d4fb4f07c89005355e643b3f60a700eb",
-          "bytes": 13572,
+          "sha256": "cdd97fabdb9f68ed2445e8d633e2452adf179ff305ffc23bc23027a0d3259862",
+          "bytes": 13612,
           "kind": "metadata"
         },
         {
@@ -2150,6 +2150,11 @@
       "baseline_commit": "0dd3fa53b9253b50a79f5975857e28271144831f",
       "receipt": "docs/testing/readiness-before-claim-wheel-2026-12-24.json",
       "note": "Verified both application wheels and RECORD inventories. Only eight application modules and RECORD changed. Metadata, licence text, empty ELF set and third-party evidence are unchanged."
+    },
+    {
+      "baseline_commit": "bac6dafbbebc61f63d93b01d3403d760e19961c3",
+      "receipt": "docs/testing/text-storage-limits-wheel-2026-12-25.json",
+      "note": "Verified both application wheels and RECORD inventories. Eight application modules, the README inside METADATA and RECORD changed. Core migration 15 was added. Metadata headers, licence text, empty ELF set and third-party evidence are unchanged."
     }
   ],
   "reviewed_archives": [
@@ -2341,7 +2346,7 @@
     {
       "name": "osint-workbench",
       "filename": "osint_workbench-0.1.0.dev1-py3-none-any.whl",
-      "sha256": "37916f8e3ce96d24ada42be984f21fc031bc24f8a3a5c28f79e56ef1c2d084f8"
+      "sha256": "03455a21c273cfb69146af63cbf4a3956292414ec12ad3195ac7dcdc389b3659"
     },
     {
       "name": "packaging",

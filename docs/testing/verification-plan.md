@@ -151,6 +151,17 @@ refusals of the job itself and the job of a killed worker for both adapters. The
 server outage and an unresolved receipt under the installed unit. Other crash points of
 E25, fairness between generators and the behaviour of real inference servers stay open.
 
+### Text beyond PostgreSQL's limits
+
+[ADR-0070](../adr/0070-text-storage-limits.md) maps to subsets of E04, E05, E10 and E13.
+`tests/test_text_storage_limits.py` runs import, feed, HTML and API acquisition with the
+actual logins. It covers the words at a cut, at the end of the indexed part and behind it,
+literal tags, the items behind a refused one, and slow and dense texts under the
+statement timeout. It also covers the refusal count of a failed run, the function rights,
+the upgrade from core 14 and restored checkpoints. `tests/test_api_parser.py` separates a
+defect of one item from a defect of its page. Identifiers in long documents, real sources
+and the upgrade of a large table stay open.
+
 ## Test strata and proof limits
 
 Unit/property/parser tests establish narrow functional boundaries. Integration tests use real disposable PostgreSQL, evidence stores, job workers, actual installed adapters and HTTP fixtures. Full E2E installs built wheel/container artifacts, uses a real MCP client, real local generation/embedding/rerank models and the complete data-to-product path. Provider fixture E2E runs actual client code against a fake server; live-provider verification is separate and pending. GPU-specific claims need actual declared hardware; CPU evidence cannot prove GPU behaviour. Static/source assertions and schema success do not establish semantic quality.

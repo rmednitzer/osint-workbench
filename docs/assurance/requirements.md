@@ -140,3 +140,4 @@ show that any requirement is met.
 | [ADR-0067](../adr/0067-profile-readiness.md) | R12, R15, R50 | Profile states and document coverage |
 | [ADR-0068](../adr/0068-domain-observation-history.md) | R03, R39, R49, R54 | Observation history, reviewed acceptance, restore and purge |
 | [ADR-0069](../adr/0069-readiness-before-claim.md) | R33, R34 | Checks before a local enrichment claim, and the job of a killed worker |
+| [ADR-0070](../adr/0070-text-storage-limits.md) | R10, R15, R49 | Full-text index of bounded size and time, refusal of single items, upgrade and restore |

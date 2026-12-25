@@ -309,3 +309,17 @@ Added after the audit. The text above is unchanged.
   INF-1 under "Result" now leads to that decision. Nothing else above this note changed.
 - The same work found JOB-9. With an empty evidence directory, one tick of the chunk
   worker failed all four queued jobs with `EVIDENCE_UNAVAILABLE`.
+
+## Successor note (2026-12-25)
+
+- [ADR-0070](../adr/0070-text-storage-limits.md) closes ACQ-1. A document whose full-text
+  index would be too large or would take too long now gets a partial index with a mark.
+  `import-text` refuses NUL before it writes any evidence. A feed or API item that no
+  document can hold is refused alone and counted, and its run keeps the raw response.
+  Core schema 15 carries the change.
+- The finding above named only the size of the index. Its time was a second cause: a hex
+  dump of 40 KiB also blocked its source.
+- Two gaps remain and moved to other items. Search misses words of a partial index
+  (RET-1). A source whose items are all refused looks fresh (ACQ-8).
+- The same work found ACQ-19. One valid entry without a title or a text still refuses
+  its whole feed.

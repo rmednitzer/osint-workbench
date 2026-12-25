@@ -13,8 +13,8 @@ governs which question. Requirements, proposed ADRs and the
 
 ## Current contracts
 
-Core schema **14**, retrieval profile **5**, checkpoint format **2**.
-The programme contains 69 ADRs, 58 requirements and 51 full acceptance scenarios.
+Core schema **15**, retrieval profile **5**, checkpoint format **2**.
+The programme contains 70 ADRs, 58 requirements and 51 full acceptance scenarios.
 
 - Python: the package accepts `>=3.12,<3.15`. Required tests run on Ubuntu 24.04
   with Python 3.12 and on Ubuntu 26.04 with Python 3.14. See
@@ -23,9 +23,10 @@ The programme contains 69 ADRs, 58 requirements and 51 full acceptance scenarios
 - Published SQL is immutable. New behaviour arrives through additive migrations.
 - Checkpoint format 1 is not converted. A checkpoint restores only into a
   [compatible schema](docs/recovery.md).
-- Core migration 13 separated the worker credentials. An installation from before
-  it needs new logins and `ow.worker_kinds` rows. See the
-  [upgrade procedure](docs/deployment.md#stop-upgrade-and-rollback).
+- Core migration 15 rewrites the document table, so stop all services and keep free
+  space for a second copy and its WAL. Core migration 13 separated the worker
+  credentials. An installation from before it needs new logins and `ow.worker_kinds`
+  rows. See the [upgrade procedure](docs/deployment.md#stop-upgrade-and-rollback).
 
 ## Implemented profiles
 
@@ -34,12 +35,12 @@ runbook has the full contract.
 
 | Area | Implemented | Limits |
 | --- | --- | --- |
-| [Storage and evidence](docs/architecture.md) | External typed configuration, an empty bundled source list, immutable raw and normalized versions, current document heads, content-addressed objects with integrity checks and a store budget | One operator, no tenancy. Objects are private unless group reading is configured. Text above PostgreSQL's full-text index limit or containing NUL cannot be stored |
-| [Feeds](docs/scheduled-acquisition.md) and [static HTML](docs/static-html-acquisition.md) | RSS, Atom and one-page static HTML over public HTTP(S), pinned address resolution, checks on every redirect, byte and time limits, conditional requests, due ticks, backoff, bounded `Retry-After` | No JavaScript, crawling, PDF or archives. Compressed responses are refused. Limits are per source, not per host. Rights are declared by the operator; `robots.txt` is not read |
-| [JSON APIs](docs/api-acquisition.md), [KEV format](docs/kev-acquisition.md), [OAuth](docs/oauth-acquisition.md) | HTTPS GET pages with atomic continuation, a KEV catalogue adapter, credentials by reference, bearer, API key and client-credentials authentication | One page per tick. Only sources declared unmetered and free for all existing uses. No other provider adapter or OAuth flow |
+| [Storage and evidence](docs/architecture.md) | External typed configuration, an empty bundled source list, immutable raw and normalized versions, current document heads, content-addressed objects with integrity checks and a store budget | One operator, no tenancy. Objects are private unless group reading is configured. Text with NUL or more than 1,000,000 characters is refused |
+| [Feeds](docs/scheduled-acquisition.md) and [static HTML](docs/static-html-acquisition.md) | RSS, Atom and one-page static HTML over public HTTP(S), pinned address resolution, checks on every redirect, byte and time limits, conditional requests, due ticks, backoff, bounded `Retry-After`. An entry that no document can hold is [refused alone](docs/adr/0070-text-storage-limits.md) | Refused entries are only counted. No JavaScript, crawling, PDF or archives. Compressed responses are refused. Limits are per source, not per host. Rights are declared by the operator; `robots.txt` is not read |
+| [JSON APIs](docs/api-acquisition.md), [KEV format](docs/kev-acquisition.md), [OAuth](docs/oauth-acquisition.md) | HTTPS GET pages with atomic continuation and the same refusal of single items, a KEV catalogue adapter, credentials by reference, bearer, API key and client-credentials authentication | One page per tick. Only sources declared unmetered and free for all existing uses. No other provider adapter or OAuth flow |
 | [Jobs](docs/workflows.md) | Leases, fencing, bounded retries, renewal, cancellation, operation-bound chunk requests, verified chunk output, separate SQL identities for chunking, local enrichment and remote dispatch | Cancellation stops acceptance, not computation or remote cost. `document.chunked` jobs have no consumer. Failed jobs cannot be listed, requeued or acknowledged |
 | [MCP and CLI reads](docs/mcp-read-contract.md) | Seven read-only stdio tools with strict schemas, a 64 KiB result limit, source and publication filters, a references view, exact document ranges and an exact reader-grant check | Live pages, no snapshot across calls. No rate limit. No remote transport. No assistant client has been tested |
-| [Lexical search](docs/mcp-read-contract.md#lexical-matching) | PostgreSQL full-text search with deterministic order | The `simple` configuration has no stemming, German compound splitting or folding. Identifier search can miss identifiers in long documents |
+| [Lexical search](docs/mcp-read-contract.md#lexical-matching) | PostgreSQL full-text search with deterministic order | The `simple` configuration has no stemming, German compound splitting or folding. Identifier search can miss identifiers in long documents. The index of a very long text can miss some of its words. The status counts such documents |
 | [Hybrid retrieval](docs/local-retrieval.md) | Local ONNX embeddings, token-aware chunks, exact pgvector ranking with rank fusion, optional pair reranking, generations with atomic activation, and rollback while the corpus is unchanged | Per generation at most 1,000 documents, 2,000,000 code points and 4,096 chunks. No approximate index, incremental build or persistent cache. No pretrained model is adopted |
 | [Local generation](docs/local-intelligence.md) and [local chat API](docs/local-inference-api.md) | llama.cpp over a Unix socket with literal source tokens, or an operator-qualified compatible chat server on loopback or a private address, one shared admission lock, receipts for uncertain work, [checks before a claim](docs/adr/0069-readiness-before-claim.md) so that a refused lock, an unresolved receipt, an unusable server or an unusable evidence store costs no queued job | Runtime, model and no-forwarding facts are operator declarations. No Ollama or vLLM deployment is qualified. One host, no GPU evidence. An unresolved receipt stops local enrichment until an operator resolves it |
 | [Extraction, review and digests](docs/local-intelligence.md) | Typed proposals with exact quotations, append-only review under a [separate credential](docs/reviewer-authority.md), current accepted assertions, cited digests with coverage | Documents up to 16,000 code points. A quotation does not prove the statement. A credential does not prove human independence. No entity merging or diversity |
@@ -55,8 +56,9 @@ its exactly selected generator identity. Every other kind stays queued.
 
 ## Evidence for the current code
 
-Application code and SQL are those of commit `de1ecbab` (2026-12-24). Since then only
-documentation changed.
+The application code and SQL are those of commit `de1ecbab` (2026-12-24) plus the
+change of [ADR-0070](docs/adr/0070-text-storage-limits.md) with core migration 15. The
+runs below do not cover this change yet.
 
 | Check | Commit | Run | Result |
 | --- | --- | --- | --- |
@@ -84,9 +86,9 @@ lower priority.
 
 | Backlog item | Effect |
 | --- | --- |
-| [ACQ-1](docs/implementation-backlog.md#acq-1-text-that-postgresql-cannot-store-stalls-its-source) | One item that PostgreSQL cannot store blocks the items behind it in its feed. In an API source it blocks its whole page and every later page |
+| [ACQ-19](docs/implementation-backlog.md#acq-19-one-entry-without-a-title-or-a-text-blocks-its-feed) | One valid feed entry without a title or a text refuses its whole feed. Nothing from that source is accepted while the entry stays in it |
 | [ACQ-4](docs/implementation-backlog.md#acq-4-text-extraction-hides-identifiers-from-search) | Feed text joins words across table cells, most headings and definition lists, so search misses an identifier that follows another word there |
-| [RET-1](docs/implementation-backlog.md#ret-1-exact-identifier-search-misses-stored-identifiers) | Lexical search can miss an identifier that a long document contains |
+| [RET-1](docs/implementation-backlog.md#ret-1-exact-identifier-search-misses-stored-identifiers) | Lexical search can miss an identifier that a long document contains, for example behind the indexed part of a partial index |
 | [EVD-1](docs/implementation-backlog.md#evd-1-one-abandoned-staging-file-stops-new-evidence) | A staging file left by a killed writer blocks new evidence and orphan collection |
 | [JOB-1](docs/implementation-backlog.md#job-1-failed-jobs-cannot-be-listed-requeued-or-acknowledged) | Failed jobs count against the health threshold until their document is retired and purged |
 | [JOB-6](docs/implementation-backlog.md#job-6-chunk-events-stay-pending) | Every processed document leaves one pending job that nothing claims. It counts towards the pending threshold in the health check until an operator cancels it, retires its document or sets a retention deadline that has already passed |

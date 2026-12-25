@@ -1,0 +1,43 @@
+{
+  "format": "osint-workbench-text-storage-limits-wheel-review-v1",
+  "date": "2026-12-25",
+  "baseline_commit": "bac6dafbbebc61f63d93b01d3403d760e19961c3",
+  "baseline_wheel_sha256": "37916f8e3ce96d24ada42be984f21fc031bc24f8a3a5c28f79e56ef1c2d084f8",
+  "candidate_wheel_sha256": "03455a21c273cfb69146af63cbf4a3956292414ec12ad3195ac7dcdc389b3659",
+  "candidate_readme_sha256": "f3051d42d15b9652c714ad94a435c04a36268c8391837ae3d661739c5f0faa36",
+  "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
+  "baseline_archive_members": 70,
+  "archive_members": 71,
+  "added_members": [
+    "osint_workbench/migrations/015_text_storage_limits.sql"
+  ],
+  "removed_members": [],
+  "changed_members": [
+    "osint_workbench-0.1.0.dev1.dist-info/METADATA",
+    "osint_workbench-0.1.0.dev1.dist-info/RECORD",
+    "osint_workbench/api_acquisition.py",
+    "osint_workbench/api_parser.py",
+    "osint_workbench/collection.py",
+    "osint_workbench/contracts.py",
+    "osint_workbench/database.py",
+    "osint_workbench/feed_parser.py",
+    "osint_workbench/record_purge.py",
+    "osint_workbench/recovery.py"
+  ],
+  "metadata_headers_unchanged": true,
+  "metadata_bytes": 13612,
+  "metadata_sha256": "cdd97fabdb9f68ed2445e8d633e2452adf179ff305ffc23bc23027a0d3259862",
+  "licence_bytes_unchanged": true,
+  "licence_bytes": 11357,
+  "licence_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+  "dependency_and_python_bounds_unchanged": true,
+  "elf_members": 0,
+  "record_inventories_verified": true,
+  "legal_approval": false,
+  "limits": [
+    "Both wheels were built locally with the same hash-constrained backend. The baseline wheel has the digest of the signed main build of the stated commit.",
+    "The README text inside METADATA changed. Substituting the baseline README reproduces the baseline METADATA.",
+    "This comparison covers the application archive. Third-party evidence, native dependency closure and redistribution obligations retain their previous dispositions.",
+    "The candidate is identified by its wheel digest. Hosted verification, signing and deployment need separate evidence."
+  ]
+}

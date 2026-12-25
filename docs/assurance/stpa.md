@@ -1183,6 +1183,26 @@ job is known, and it carries no job data. The evidence check samples the next ei
 jobs. If all of them are damaged, the worker stays blocked although later documents are
 intact.
 
+## Text beyond PostgreSQL's limits (ADR-0070)
+
+[ADR-0070](../adr/0070-text-storage-limits.md) refines CA4 (accept a document), CA6
+(return evidence) and CA7 (report status) under SC2 and SC6. PostgreSQL cannot hold NUL
+in a text. It bounds the size of the full-text index of one document, but not the time to
+build it.
+
+| UCA | Contextual unsafe control action | Hazard / constraint | Scenario and verification |
+| --- | --- | --- | --- |
+| U118 | CA4/N: accept nothing behind an item that the database cannot hold, so that one item withholds all later ones | H2,H6; C118 refuse such an item alone, count it in its run and accept the others | A publisher keeps a NUL character, a long list of URLs or a hex dump in its feed. Every run ends at the same item, and the backoff grows to one day; `tests/test_text_storage_limits.py`: feed, HTML and two API pages |
+| U119 | CA4/P: skip an item that the parser does not understand and report a successful run | H2; C119 refuse an item alone only for NUL, an unpaired surrogate or an exceeded length limit; every other defect that refused a feed or page still refuses the whole of it, and a KEV catalogue is never admitted in part | A provider renames a field. All items are skipped, and the source looks fresh while it yields nothing; `tests/test_api_parser.py`: page defects next to a NUL character; `tests/test_text_storage_limits.py`: an unexpected validation error and a KEV catalogue |
+| U120 | CA6/P or CA7/N: search an index that misses words without a sign of it, or index the beginning of a divided word as if it were a word of the text | H2; C120 end each piece at ASCII white space, read it as if the text before it were there, mark every index that can miss a word, count marked documents in the status, treat angle brackets as text and keep the text complete | A client looks for an identifier near the end of a long list and reports that it is absent. Or a report names the tag `<script>`, and the parser skips the rest of it. Or a list of paths is cut before `./`, which the parser reads differently at the start of a piece; same file: words at a cut, at the end of the indexed part and behind it, lists of hosts and paths, literal tags, lines without a space, and the count |
+| U121 | CA4/T: spend more time on one index than the statement timeout allows, so that the item blocks its source again | H6; C121 parse each character once and in small pieces, estimate the steps of the parser before it runs, divide the runs that need too many, and measure the slowest texts against the timeout | A report contains a payload as hex bytes, a publisher writes a text that is slow on purpose, or a host is several times slower than the test machine; same file: hex dumps, path marks, unclosed comments and the densest text with the longest title, each under the timeout of the application |
+
+A refusal is a count without a reason per item, and `health` does not read it. A source
+whose items are all refused therefore looks fresh (ACQ-8). A search result does not mark
+a document with a partial index. The estimate of the steps follows from the text parser of
+PostgreSQL 18, so check it again for a new major version. If it missed a slow text, the
+insert would fail as before. No index would be cut without a mark.
+
 ## AI and MCP threat list mapping (2026-12-24)
 
 This note maps existing analysis to [published list identifiers](../references.md#s9).

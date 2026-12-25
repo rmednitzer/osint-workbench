@@ -186,10 +186,21 @@ a word. In a document listing many CVE identifiers, those after the 255th are no
 found by their full identifier, and neither is one that first appears after about
 16,000 words. Single words without hyphens are still found. When an identifier
 matters, also try a shorter form such as `cve-2026` and read the returned
-documents with `get_document`; this too can miss. A document with very many
-distinct words can exceed PostgreSQL's 1,048,575-byte `tsvector` limit while still
-inside the 1,000,000 code point bound. It cannot be stored at all, so it is never
-found.
+documents with `get_document`; this too can miss.
+
+The full-text index of one document holds at most 1,048,575 bytes. A long text with
+few repeated words can need more, for example a long list of URLs or a long text in
+Chinese. Its index then covers the title and the first part of the text, at least about
+120,000 characters. Words behind that part are not found, and a query that excludes one
+of them still returns the document. A run of thousands of characters without a space,
+such as a payload written as `4D-5A-90`, can be indexed in parts of about 50 characters.
+Search for a single word of it, not for a section. The result does not mark a document
+with such an index. `pipeline_status` counts these documents as
+`partially_indexed_documents`. The stored text is complete, and `get_document` returns
+it in parts. A single word of more than 2,047 bytes is never indexed or counted.
+
+Angle brackets are punctuation like any other. The words of a literal `<script>` in a
+report are indexed, and a query can contain it.
 
 Feed text extraction can also join an identifier to the word before it, for example
 in a table or after a heading. Static HTML extraction does so in a definition list.

@@ -73,9 +73,11 @@ whitespace between them. Search and quotations see the joined word, so an identi
 in a `dd` directly after a `dt` that ends in a word is not found. Tracked as ACQ-4
 in the [backlog](implementation-backlog.md).
 
-Text whose distinct words exceed PostgreSQL's full-text index limit passes parsing
-but cannot be stored, and the run reports `COLLECT_BACKEND_FAILURE`. See
-[scheduled acquisition](scheduled-acquisition.md).
+A very long page with few repeated words or with long runs without a space is accepted,
+but its full-text index can be partial. Search then misses some of its words. See
+[lexical matching](mcp-read-contract.md#lexical-matching). A page is one item. NUL
+(`HTML_PARSE_FAILED`) or more than 1,000,000 characters of text (`HTML_TEXT_LIMIT`)
+fails its run, and the previous version stays current.
 
 The existing 10 MiB fetch bound and 30-second network deadline apply. Parsing uses
 a fresh isolated-mode child with three CPU seconds, 512 MiB address-space limit,

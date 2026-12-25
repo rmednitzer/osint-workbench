@@ -88,6 +88,7 @@ def _history(conn):
         "migrations/012_reviewer_authority.sql",
         "migrations/013_worker_authority.sql",
         "migrations/014_domain_observations.sql",
+        "migrations/015_text_storage_limits.sql",
     ]
     expected = {
         str(i): digest(files("osint_workbench").joinpath(p).read_bytes())
@@ -344,6 +345,7 @@ PUBLISHED_PAIRS = {
     11: (4,),
     12: (5,),
     13: (5,),
+    14: (5,),
 }
 
 
@@ -421,9 +423,9 @@ def restore(
             for version in PUBLISHED_PAIRS
         }
         adopted_v4 = adopted[4]
-        # Core-only checkpoints shipped at 11 through 13 as well.
+        # Core-only checkpoints shipped at 11 through 14 as well.
         core_only_legacy = (
-            core in (11, 12, 13)
+            core in (11, 12, 13, 14)
             and profile == 0
             and "retrieval/1" not in history
             and payload["migrations"]
@@ -471,6 +473,11 @@ def restore(
                         if column in row:
                             raise WorkbenchError("RECOVERY_COLUMNS_MISMATCH")
                         row[column] = None
+            # Before core 15 an item that could not be stored failed its run.
+            for row in tables["collection_runs"]:
+                if "refused_documents" in row:
+                    raise WorkbenchError("RECOVERY_COLUMNS_MISMATCH")
+                row["refused_documents"] = 0
         if adopted_v4:
             tables["collection_state"] = []
             if any("http_status" in row for row in tables["collection_runs"]):

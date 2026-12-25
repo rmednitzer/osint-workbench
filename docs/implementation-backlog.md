@@ -40,7 +40,7 @@ behaviour, its observable consequence and a condition that can be checked.
 
 ## Next increments
 
-1. ACQ-1. One unstorable item can stop a source.
+1. ACQ-19. One valid entry without a description or a title blocks its whole feed.
 2. ACQ-4, then RET-1 with RET-3. Identifier search returns wrong empty results today.
 3. EVD-1. One killed writer stops all new evidence.
 4. JOB-1 with JOB-6, and OPS-10. The health result becomes usable as a signal.
@@ -54,26 +54,26 @@ behaviour, its observable consequence and a condition that can be checked.
 BRF-1 is an owner decision and can proceed in parallel. It blocks BRF-2, BRF-3,
 BRF-5, INF-4, RET-4 and RET-9.
 
-RET-1, RET-6, RET-8, ACQ-1, ACQ-7, JOB-1, JOB-6 to JOB-8, CLD-2, CLD-7, REC-1 and
-REC-7 are among the items that can need an additive migration. Combine compatible
+RET-1, RET-6, RET-8, ACQ-7, JOB-1, JOB-6 to JOB-8, CLD-2, CLD-7, REC-1 and REC-7
+are among the items that can need an additive migration. Combine compatible
 ones: every schema version needs its own recovery evidence, and existing checkpoints
 restore only into a compatible schema.
 
 ## Priority 1
 
-### ACQ-1: Text that PostgreSQL cannot store stalls its source
+### ACQ-19: One entry without a title or a text blocks its feed
 
-P1, M. `ow.documents.search_vector` is a generated column. PostgreSQL refuses a
-`tsvector` above 1,048,575 bytes, which text inside the 1,000,000-code-point limit
-can reach. `contracts.DocumentInput` and `api_parser` also accept NUL, which a
-PostgreSQL text column cannot hold. The insert then fails as
-`BACKEND_UNAVAILABLE`, `COLLECT_BACKEND_FAILURE` or `API_BACKEND_FAILURE`. While the
-publisher keeps serving that item, nothing behind it in the feed is accepted. On the
-API path, nothing on that page or on any later page is accepted.
+P1, S. `feed_parser.parse` fails with `FEED_INVALID_ENTRY` if any entry has no title, no
+text or no identity. RSS 2.0 allows an item with only a title or only a description, and
+Atom allows an entry with only a title and a link. A description that holds only an image
+has no text either. Nothing in the feed is accepted while it contains such an entry, and
+no command skips it. [ADR-0070](adr/0070-text-storage-limits.md) refuses other entries
+one by one but kept this rule.
 
-Done when: NUL is refused before any evidence write with a content code, oversized
-index text has a fixed per-item outcome or a bounded indexed prefix, the rest of
-the feed or page proceeds, and native tests cover import, feed, HTML and API paths.
+Done when: a documented rule says for each missing field whether the entry is stored,
+and with which title and text, or refused alone. Synthetic RSS and Atom feeds show that
+the other entries proceed, and that a feed still fails if all its entries lack the same
+field.
 
 ### ACQ-4: Text extraction hides identifiers from search
 
@@ -97,14 +97,17 @@ P1, M. `search_documents` parses an identifier such as a CVE number as a phrase
 over the `tsvector`. PostgreSQL stores at most 256 positions for one lexeme and no
 position above 16,383 ([limits](https://www.postgresql.org/docs/18/textsearch-limitations.html)).
 In a synthetic document with 600 CVE identifiers, production search found the first
-255. Identifiers that first appear after position 16,383 were not found. An empty
-result therefore does not show that an identifier is absent.
+255. Identifiers that first appear after position 16,383 were not found. A text whose
+index would exceed 1,048,575 bytes is indexed only in its first part, and a run without
+spaces that takes too long to parse is indexed in parts
+([ADR-0070](adr/0070-text-storage-limits.md)). An empty result therefore does not show
+that an identifier is absent.
 
 Done when: lexical search and the lexical candidates of hybrid search find every
-identifier in a synthetic 600-CVE document and an identifier that first appears
-after position 16,383. Neither matches a document that lacks the queried
-identifier. Regression tests cover CVE and GHSA forms, and the backfill for stored
-documents is decided.
+identifier in a synthetic 600-CVE document, an identifier that first appears after
+position 16,383 and one behind the indexed part of a partial index. Neither matches a
+document that lacks the queried identifier. Regression tests cover CVE and GHSA forms,
+and the backfill for stored documents is decided.
 
 ### EVD-1: One abandoned staging file stops new evidence
 
@@ -212,7 +215,7 @@ scenarios that a workstream owns.
 | ACQ-5 | P2, S | `fetch.public_addresses` admits 192.88.99.0/24 and 168.63.129.16, and 3fff::/20 on Python 3.12.3. No test follows a redirect to a private address | Explicit deny ranges and tests on both LTS runtimes, including CGNAT, NAT64, 6to4, Teredo and a blocked redirect hop without a second connection |
 | ACQ-6 | P2, M | The API unit allows 60 s and the adapter at most 120 s. On the audit VM 1,600 KEV entries took about 20 s and 10,000 did not finish. Admission is all or nothing | A measured first ingest of a current-size catalogue on a named profile, and a recorded choice between a higher limit and faster or resumable admission |
 | ACQ-7 | P2, L | Acquisition records no machine-readable rights signals. API and static HTML sources need an operator rights declaration. RSS and Atom sources need none | Robots rules (RFC 9309) and text-and-data-mining reservations are stored with the snapshot, and a fail-closed disposition applies before indexing or enrichment. RSS and Atom sources need a declaration too, or the exception is documented. Track the IETF AI-preference drafts before fixing the format |
-| ACQ-8 | P2, M | A feed that turns empty is recorded as a success. A static page that changes to a valid error or consent page replaces the current version. Truncated and unparseable input is already refused | E19, E40: synthetic tests show a distinct outcome for an empty feed after a non-empty one and for a static page that turned into an error or consent page, and that such a page does not replace the current version |
+| ACQ-8 | P2, M | A feed that turns empty is recorded as a success. So is a run whose items were all [refused](adr/0070-text-storage-limits.md): it reports a count without reasons, and `health` does not read it. A static page that changes to a valid error or consent page replaces the current version. Truncated and unparseable input is already refused | E19, E40: synthetic tests show a distinct outcome for an empty feed after a non-empty one, for a run that refused every item and for a static page that turned into an error or consent page, and that such a page does not replace the current version. An operator can see refusals without direct SQL |
 | ACQ-9 | P2, M | Compressed responses are refused | E10: decoded size, ratio and time are bounded for supported encodings, or an ADR makes refusal final |
 | ACQ-10 | P2, S | Rate limits are per source and due times have no jitter. Two sources on one host do not share a limit. `Retry-After` on a redirect is ignored by documented choice | A per-host policy and redirect advice apply across sources, with tests |
 | ACQ-11 | P2, M | Acceptance uses loopback fixtures. Internet DNS, public PKI, operational TLS and real provider contracts are unverified | An operator-run procedure and a sanitized receipt format exist, and one dated receipt covers internet DNS, public PKI and one real provider contract. CI still contacts no source |

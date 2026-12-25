@@ -120,6 +120,15 @@ Check `excluded_documents` separately. A current index may still have explicit
 encoder exclusions. A null count means unavailable. On drift, review the
 [build limits and activation procedure](local-retrieval.md) before rebuilding.
 
+`status` also reports `partially_indexed_documents`. These are the stored document
+versions, retired ones included, whose
+[full-text index](mcp-read-contract.md#lexical-matching) can miss words of the text. No
+health limit applies to them. With the reader login this query lists the visible ones:
+
+```sql
+SELECT document_id FROM ow.visible_documents WHERE search_vector @@ $$'partial index'$$::tsquery;
+```
+
 ### Profile states and document coverage
 
 The default health report remains format 1. Add `--profile-states` to the same

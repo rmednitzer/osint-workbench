@@ -58,7 +58,7 @@ the exact relation.
 | [0043](0043-remote-attempt-settlement.md) | Settle remote attempts by evidence-bound operator assertion | ACCEPTED for the bounded settlement slice | [0044](0044-ledger-integration-boundaries.md) |
 | [0044](0044-ledger-integration-boundaries.md) | Admit reservations on fresh snapshots and keep the ledger through purge | Accepted |  |
 | [0045](0045-bounded-operational-profile.md) | Bounded chunk worker, read-only health and explicit evidence sharing | Accepted | [0053](0053-reviewer-database-authority.md), [0064](0064-security-scan-control-boundaries.md), [0066](0066-scoped-evidence-reads.md), [0067](0067-profile-readiness.md) |
-| [0046](0046-authenticated-api-acquisition.md) | Bounded authenticated JSON API acquisition | Accepted |  |
+| [0046](0046-authenticated-api-acquisition.md) | Bounded authenticated JSON API acquisition | Accepted | [0070](0070-text-storage-limits.md) |
 | [0047](0047-scheduled-api-service.md) | Supervise explicit API acquisition ticks with a systemd timer | Accepted |  |
 | [0048](0048-kev-catalogue-adapter.md) | Explicit KEV catalogue format adapter | Accepted |  |
 | [0049](0049-oauth-client-credentials.md) | OAuth client credentials limited to one acquisition tick | Accepted |  |
@@ -82,3 +82,4 @@ the exact relation.
 | [0067](0067-profile-readiness.md) | Report profile observations separately from readiness policy | not stated |  |
 | [0068](0068-domain-observation-history.md) | Keep domain observations separate from accepted state | ACCEPTED for bounded offline snapshots |  |
 | [0069](0069-readiness-before-claim.md) | Check shared readiness before claiming local enrichment | ACCEPTED for the two local enrichment adapters |  |
+| [0070](0070-text-storage-limits.md) | Bound the full-text index and refuse unstorable items one by one | ACCEPTED for document acceptance and acquisition |  |

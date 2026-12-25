@@ -38,12 +38,21 @@ bounded per-source results, do not prevent independent attempts, and cause CLI
 exit status 1. No URL or raw response header is returned. Empty configuration
 remains an unconfigured, zero-dispatch outcome without database access.
 
-A text whose distinct words exceed PostgreSQL's 1,048,575-byte full-text index
-limit cannot be stored, although it is within the 1,000,000-character cap. The run
-fails with `COLLECT_BACKEND_FAILURE`. Items earlier in the feed are kept; that item
-and later ones are not accepted while the source serves it. Check the source
-content before treating this code as a database outage. Tracked in the
+An entry is refused on its own if its title or text contains NUL, its text has more
+than 1,000,000 characters or its identity more than 4,096. The other entries are
+accepted and the run succeeds. `refused_documents` in the result and in
+`ow.collection_runs` counts these entries without a reason for each. The run keeps the
+raw feed, so their content can be examined. An earlier version of the entry stays
+current. A run that fails at a later entry keeps the count. A 304 response counts 0.
+
+An entry without a title, a text or an identity refuses the whole feed with
+`FEED_INVALID_ENTRY`. RSS 2.0 allows an entry with only a title or only a description,
+so some valid feeds fail while they contain one. Tracked as ACQ-19 in the
 [backlog](implementation-backlog.md).
+
+A very long text with few repeated words or with long runs without a space is accepted,
+but its full-text index can be partial. Search then misses some of its words. See
+[lexical matching](mcp-read-contract.md#lexical-matching).
 
 A feed that parses but has no entries counts as a success with zero documents. It
 clears the last error, and earlier versions stay current. Compare the document

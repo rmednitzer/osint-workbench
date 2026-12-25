@@ -195,7 +195,7 @@ def test_revoke_applies_to_an_existing_connection(databases, tmp_path):
                 admin.execute("GRANT ow_reviewer TO ow_test_reviewer")
 
 
-@pytest.mark.parametrize("prior_core", [None, 11, 12, 13])
+@pytest.mark.parametrize("prior_core", [None, 11, 12, 13, 14])
 def test_checkpoint_preserves_provenance_or_requires_legacy_requalification(
     databases, tmp_path, prior_core
 ):
@@ -215,6 +215,7 @@ def test_checkpoint_preserves_provenance_or_requires_legacy_requalification(
         assert result["adopted_core_v11"] is (prior_core == 11)
         assert result["adopted_core_v12"] is (prior_core == 12)
         assert result["adopted_core_v13"] is (prior_core == 13)
+        assert result["adopted_core_v14"] is (prior_core == 14)
         service = ReadService(Database(target["reader"]), EvidenceStore(root, read_only=True))
         with psycopg.connect(target["admin"]) as conn:
             authority, principal = conn.execute(
@@ -271,7 +272,7 @@ def test_actual_core11_upgrade_preserves_reviews_but_withdraws_legacy_acceptance
         assert service.briefing(brief)["items"][0]["assertion_id"] == assertion
 
 
-@pytest.mark.parametrize("prior_core", [None, 11, 12, 13])
+@pytest.mark.parametrize("prior_core", [None, 11, 12, 13, 14])
 def test_core_only_checkpoint_review_authority(roles, tmp_path, prior_core):
     with isolated(roles, retrieval=False) as source, isolated(roles, retrieval=False) as target:
         writer = Database(source["writer"])
@@ -288,6 +289,7 @@ def test_core_only_checkpoint_review_authority(roles, tmp_path, prior_core):
         assert result["adopted_core_v11"] is (prior_core == 11)
         assert result["adopted_core_v12"] is (prior_core == 12)
         assert result["adopted_core_v13"] is (prior_core == 13)
+        assert result["adopted_core_v14"] is (prior_core == 14)
         service = ReadService(Database(target["reader"]), EvidenceStore(root, read_only=True))
         if prior_core == 11:
             with pytest.raises(WorkbenchError, match="BRIEFING_STALE"):

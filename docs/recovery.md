@@ -58,7 +58,8 @@ Core storage, all document versions/heads, collection receipts, jobs/events,
 chunks, enrichments, assertions/reviews, briefings and remote-attempt ledger rows
 (including settlements) are included. When installed, the exact retrieval
 profile's spaces, generations, members, exclusions, vectors and active alias are
-included. Generated full-text vectors are rebuilt by PostgreSQL. Prompt/response
+included. PostgreSQL rebuilds the generated full-text vectors, partial ones included.
+Prompt/response
 and settlement-evidence digests are retained metadata; they do not cause the
 referenced external files or provider records to be fetched or bundled.
 
@@ -189,12 +190,13 @@ attempt ledger; core v10 adds settlement columns and the accounting role;
 core v11 adds private API cursor/profile/page/history state;
 core v12 adds authenticated review provenance. Core v13 records job claim and
 remote operation ownership. Core v14 adds domain observations and reviewer
-acceptances. Profile v4 adds explicit retrieval exclusions
+acceptances. Core v15 bounds the full-text index and counts refused items per
+collection run. Profile v4 adds explicit retrieval exclusions
 and v5 narrows writer UPDATE grants. Exact published legacy pairs
 are admitted only when every recorded migration digest and expected column/table
 set matches:
 
-| Checkpoint core | Optional retrieval profile | Normalization into core 14/profile 5 |
+| Checkpoint core | Optional retrieval profile | Normalization into core 15/profile 5 |
 | --- | --- | --- |
 | 4 | 2 | Empty collection schedule, unknown historical HTTP status, empty ledger/exclusions |
 | 5–6 | 2 | Empty ledger/exclusions |
@@ -205,8 +207,12 @@ set matches:
 | 11 | 4 | Preserve API layout; restore clears continuation as usual |
 | 12 | 5 | Preserve authenticated review provenance and add missing ownership fields |
 | 13 | 5 | Preserve job and remote-operation ownership fields |
+| 14 | 5 | Preserve domain observations and acceptances |
 
-All supported earlier histories start with empty domain tables. Restore never
+Collection runs of all these histories get a refused-item count of 0. Before core 15
+an item that could not be stored failed its run.
+
+Histories before core 14 start with empty domain tables. Restore never
 synthesizes observations or decisions from existing documents. Current private
 checkpoints include domain receipts and reviewer principals. The chain,
 source evidence, membership changes and recorded decisions are checked before
@@ -224,7 +230,7 @@ For admitted histories through core 12, `jobs.claimed_by` and
 [runtime authority](operational-profile.md#runtime-capabilities-and-evidence-allocation)
 independently before resuming processing.
 
-Exact core-only checkpoints from versions 11 through 13 can be adopted into a
+Exact core-only checkpoints from versions 11 through 14 can be adopted into a
 core-only target with their exact published core history. Earlier core-only pairs remain unsupported. These rules do not convert a core-only
 checkpoint into a retrieval-profile checkpoint or admit arbitrary mixed histories.
 Current checkpoints take the exact-history path without legacy normalization.

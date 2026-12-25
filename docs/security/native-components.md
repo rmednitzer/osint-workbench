@@ -1,5 +1,10 @@
 # Native ELF evidence boundary
 
+The [text storage review](../testing/text-storage-limits-wheel-2026-12-25.json) binds a new
+application wheel with one added migration, eight changed modules and a changed README.
+All members were checked, 70 in the baseline and 71 in the candidate, and none is an ELF
+file. Third-party variants and native dependency limits are unchanged.
+
 The [readiness review](../testing/readiness-before-claim-wheel-2026-12-24.json) binds
 eight changed modules to a new application wheel. All 70 members were checked in both
 wheels and none is an ELF file. Third-party variants and native dependency limits are

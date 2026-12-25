@@ -1,7 +1,16 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
+
+from .errors import WorkbenchError
 
 Identifier = Annotated[str, Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$")]
 Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
@@ -49,9 +58,33 @@ class DocumentInput(StrictModel):
     text: str = Field(min_length=1, max_length=1_000_000, repr=False)
     published_at: datetime | None = None
 
+    @field_validator("title", "text")
+    @classmethod
+    def storable(cls, value):
+        # A PostgreSQL text column cannot hold NUL. Only a digest of external_id is stored.
+        if "\0" in value:
+            raise WorkbenchError("DOCUMENT_CONTAINS_NUL")
+        return value
+
     @field_validator("published_at")
     @classmethod
     def timezone_required(cls, value):
         if value is not None and value.utcoffset() is None:
             raise ValueError("timezone required")
         return value
+
+
+def admit_document(**fields) -> DocumentInput | None:
+    """Return None for one item of a feed or page whose content no document can hold.
+
+    That is NUL, an unpaired surrogate or a value over its length limit. Every other
+    error means that the parser does not understand the item, and it is raised.
+    """
+    try:
+        return DocumentInput(**fields)
+    except WorkbenchError:
+        return None
+    except ValidationError as exc:
+        if {error["type"] for error in exc.errors()} <= {"string_too_long", "string_unicode"}:
+            return None
+        raise

@@ -25,8 +25,11 @@ from .lifecycle import assert_key_visible
 from .text import digest
 
 
-def feed_documents(raw: bytes, source_id: str) -> list[DocumentInput]:
-    """Parse hostile input outside the long-lived collector with bounded resources."""
+def feed_documents(raw: bytes, source_id: str) -> list[DocumentInput | None]:
+    """Parse hostile input outside the long-lived collector with bounded resources.
+
+    None stands for an entry that the parser refused, see `admit_document`.
+    """
     if len(raw) > MAX_FEED:
         raise WorkbenchError("SOURCE_TOO_LARGE")
     try:
@@ -66,8 +69,11 @@ def feed_documents(raw: bytes, source_id: str) -> list[DocumentInput]:
             raise WorkbenchError("FEED_PARSER_UNAVAILABLE")
         if not isinstance(decoded, list) or len(decoded) > 10000:
             raise ValueError
-        documents = [DocumentInput.model_validate_json(json.dumps(row)) for row in decoded]
-        if any(document.source_id != source_id for document in documents):
+        documents = [
+            None if row is None else DocumentInput.model_validate_json(json.dumps(row))
+            for row in decoded
+        ]
+        if any(d is not None and d.source_id != source_id for d in documents):
             raise ValueError
         return documents
     except (ValueError, TypeError):
@@ -283,7 +289,17 @@ def collect(source: Source, db: Database, store: EvidenceStore, *, due_only=Fals
                     # in retained historical evidence. Never clear its failure silently.
                     store.get(lost_cache)
                 etag, modified = response.etag, response.last_modified
-            for document in documents:
+            storable = [document for document in documents if document is not None]
+            refused = len(documents) - len(storable)
+            if refused:
+                # Committed before the items. A run that fails at one of them keeps the count.
+                conn.execute(
+                    "UPDATE ow.collection_runs SET refused_documents=%s,raw_sha256=%s "
+                    "WHERE run_id=%s",
+                    (refused, raw_sha, run_id),
+                )
+                conn.commit()
+            for document in storable:
                 try:
                     assert_key_visible(
                         conn, document.source_id, digest(document.external_id.encode())
@@ -337,6 +353,7 @@ def collect(source: Source, db: Database, store: EvidenceStore, *, due_only=Fals
                 "documents": len(ids),
                 "document_ids": ids,
                 "suppressed_documents": suppressed,
+                "refused_documents": refused,
                 "run_id": str(run_id),
             }
         except Exception as exc:

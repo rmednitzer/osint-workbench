@@ -13,7 +13,7 @@ from .errors import WorkbenchError
 from .evidence import EvidenceStore
 from .search import LEXICAL_CANDIDATES, NO_FILTERS, SearchFilters, validate_query
 
-SCHEMA_VERSION = 14
+SCHEMA_VERSION = 15
 LIFECYCLE_LOCK = 418287408
 MIGRATIONS = (
     "schema.sql",
@@ -30,6 +30,7 @@ MIGRATIONS = (
     "migrations/012_reviewer_authority.sql",
     "migrations/013_worker_authority.sql",
     "migrations/014_domain_observations.sql",
+    "migrations/015_text_storage_limits.sql",
 )
 
 
@@ -185,7 +186,7 @@ class Database:
             "source_status": "source_id enabled last_attempt last_success last_error freshness",
             "pipeline_status": (
                 "documents snapshots sources ready_jobs running_jobs failed_jobs "
-                "cancelled_jobs chunks"
+                "cancelled_jobs chunks partially_indexed_documents"
             ),
             "schema_status": "version",
             "lifecycle_status": (
@@ -288,10 +289,11 @@ class Database:
             },
             "lifecycle_tombstones": {"SELECT": "source_id external_key"},
             "collection_runs": {
-                "SELECT": "run_id source_id status accepted_documents suppressed_documents",
+                "SELECT": "run_id source_id status accepted_documents suppressed_documents "
+                "refused_documents",
                 "INSERT": "run_id source_id status",
                 "UPDATE": "status error_code finished_at accepted_documents "
-                "suppressed_documents raw_sha256 http_status",
+                "suppressed_documents refused_documents raw_sha256 http_status",
             },
             "collection_state": {
                 "SELECT": "source_id resource_sha256 next_attempt failures etag "

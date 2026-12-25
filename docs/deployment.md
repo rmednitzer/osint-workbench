@@ -717,14 +717,22 @@ For an upgrade, continue in this order:
    Switch only while all affected processes are stopped. Replace the unit files
    and drop-ins with the reviewed templates and run `systemctl daemon-reload`.
 3. Run `osint-workbench migrate` with `OW_MIGRATION_DSN`, then `migrate-retrieval`
-   if that profile is installed.
+   if that profile is installed. Core 15 rewrites `ow.documents` in one transaction
+   under an exclusive lock. Keep free space for a second copy of that table with its
+   indexes and for about as much WAL. WAL archiving or a replication slot can keep that
+   WAL longer. A table of 3,000 documents of about 6,700 characters, 78 MB with its
+   indexes, took 5 to 8 s on a 4-core VM. If the command is interrupted, the database
+   stays at its previous version.
 4. Provision what the new schema requires. From before core 12, add a separate
    [reviewer login](reviewer-authority.md). From before core 13, replace
    `ow_writer` service credentials with the scoped worker logins and
    `ow.worker_kinds` rows described under
    [runtime capabilities](operational-profile.md#runtime-capabilities-and-evidence-allocation).
-   Core 14 adds no unit credential.
-5. Run each service once by hand, inspect the results, then enable its timer.
+   Core 14 and core 15 add no unit credential.
+5. Run each service once by hand, inspect the results, then enable its timer. A source
+   that one unstorable item had blocked before core 15 recovers at its next due tick.
+   Its backoff can last up to one day. For a feed or a static page, `collect` without
+   `--due-only` does not wait for the backoff.
 
 For a PostgreSQL or pgvector upgrade, follow the
 [version upgrade order](runtime-support.md#upgrade-order). A pgvector update

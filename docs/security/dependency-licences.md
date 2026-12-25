@@ -1,7 +1,7 @@
 # Dependency licence evidence and outstanding dispositions
 
 This review accounts for the 47 installed Python distributions in the locked
-runtime plus retrieval profile on 2026-12-24. It includes the Apache-2.0
+runtime plus retrieval profile on 2026-12-25. It includes the Apache-2.0
 application. It is an engineering inventory of declarations, shipped texts and
 remaining work, **not legal approval or a redistribution clearance**.
 
@@ -15,6 +15,13 @@ now includes the Apache-2.0 text. Its SHA-256 matches the retained upstream copy
 Tokenizers 0.23.3 still requires the separate upstream notice.
 
 ## Evidence and verification
+
+The [text storage review](../testing/text-storage-limits-wheel-2026-12-25.json) covers the
+application wheel of [ADR-0070](../adr/0070-text-storage-limits.md). It compares the 70
+members of the signed main build of `bac6dafb` with 71 candidate members. Core migration
+15 was added. Eight application modules, the README inside METADATA and the RECORD
+entries changed. Putting the baseline README back reproduces the baseline METADATA. The
+metadata headers, dependency ranges, licence text and empty ELF set are unchanged.
 
 The [readiness review](../testing/readiness-before-claim-wheel-2026-12-24.json)
 covers the application wheel of [ADR-0069](../adr/0069-readiness-before-claim.md). It

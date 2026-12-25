@@ -66,13 +66,12 @@ def test_malformed_page_is_sanitized(raw):
     "item",
     [
         dict(ITEM, id=""),
-        dict(ITEM, id="x" * 1025),
         dict(ITEM, title=""),
-        dict(ITEM, title="x" * 2001),
         dict(ITEM, title=1),
         dict(ITEM, text=""),
-        dict(ITEM, text="x" * 1_000_001),
-        dict(ITEM, text="\udfff"),
+        # Unstorable text does not excuse an error in the structure of the same item.
+        dict(ITEM, text="a\0b", published_at="yesterday"),
+        dict(ITEM, text="a\0b", extra="private-canary"),
         dict(ITEM, extra="private-canary"),
         {"id": "a", "title": "missing-text"},
     ],
@@ -80,6 +79,28 @@ def test_malformed_page_is_sanitized(raw):
 def test_invalid_record_rejects_entire_page(item):
     with pytest.raises(WorkbenchError, match="^API_INVALID_PAGE$"):
         api_parser.parse(page([dict(ITEM, id="first-record"), item]), "fixture")
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"id": "x" * 1025},
+        {"id": "\udfff"},
+        {"title": "x" * 2001},
+        {"title": "a\0b"},
+        {"text": "x" * 1_000_001},
+        {"text": "a\0b"},
+        {"text": "\udfff"},
+    ],
+)
+def test_unstorable_item_is_refused_without_its_page(changes):
+    first, last = dict(ITEM, id="first"), dict(ITEM, id="last")
+    documents, cursor = api_parser.parse(page([first, ITEM | changes, last], "next"), "fixture")
+    assert [document and document.external_id for document in documents] == ["first", None, "last"]
+    assert cursor == "next"
+    # The disposable process hands the refusal over instead of failing on it.
+    output = json.loads(child(page([first, ITEM | changes])).stdout)
+    assert output["documents"][0]["external_id"] == "first" and output["documents"][1] is None
 
 
 @pytest.mark.parametrize(
