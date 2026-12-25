@@ -142,7 +142,8 @@
       "user": "10003:10100",
       "environment": {
         "PROFILE_ROLE": "reader",
-        "OW_EVIDENCE_ROOT": "/evidence"
+        "OW_EVIDENCE_ROOT": "/evidence",
+        "OW_EVIDENCE_MAX_BYTES": "67108864"
       },
       "volumes": [
         {
@@ -514,7 +515,8 @@
       "environment": {
         "PROFILE_ROLE": "reader",
         "PROFILE_DATABASE": "restored",
-        "OW_EVIDENCE_ROOT": "/evidence"
+        "OW_EVIDENCE_ROOT": "/evidence",
+        "OW_EVIDENCE_MAX_BYTES": "67108864"
       },
       "volumes": [
         {

@@ -1,12 +1,14 @@
 """Transactional retired-record purge against disposable native PostgreSQL only."""
 
 import asyncio
+import concurrent.futures
 import copy
 import json
 import os
 import secrets
 import stat
 import sys
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -16,11 +18,18 @@ import pytest
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from psycopg import sql
-from psycopg.conninfo import make_conninfo
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg.types.json import Jsonb
 from pydantic import ValidationError
 
-from osint_workbench import cloud, intelligence, lifecycle, record_purge, recovery
+from osint_workbench import (
+    cloud,
+    garbage_collection,
+    intelligence,
+    lifecycle,
+    record_purge,
+    recovery,
+)
 from osint_workbench.database import Database
 from osint_workbench.errors import WorkbenchError
 from osint_workbench.evidence import EvidenceStore
@@ -353,9 +362,185 @@ def test_visibility_loss_or_hold_is_not_retirement_authority(context, condition)
     elif condition == "held":
         change(context, document, "hold", hold_id="target-hold")
     before = state(context)
-    with pytest.raises(WorkbenchError):
+    with pytest.raises(WorkbenchError, match="^PURGE_RETIREMENT_REQUIRED$"):
         plan(context, document)
     assert state(context) == before
+
+
+def test_hold_on_retired_record_vetoes_plan_and_earlier_plan(context):
+    writer, store = context["writer"], context["store"]
+    earlier = writer.ingest(_input("Earlier synthetic storage evidence."), b"earlier", store)
+    document, _, brief, *_ = _fixture(writer, store, context["roles"])
+    change(context, document, "retire")
+    path, receipt = plan(context, document)
+    held = change(context, document, "hold", hold_id="late-hold")
+    assert held["cancelled_jobs"] == 0 and not held["replayed"]
+    before = state(context)
+    with pytest.raises(WorkbenchError, match="^DOCUMENT_HELD$"):
+        record_purge.apply(context["purger"], path, receipt["sha256"])
+    for version in (earlier, document):
+        with pytest.raises(WorkbenchError, match="^DOCUMENT_HELD$"):
+            plan(context, version, name="held.owpurge")
+    assert state(context) == before
+
+    # The hold preserves the record and returns nothing to a reader.
+    service = ReadService(context["reader"], EvidenceStore(store.root, read_only=True))
+    assert service.search("storage")["results"] == []
+    for version in (earlier, document):
+        with pytest.raises(WorkbenchError, match="DOCUMENT_NOT_FOUND"):
+            service.document(version)
+    with pytest.raises(WorkbenchError, match="BRIEFING_NOT_FOUND"):
+        service.briefing(brief)
+    with pytest.raises(WorkbenchError, match="^DOCUMENT_RETIRED_OR_EXPIRED$"):
+        writer.ingest(_input("Attempted resurrection."), b"again", store)
+    with pytest.raises(WorkbenchError, match="^DOCUMENT_RETIRED$"):
+        change(context, document, "retention", retention_class="manual")
+
+    # Orphan collection keeps the held evidence.
+    orphan = store.put(b"synthetic unreferenced object")
+    old = datetime.now(UTC).timestamp() - 7200
+    for item in store.root.glob("??/*"):
+        os.utime(item, (old, old))
+    gc_path = context["tmp"] / "held.owgc"
+    garbage_collection.plan(
+        context["admin"], store, gc_path, operation_id="held-gc", minimum_age_seconds=3600
+    )
+    planned = json.loads(gc_path.read_bytes())["payload"]["objects"]
+    assert [item["sha256"] for item in planned] == [orphan]
+
+    change(context, document, "release", hold_id="late-hold")
+    with pytest.raises(WorkbenchError, match="^PURGE_STALE_PLAN$"):
+        record_purge.apply(context["purger"], path, receipt["sha256"])
+    assert apply(context, document, name="last.owpurge")["counts"]["documents"] == 2
+    with pytest.raises(WorkbenchError, match="^DOCUMENT_PURGED$"):
+        change(context, document, "hold", hold_id="too-late")
+    # No receipt named the earlier version, so nothing links it to the purge.
+    with pytest.raises(WorkbenchError, match="^DOCUMENT_NOT_FOUND$"):
+        change(context, earlier, "hold", hold_id="too-late")
+
+    # A history that places a hold after the purge is not one that apply can write.
+    policy_path = context["tmp"] / "purged.owpolicy"
+    lifecycle.export_policy(context["operator"], policy_path)
+    payload = json.loads(policy_path.read_bytes())["payload"]
+    tables = payload["tables"]
+    placed = next(e for e in tables["lifecycle_events"] if e["action"] == "hold")
+    forged = copy.deepcopy(placed)
+    revision = payload["control"]["revision"] + 1
+    request = lifecycle.Change(
+        action="hold",
+        document_id=document,
+        operation_id="forged",
+        actor=forged["actor"],
+        rationale=forged["rationale"],
+        hold_id="forged-hold",
+    )
+    forged.update(
+        operation_id="forged",
+        revision=revision,
+        request_sha256=digest(request.model_dump_json().encode()),
+    )
+    forged["result"].update(operation_id="forged", revision=revision, hold_id="forged-hold")
+    tables["lifecycle_events"].append(forged)
+    tables["lifecycle_holds"].append(
+        {**tables["lifecycle_holds"][0], "hold_id": "forged-hold", "released_at": None}
+    )
+    payload["control"]["revision"] = revision
+    with pytest.raises(WorkbenchError, match="^LIFECYCLE_POLICY_HISTORY_MISMATCH$"):
+        lifecycle.validate_policy(payload)
+
+
+def _waiting(context, kind):
+    """Block until a second session really waits for a lock of this kind."""
+    deadline = time.monotonic() + 4
+    with psycopg.connect(context["roles"]["admin"], autocommit=True) as conn:
+        while not conn.execute(
+            # A wait for a row is a wait for a transaction, which names no database.
+            "SELECT 1 FROM pg_locks WHERE locktype=%s AND NOT granted AND (database IS NULL "
+            "OR database=(SELECT oid FROM pg_database WHERE datname=current_database()))",
+            (kind,),
+        ).fetchone():
+            assert time.monotonic() < deadline, "no session waited"
+            time.sleep(0.02)
+
+
+@pytest.mark.parametrize("first", ["purge", "hold"])
+def test_hold_and_running_purge_serialize(context, first):
+    document = retired_document(context)
+    path, receipt = plan(context, document)
+    # An administrator lock stops the first session in the middle of its writes.
+    blocker = (
+        "LOCK TABLE ow.document_heads IN SHARE MODE"
+        if first == "purge"
+        else "SELECT 1 FROM ow.lifecycle_control FOR UPDATE"
+    )
+    actions = {
+        "purge": lambda: record_purge.apply(context["purger"], path, receipt["sha256"]),
+        "hold": lambda: change(context, document, "hold", hold_id="racing-hold"),
+    }
+    second = "hold" if first == "purge" else "purge"
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        with psycopg.connect(context["roles"]["admin"]) as conn:
+            conn.execute(blocker)
+            running = pool.submit(actions[first])
+            _waiting(context, "relation" if first == "purge" else "transactionid")
+            queued = pool.submit(actions[second])
+            _waiting(context, "advisory")
+        result = running.result(timeout=10)
+        with pytest.raises(
+            WorkbenchError, match="^DOCUMENT_PURGED$" if first == "purge" else "^DOCUMENT_HELD$"
+        ):
+            queued.result(timeout=10)
+    assert result["action" if first == "hold" else "kind"] == (
+        "hold" if first == "hold" else "retired_record_purge"
+    )
+    with context["admin"].connect() as conn:
+        kept = conn.execute(
+            "SELECT 1 FROM ow.documents WHERE document_id=%s", (document,)
+        ).fetchone()
+    assert bool(kept) == (first == "hold")
+
+
+@pytest.mark.parametrize("captured", ["before-retirement", "after-retirement", "core-11"])
+def test_restore_replays_a_hold_placed_after_retirement(context, destination, captured):
+    document, *_ = _fixture(context["writer"], context["store"], context["roles"])
+    if captured == "after-retirement":
+        change(context, document, "retire")
+    path = context["tmp"] / "older.owcp"
+    sha = recovery.checkpoint(context["admin"], context["store"], path)["sha256"]
+    if captured == "core-11":
+        bundle = json.loads(path.read_bytes())
+        published_pair(bundle["payload"], 11)
+        sha = bundle["sha256"] = digest(recovery._json(bundle["payload"]))
+        path.write_bytes(recovery._json(bundle))
+    if captured != "after-retirement":
+        change(context, document, "retire")
+    change(context, document, "hold", hold_id="late-hold")
+    root = context["tmp"] / "restored"
+    recovery.restore(
+        Database(destination["admin"]),
+        path,
+        sha,
+        root,
+        **policy_arguments(context["roles"], path),
+    )
+    target = {
+        **context,
+        "operator": Database(destination["lifecycle"]),
+        "purger": Database(
+            make_conninfo(
+                context["purger"]._dsn,
+                dbname=conninfo_to_dict(destination["admin"])["dbname"],
+            )
+        ),
+    }
+    inspected = lifecycle.inspect(target["operator"], document)
+    assert inspected["retired"] and [h["released_at"] for h in inspected["holds"]] == [None]
+    reader = ReadService(Database(destination["reader"]), EvidenceStore(root, read_only=True))
+    assert reader.search("storage")["results"] == []
+    with pytest.raises(WorkbenchError, match="^DOCUMENT_HELD$"):
+        plan(target, document, name="restored.owpurge")
+    change(target, document, "release", hold_id="late-hold")
+    assert apply(target, document, name="released.owpurge")["sql_deleted"]
 
 
 def test_held_neighbour_in_shared_immutable_briefing_vetoes_purge(context):

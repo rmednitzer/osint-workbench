@@ -47,13 +47,17 @@ every state including denied and settled. Purge never deletes or updates those
 rows; changes to them invalidate a prior plan like other inventory changes.
 Their inclusion does not imply erasure of accounting or provider records.
 
+`osint-workbench diagnose --check-capacity` reports
+[usage against these limits](operational-profile.md#capacity-report).
+
 ## Plan and apply
 
 First place and verify the permanent logical-retirement decision using the
-existing lifecycle command. **Place any preservation hold before retirement.** A
-retired record cannot be held. To preserve a record that is already retired, do not
-run `purge apply` for it, and discard its outstanding plans: an existing plan can
-still apply. Expiry alone never authorizes purge. Select any
+existing lifecycle command. To preserve a record that is already retired, place a
+[hold](lifecycle.md) on it: plan and apply then return `DOCUMENT_HELD`, also for a plan
+made before the hold. After a release, make a new plan. A hold and an apply take the same
+exclusive lock, so one finishes first. A hold that loses to the apply is refused.
+Expiry alone never authorizes purge. Select any
 retained document version of that logical item; the plan covers every version
 with the same source and external key.
 
@@ -80,9 +84,8 @@ refuses stale inventory, active preservation holds, held collateral products,
 unknown/malformed briefing contracts, inconsistent cross-item references,
 unsupported schema dependencies or broadened operator authority.
 
-Because a retired record cannot be held, a hold never blocks purge of the target
-itself through supported commands. An active hold on another item that shares an
-affected briefing still vetoes the operation.
+An active hold on the target, or on another item that shares an affected briefing,
+vetoes the operation.
 
 All deletions, generation invalidation, policy revision increment and the `purge`
 event commit in one database transaction. A failed delete rolls back the event

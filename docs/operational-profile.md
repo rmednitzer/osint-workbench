@@ -87,6 +87,66 @@ Use `status`, explicit `health` thresholds and the separate adoption gates for
 those tasks. Offline diagnostics exit 0 even for an unconfigured installation
 or a runtime outside the required profiles; inspect the reported fields.
 
+### Capacity report
+
+`osint-workbench diagnose --check-capacity` needs `OW_READER_DSN`. It also reads
+`OW_EVIDENCE_ROOT`, and `OW_EVIDENCE_MAX_BYTES` for the byte budget of the store. Set the
+last one to the value of the producers, or the reported limit is the default. The command
+exits 0 if the reader is compatible, whatever the usage is.
+
+`capacity` has one entry for each ceiling: `limit`, `used`, `at_least` and `at_most`.
+`used` is exact. `at_least` and `at_most` bound a value that the reader cannot count.
+`unknown` means that nothing shows the value. It does not mean zero or safe.
+
+| Entry | What it shows | Command that stops past the limit |
+| --- | --- | --- |
+| `purge_rows`, `purge_metadata_bytes`, `purge_plan_bytes` | Lower bound of rows and of visible text; the plan size is unknown | `purge plan`, `purge apply` |
+| `checkpoint_rows`, `checkpoint_metadata_bytes`, `checkpoint_object_bytes`, `checkpoint_bundle_bytes` | Lower bounds; the objects are at most the whole store | `checkpoint`, `restore` |
+| `policy_revision`, `policy_rows`, `policy_bytes` | The revision is exact, the rows are a lower bound | `lifecycle export-policy`, then `checkpoint` |
+| `gc_store_entries`, `gc_candidate_bytes`, `gc_plan_bytes`, `gc_references` | Entries are exact; candidates are at most the whole store; the references are a lower bound | `gc plan`, `gc apply` |
+| `evidence_objects`, `evidence_bytes` | Exact | New objects are refused once the count or the budget is reached |
+| `evidence_staging_files` | Exact, with limit 0 | New objects are refused while a staging file exists |
+
+A normal write has a staging file for a moment. A value that stays above 0 means that a
+writer left one behind and new evidence is blocked: follow
+[abandoned staging files](garbage-collection.md#abandoned-staging-files).
+
+The row sum contains these rows that the reader may count:
+
+- all documents, snapshots, sources and chunks, and the jobs that are ready, running,
+  failed or cancelled;
+- the visible document heads and assertions;
+- with the retrieval profile: embedding spaces, generations, the active alias and the
+  visible members, vectors and exclusions;
+- the policy history: its events, active holds, tombstones and the lifecycle items of
+  visible heads and retired records, and the control row.
+
+It leaves out briefings, collection runs and their state, finished jobs, job events,
+reviews, ledger attempts, domain history and released holds. The metadata bytes are those
+of visible document and chunk text. `gc_references` and the lower bound of
+`checkpoint_object_bytes` come from at most 10,001 visible snapshots, so the report cannot
+show that `gc_references` passes its limit. Collection runs grow with every tick (REC-1).
+So:
+
+- `at_least` above `limit` shows that the command will refuse.
+- `used` or `at_most` within `limit` shows that this limit does not stop it.
+- A lower bound within `limit`, or `unknown`, shows nothing. A `checkpoint` receipt
+  reports the exact rows and objects, but only while checkpoint still works.
+
+A count holds the shared lifecycle lock, which a hold and every other lifecycle change
+waits for. So each count has its own session and a timeout of 1 s, and no new count starts
+after 3 s. A count that fails, runs out of time or is skipped is missing from the sums,
+which then stay lower bounds. `missing_counts` names each of them. A value with no count
+at all is `unknown`.
+
+The store scan stops after 10 s or 100,000 objects and then gives lower bounds only. It
+also gives lower bounds if a name disappears while it runs, as during a write or a
+collection. A name that is neither an object nor a staging file, or a store that this
+account cannot read, leaves all store values `unknown`. The report contains no path or
+identifier. No threshold is recommended here: decide from the growth that you observe
+between two reports, but only if `missing_counts` is empty in both. Past a purge ceiling no
+supported command can remove records.
+
 ### Aggregate health
 
 Run `osint-workbench health --max-source-age-seconds AGE --max-pending-jobs PENDING

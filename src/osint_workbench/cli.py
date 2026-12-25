@@ -175,6 +175,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     diagnostic = sub.add_parser("diagnose")
     diagnostic.add_argument("--check-reader", action="store_true")
+    diagnostic.add_argument("--check-capacity", action="store_true")
     assess = sub.add_parser("evaluate")
     modes = assess.add_subparsers(dest="mode", required=True)
     replay = modes.add_parser("replay")
@@ -362,9 +363,12 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "diagnose":
-            value = diagnostics.diagnose(check_reader=args.check_reader)
+            value = diagnostics.diagnose(
+                check_reader=args.check_reader, check_capacity=args.check_capacity
+            )
             print(json.dumps(value))
-            if args.check_reader and value["reader"]["state"] != "compatible":
+            asked = args.check_reader or args.check_capacity
+            if asked and value["reader"]["state"] != "compatible":
                 raise SystemExit(1)
             return
         if args.command == "evaluate":

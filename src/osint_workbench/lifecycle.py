@@ -14,6 +14,8 @@ from .text import digest
 
 POLICY_TABLES = ("lifecycle_items", "lifecycle_holds", "lifecycle_tombstones", "lifecycle_events")
 MAX_POLICY = 32 * 1024 * 1024
+MAX_POLICY_ROWS = 100_000
+MAX_REVISION = 100_000
 
 
 class Change(StrictModel):
@@ -30,7 +32,7 @@ class Change(StrictModel):
 class Control(StrictModel):
     singleton: Literal[True]
     dataset_id: UUID
-    revision: int = Field(ge=0, le=100_000)
+    revision: int = Field(ge=0, le=MAX_REVISION)
 
 
 class Item(StrictModel):
@@ -191,7 +193,15 @@ def _key(conn, document_id):
         "SELECT source_id,external_key FROM ow.documents WHERE document_id=%s", (document_id,)
     ).fetchone()
     if not row:
-        raise WorkbenchError("DOCUMENT_NOT_FOUND")
+        # A purge removes every version, so only a lifecycle receipt that named
+        # this version still leads to its item.
+        purged = conn.execute(
+            "SELECT 1 FROM ow.lifecycle_events named JOIN ow.lifecycle_events purge "
+            "ON purge.source_id=named.source_id AND purge.external_key=named.external_key "
+            "AND purge.action='purge' WHERE named.result->>'document_id'=%s LIMIT 1",
+            (document_id,),
+        ).fetchone()
+        raise WorkbenchError("DOCUMENT_PURGED" if purged else "DOCUMENT_NOT_FOUND")
     return row["source_id"], row["external_key"]
 
 
@@ -244,7 +254,7 @@ def apply(db, change: Change):
             "SELECT 1 FROM ow.lifecycle_tombstones WHERE source_id=%s AND external_key=%s",
             (source, external),
         ).fetchone()
-        if retired and change.action != "release":
+        if retired and change.action not in {"hold", "release"}:
             raise WorkbenchError("DOCUMENT_RETIRED")
         cancelled = 0
         if change.action == "retention":
@@ -389,7 +399,7 @@ def _parse_policy(payload):
             count += 1
     events = payload["tables"]["lifecycle_events"]
     if (
-        count > 100_000
+        count > MAX_POLICY_ROWS
         or len(events) != control.revision
         or {e["revision"] for e in events} != set(range(1, control.revision + 1))
         or len({e["operation_id"] for e in events}) != len(events)
@@ -478,11 +488,7 @@ def _validate_state(parsed, control):
                     raise ValueError
                 expected_items[k] = (change.retention_class, change.retain_until)
             elif event.action == "hold":
-                if (
-                    k in expected_tombstones
-                    or change.hold_id in expected_holds
-                    or not change.hold_id
-                ):
+                if k in expected_purges or change.hold_id in expected_holds or not change.hold_id:
                     raise ValueError
                 expected_holds[change.hold_id] = (k, False)
             elif event.action == "release":
@@ -546,7 +552,7 @@ def export_policy(db, path):
                 for row in cursor:
                     total += len(_json(row["value"]))
                     count += 1
-                    if total > MAX_POLICY or count > 100_000:
+                    if total > MAX_POLICY or count > MAX_POLICY_ROWS:
                         raise WorkbenchError("LIFECYCLE_LIMIT_EXCEEDED")
                     rows.append(row["value"])
             tables[name] = rows

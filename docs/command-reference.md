@@ -18,7 +18,7 @@ authority: change this page together with any command, credential or default.
 | Exit status | Meaning |
 | --- | --- |
 | 0 | The command completed. Read the JSON before treating it as success: `work-once` and `enrich work-once` also exit 0 after recording a failed job, `enrich work-once` also when it is `blocked`, and `observation record` exits 0 after storing an ineligible observation |
-| 1 | An error code was printed, or the printed result itself reports failure: a failed source in `collect`, a failed job in `work` or `enrich work`, an `enrich work` tick that was `blocked`, `health` not ready, `diagnose --check-reader` without a compatible reader, `evaluate local` not completed |
+| 1 | An error code was printed, or the printed result itself reports failure: a failed source in `collect`, a failed job in `work` or `enrich work`, an `enrich work` tick that was `blocked`, `health` not ready, `diagnose --check-reader` or `--check-capacity` without a compatible reader, `evaluate local` not completed |
 | 2 | `evaluate replay` or `evaluate local` missed the suite's targets. The argument parser also uses 2 for an unknown command or option |
 
 | Common code | First thing to check |
@@ -47,7 +47,7 @@ overlapping, owner and administrator identities wherever the table says "only".
 | `OW_ENRICHMENT_DSN` | Only `ow_local_enricher`, plus an administrator-inserted `ow.worker_kinds` row of class `local` for its exact job kind | `enrich work-once` with a native or local API manifest, `enrich work` |
 | `OW_DISPATCH_DSN` | Only `ow_dispatcher`, plus a `worker_kinds` row of class `remote` | `enrich work-once --route` |
 | `OW_REVIEWER_DSN` | Only `ow_reviewer` | `review`, `observation accept`, `observation history` |
-| `OW_READER_DSN` | Only `ow_reader` | `search`, `status`, `health`, `mcp`, `briefing show`, `advisory`, `diagnose --check-reader` |
+| `OW_READER_DSN` | Only `ow_reader` | `search`, `status`, `health`, `mcp`, `briefing show`, `advisory`, `diagnose --check-reader`, `diagnose --check-capacity` |
 | `OW_LIFECYCLE_DSN` | `ow_lifecycle` | `lifecycle` (all actions) |
 | `OW_GC_DSN` | `ow_lifecycle` plus the SELECT grants listed in [garbage collection](garbage-collection.md#authority-and-assumptions) | `gc plan`, `gc apply` |
 | `OW_PURGE_DSN` | Only `ow_purger` | `purge plan`, `purge apply` |
@@ -63,7 +63,7 @@ A worker login without its `worker_kinds` row passes the startup check and then
 fails with `BACKEND_UNAVAILABLE` when it claims matching work. See
 [runtime capabilities](operational-profile.md#runtime-capabilities-and-evidence-allocation).
 
-These commands open no database: `diagnose` without `--check-reader`, every
+These commands open no database: `diagnose` without a check option, every
 `evaluate` mode, `enrich reconcile`, and `collect` with an empty source list.
 
 ## Evidence store and model variables
@@ -104,7 +104,7 @@ These commands open no database: `diagnose` without `--check-reader`, every
 | `advisory` | Read | Project one [stored KEV record](kev-advisory-projection.md) |
 | `search`, `status`, `mcp` | Read | [Bounded reads](mcp-read-contract.md). `status` prints the same aggregate as the `pipeline_status` tool |
 | `health` | Read | [Aggregate readiness](operational-profile.md#aggregate-health) against explicit limits |
-| `diagnose` | None | [Sanitized runtime report](operational-profile.md#sanitized-runtime-diagnostics) |
+| `diagnose` | None | [Sanitized runtime report](operational-profile.md#sanitized-runtime-diagnostics) and [capacity report](operational-profile.md#capacity-report) |
 | `evaluate replay`, `evaluate compare`, `evaluate local` | None | [Offline ranking diagnostics](local-quality.md) |
 | `lifecycle` | None | [Retention, holds, retirement and policy export](lifecycle.md) |
 | `gc plan`, `gc apply` | Read and unlink | Remove [unreferenced objects](garbage-collection.md) from a reviewed plan |

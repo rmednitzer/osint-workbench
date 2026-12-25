@@ -17,6 +17,7 @@ from .recovery import _history, _json, _read_envelope, _write_new
 from .text import digest
 
 MAX_FILES = 10_000
+MAX_REFERENCES = 100_000
 MAX_BYTES = 64 * 1024 * 1024
 MAX_PLAN = 8 * 1024 * 1024
 MIN_AGE = 3600
@@ -71,9 +72,10 @@ def _state(conn):
         "SELECT sha FROM (SELECT raw_sha256 AS sha FROM ow.snapshots UNION "
         "SELECT text_sha256 FROM ow.snapshots UNION SELECT raw_sha256 FROM ow.collection_runs "
         "WHERE raw_sha256 IS NOT NULL UNION SELECT raw_sha256 FROM ow.collection_state "
-        "WHERE raw_sha256 IS NOT NULL) refs ORDER BY sha LIMIT 100001"
+        "WHERE raw_sha256 IS NOT NULL) refs ORDER BY sha LIMIT %s",
+        (MAX_REFERENCES + 1,),
     ).fetchall()
-    if len(rows) > 100_000:
+    if len(rows) > MAX_REFERENCES:
         raise WorkbenchError("GC_LIMIT_EXCEEDED")
     refs = {row["sha"] for row in rows}
     return str(control["dataset_id"]), control["revision"], refs

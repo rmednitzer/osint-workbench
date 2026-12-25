@@ -1245,6 +1245,17 @@ actions on failed jobs under the writer credential.
 A writer can still change job rows with SQL, as before this decision. An
 acknowledgement is an operator statement, not evidence that the cause is gone.
 
+## Holds after retirement and capacity report (2026-12-25)
+
+This refines CA17 and CA7 under SC1, SC4 and SC6
+([ADR-0075](../adr/0075-holds-after-retirement-and-capacity-report.md)).
+
+| Unsafe action | Hazard and constraint | Scenario and test |
+| --- | --- | --- |
+| U134: CA17/P or T: purge a retired item that must now be preserved, because the hold is refused, ignored or loses a race | H1,H8; C134 accept holds until the purge commits, check them again at apply and serialize both under the exclusive lifecycle lock | A preservation need appears after retirement or after the plan; retire, hold, refuse plan and apply, race both orders, restore with a newer policy |
+| U135: CA17/P: a late hold makes retired content visible, or appears to preserve an item that a purge removed | H4,H8; C135 change no visibility, refuse a purged item and reject a history with a hold after a purge | Read, search, briefing and ingestion after the hold; hold after purge and a forged history |
+| U136: CA7/P or T: report an estimate as an exact value or an unreadable value as zero, or hold the lifecycle lock so long that a preservation hold fails | H1,H2,H6,H8; C136 separate exact values from bounds, report unknown, take limits from the commands, add no grant, and count in short separate sessions under a deadline | Hidden collection history, a slow view on a large dataset, a left or vanishing staging file; compare bounds with a checkpoint, block and fail a count, hold during a report, use a wrong login |
+
 ## AI and MCP threat list mapping (2026-12-24)
 
 This note maps existing analysis to [published list identifiers](../references.md#s9).

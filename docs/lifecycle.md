@@ -48,10 +48,22 @@ expired content visible. All held records and their evidence references remain r
 preserves those references; the separate SQL purge enforces holds before
 removing any record or derivative.
 
-**Place any preservation hold before retirement.** A retired record cannot be held:
-`hold` and `retention` then return `DOCUMENT_RETIRED`, and there is no unretire.
-To preserve a record that is already retired, do not run `purge apply` for it, and
-discard its outstanding purge plans. Expiry alone does not prevent a hold.
+`hold` and `release` also work on a retired record that is not purged, and on an
+expired one. A hold on a retired record keeps its rows: `purge plan` and `purge apply`
+refuse it with `DOCUMENT_HELD`, also for a plan made before the hold. The record stays
+retired and invisible. `retention` and `retire` return `DOCUMENT_RETIRED`, and there is no
+unretire.
+
+A purge cannot be undone and a later hold cannot reach it. A command for a purged document
+returns `DOCUMENT_PURGED` if a lifecycle receipt named that version, and
+`DOCUMENT_NOT_FOUND` for another version of the same item, because purge keeps no list of
+versions.
+
+After a hold on a retired record, export the policy again and raise the trusted minimum
+revision to it. A restore with an older policy does not know the hold. Releases before
+[ADR-0075](adr/0075-holds-after-retirement-and-capacity-report.md) reject a history with
+such a hold, also after its release: their policy export, checkpoint, restore and purge
+then fail. Do not return to one.
 
 Retirement appends a permanent tombstone for the logical identity, cancels its
 ready/running document jobs and revokes their fences in the same transaction.

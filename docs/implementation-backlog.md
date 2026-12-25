@@ -41,7 +41,8 @@ behaviour, its observable consequence and a condition that can be checked.
 ## Next increments
 
 1. EVD-1. One killed writer stops all new evidence.
-2. REC-2, then the first step of REC-1.
+2. REC-1, steps 2 and 3. Purge inventories only its target, and collection history gets a
+   bound.
 3. JOB-9 and CLD-7. The chunk worker and the remote route still claim a job before they
    know that it can run. [ADR-0069](adr/0069-readiness-before-claim.md) settled this for
    local enrichment.
@@ -76,29 +77,22 @@ of metadata or a 4 MiB plan. That is about 1,100 processed one-chunk documents a
 nine rows each. Every collection run also adds one `ow.collection_runs` row that
 nothing removes, so one source at the default interval of 900 s reaches the purge
 ceiling in about 104 days. `recovery` stops at 100,000 rows, 32 MiB of metadata,
-64 MiB of objects or a 128 MiB bundle. Nothing warns before a ceiling is reached.
-Past the purge ceiling no supported command can shrink the dataset.
+64 MiB of objects or a 128 MiB bundle. Policy export, orphan collection and the
+evidence store have ceilings as well. Past the purge ceiling no supported command can
+shrink the dataset.
 
-1. Report usage against every ceiling in `health` or `diagnose` (S).
+`diagnose --check-capacity` reports
+[usage against the ceilings](operational-profile.md#capacity-report) with the reader
+login. For rows and bytes it knows only a lower bound, which omits collection runs, so it
+cannot warn reliably before a purge or checkpoint ceiling. Nothing alerts.
+
 2. Let purge inventory only the closure of its target (M).
 3. Bound or prune collection run history without losing its evidence references (M).
 4. Stream or segment checkpoints, with an ADR (L).
 
 Done when: purge plan and apply, checkpoint and restore pass installed tests at a
-declared corpus and collection history above the current ceilings, and usage is
-reported.
-
-### REC-2: A retired record cannot be held
-
-P1, M. `lifecycle.apply` refuses a hold on a tombstoned key and
-`lifecycle._validate_state` rejects a history that contains one. The
-`DOCUMENT_HELD` refusal in `record_purge._closure` therefore cannot occur for a
-retired target. A preservation need that appears after retirement cannot veto the
-SQL purge.
-
-Done when: hold and release work on retired records that are not yet purged, policy
-replay accepts them, and a native test shows retire, hold, then plan and apply
-refused with `DOCUMENT_HELD`. Until then, place holds before retirement.
+declared corpus and collection history above the current ceilings, and an operator
+can read the exact usage of each ceiling that remains.
 
 ### BRF-1: Numeric quality targets
 
@@ -164,7 +158,6 @@ scenarios that a workstream owns.
 | REC-3 | P2, S | Restoring reviews or domain observations needs the schema owner or a superuser. Another login fails late with `BACKEND_UNAVAILABLE` and leaves the new object directory behind | A fixed code refuses the login before any filesystem write, with a native test |
 | REC-4 | P2, S | Ingestion and lifecycle changes are unbounded, but policy export stops at 32 MiB, 100,000 rows or revision 100,000. Past that no checkpoint is possible and nothing compacts the history | Every write that adds a policy row or revision, ingestion included, is refused at the bound with `LIFECYCLE_LIMIT_EXCEEDED`, or policy export, checkpoint and restore accept the larger history |
 | REC-5 | P3, M | `purge apply` cannot replay a recorded receipt once replay admission fails. Only a full `lifecycle export-policy` or SQL still shows it. An enrichment job that a restore failed can only be acknowledged, and new work needs a new operation ID | A bounded receipt read exists. A requeue of a restored enrichment job is either refused for good, as now, or allowed after a recorded reconciliation |
-| REC-6 | P3, S | The "held" purge test never retires its target and accepts any `WorkbenchError` | It asserts `PURGE_RETIREMENT_REQUIRED`. The `DOCUMENT_HELD` case arrives with REC-2 |
 | REC-7 | P3, M | Three findings open since 2026-10-18: `document_heads` does not bind the head to its source and external ID, database lock waits other than the lifecycle and settlement locks time out without a distinct code, and `migrate` hashes decoded migration text while recovery hashes bytes | Each is fixed or accepted with a reason |
 | REC-8 | P3, M | Checkpoints are manual, unencrypted and not copied off the host. No recovery point or recovery time target is set. The minimum policy revision for a restore is an operator input, and no tool records or checks its independent custody | Scheduled, encrypted checkpoints are copied off the host. A restore drill that includes a failed restore and a restart meets recovery point and time targets that the operator accepted. An independent record holds the policy revision that a restore must reach |
 | REC-9 | P3, L | No erasure across backups, exports or provider copies, no backup expiry, no separation of documents that share a feed container, no way to locate records about a person, no adoption of older bundle formats, and no point-in-time or full-host recovery | E13, E45, E48 for recovery and deletion, one increment each. Every other listed limit is implemented with its own test or recorded as accepted with a reason. A logical suppression or an SQL purge never proves erasure of all copies |
