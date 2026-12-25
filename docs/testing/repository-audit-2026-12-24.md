@@ -312,11 +312,12 @@ Added after the audit. The text above is unchanged.
 
 ## Successor note (2026-12-25)
 
-- [ADR-0070](../adr/0070-text-storage-limits.md) closes ACQ-1. A document whose full-text
-  index would be too large or would take too long now gets a partial index with a mark.
-  `import-text` refuses NUL before it writes any evidence. A feed or API item that no
-  document can hold is refused alone and counted, and its run keeps the raw response.
-  Core schema 15 carries the change.
+- [ADR-0070](../adr/0070-text-storage-limits.md) closes ACQ-1 with `87e801b0`. Its
+  [receipt](text-storage-acceptance-2026-12-25.json) holds the hosted runs. A document
+  whose full-text index would be too large or would take too long now gets a partial
+  index with a mark. `import-text` refuses NUL before it writes any evidence. A feed or
+  API item that no document can hold is refused alone and counted, and its run keeps the
+  raw response. Core schema 15 carries the change.
 - The finding above named only the size of the index. Its time was a second cause: a hex
   dump of 40 KiB also blocked its source.
 - Two gaps remain and moved to other items. Search misses words of a partial index

@@ -56,21 +56,22 @@ its exactly selected generator identity. Every other kind stays queued.
 
 ## Evidence for the current code
 
-The application code and SQL are those of commit `de1ecbab` (2026-12-24) plus the
-change of [ADR-0070](docs/adr/0070-text-storage-limits.md) with core migration 15. The
-runs below do not cover this change yet.
+Application code and SQL are those of commit `87e801b0` (2026-12-25). Since then only
+documentation changed.
 
 | Check | Commit | Run | Result |
 | --- | --- | --- | --- |
-| Foundation: installed-wheel suite, Compose core and dependency audit | `de1ecbab` | 51666895651 | Passed on the first attempt. 2,045 tests passed on each required platform, none skipped |
-| Disposable service acceptance under systemd | `de1ecbab`, core schema 14 | 51666892207 | Passed on both platforms on the first attempt. A server outage and an unresolved receipt left queued enrichment jobs unclaimed |
-| Signing, download check and CodeQL default setup | `0dd3fa53` | 51640033034, 51640031215 | Passed on `main`. They cover the code before [ADR-0069](docs/adr/0069-readiness-before-claim.md), which changed eight modules |
+| Foundation: installed-wheel suite, Compose core and dependency audit | `87e801b0` | 51752006966 | Passed on the first attempt. 2,066 tests passed on each required platform, none skipped |
+| Disposable service acceptance under systemd | `87e801b0`, core schema 15 | 51752010372 | Passed on both platforms on the first attempt |
+| Signing, download check and CodeQL default setup | `bac6dafb` | 51722529009, 51722527524 | Passed on `main`. They cover the code before [ADR-0070](docs/adr/0070-text-storage-limits.md), which changed eight modules and added core migration 15 |
 
-The [receipt](docs/testing/readiness-acceptance-2026-12-24.json) holds the facts of
-these runs. The first two were started by hand on the development branch. An earlier
-[service receipt](docs/testing/service-acceptance-2026-12-24.json) covers the credential
-harness on a runner with a `noexec` `/run`. GitHub deletes the originals after its
-retention period.
+The [receipt](docs/testing/text-storage-acceptance-2026-12-25.json) holds the facts of
+these runs. The first two were started by hand on the development branch. It also holds
+the foundation run of the commit before `87e801b0`, whose container restore failed.
+Earlier receipts cover the
+[checks before a claim](docs/testing/readiness-acceptance-2026-12-24.json) and the
+[credential harness](docs/testing/service-acceptance-2026-12-24.json) on a runner with a
+`noexec` `/run`. GitHub deletes the originals after its retention period.
 
 The [audit of 2026-12-24](docs/testing/repository-audit-2026-12-24.md) reviewed code,
 tests, SQL, CI, deployment files and documentation at `e9482111`. It rebuilt the
