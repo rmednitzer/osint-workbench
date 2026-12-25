@@ -1,6 +1,6 @@
 # Private checkpoint and isolated recovery
 
-Format 2 is a bounded logical checkpoint of the workbench's `ow` application tables
+Format 3 is a bounded logical checkpoint of the workbench's `ow` application tables
 and their referenced immutable evidence. It is **private data**, not a public
 export. It contains source identifiers, document contents, job payloads, reviewer
 identities/rationales, accounting/settlement metadata and stored products. Do not
@@ -12,9 +12,29 @@ with restricted access, and keep its returned SHA-256 receipt separately in a
 trusted location. Replacing both the file and the trusted digest defeats the
 integrity check. No claim of anonymity, secure erasure or disaster recovery for
 the whole host is made.
-The returned `sha256` identifies the project's sorted-key JSON payload, excluding
-the outer envelope. Use that receipt for `--sha256`; it is not the raw-file digest
-reported by `sha256sum`.
+
+The receipt's `sha256` is the digest of the whole file, the value that `sha256sum`
+prints. This differs from format 2 and from policy and plan files, whose receipts
+identify the JSON payload without its envelope.
+
+## File format
+
+A format 3 file is a sequence of lines, each one a JSON array:
+
+1. a header with the capture time, the migration history, the database identity and
+   the table names;
+2. for each table a marker, then one line for each row, as PostgreSQL renders it;
+3. for each referenced object, in digest order, a line with its digest and length,
+   then its bytes and a line break;
+4. a trailer with the number of rows of each table, of objects and of object bytes.
+
+Restore accepts exactly this order and these counts, and nothing after the trailer.
+It still reads format 2, one JSON document, which earlier releases wrote. The release
+before format 3 refuses such a file with `INVALID_CONFIGURATION_OR_INPUT` and writes
+nothing. See [ADR-0078](adr/0078-streamed-checkpoints.md).
+
+Restore accepts format 3 only at the exact migration history of the checkpoint. The
+adoption rules [below](#verification-boundary) for older schemas apply to format 2.
 
 ## Capture contract
 
@@ -22,37 +42,82 @@ reported by `sha256sum`.
 history must match packaged migrations and every application table must be
 classified. Row-level security on any application table is unsupported and causes
 checkpoint or restore to fail before publishing a file or accepting target data,
-even when the maintenance owner could bypass that filtering. A migration advisory lock excludes application migrations. Records
-committed after the MVCC snapshot are excluded; this is not zero-data-loss backup
-or WAL/PITR. A timestamp identifies capture transaction start, not completion or
-the last accepted source event. See PostgreSQL's
+even when the maintenance owner could bypass that filtering. Records committed
+after the MVCC snapshot are excluded; this is not zero-data-loss backup or WAL/PITR.
+A timestamp identifies capture transaction start, not completion or the last
+accepted source event. See PostgreSQL's
 [transaction isolation contract](https://www.postgresql.org/docs/18/transaction-iso.html).
 
 All raw/text evidence referenced by snapshots, collection runs and private cached-body
-pointers is read through
-the integrity-checking store. Unreferenced files are excluded. Accepted ingestion
-already makes objects durable before committing metadata, so the snapshot cannot
-include a partially accepted document. Document bodies, chunk/vector coordinates,
-assertion quotes and stored briefing hashes are checked. A concurrent deletion or
-damaged object makes capture fail; no final file is published. Current runtime/checkpoint sessions share lifecycle admission; reviewed orphan
-cleanup takes exclusive admission and rechecks every retained reference. Independent
-SQL/filesystem writers and old binaries remain outside this cooperative contract.
+pointers is read through the integrity-checking store. Unreferenced files are excluded.
+A damaged or missing object fails the capture. Capture also checks the provenance of
+documents, chunks, quotes, vectors, briefings and domain observations, the lifecycle
+policy, and that no purged document is present. The output is a new 0600 file, promoted
+without overwrite after fsync. The checks of documents and spans read a body once for
+its digest, once for its chunks, once for its quotes and once for each retrieval
+generation that holds it, never once for each span. A failed capture removes its
+temporary file. A killed capture leaves a private `.checkpoint-` file beside the target;
+inspect it and remove it.
 
-Checkpoint holds shared store-inode admission while reading its objects. Restore
-holds it from the new root's first object write through metadata commit and
-connection close, including failed commit cleanup. GC takes exclusive admission
-before its final reference snapshot. The consistent order is database, then store;
-never reconnect or reacquire database admission while holding a store barrier.
-This local Linux cooperative protocol depends on the matching database/store pair
-and current binaries; see [ADR-0033](adr/0033-durable-store-admission.md).
+## Other work during a capture
 
-Limits are 100,000 rows across all application tables, 32 MiB row metadata, 64 MiB
-referenced object bytes and 128 MiB total file. This in-memory reference profile
-rejects larger datasets; it is not a streaming large-corpus backup. The row count
-also includes one `ow.collection_runs` row for every collection run until an operator
-[prunes old runs](lifecycle.md#prune-collection-run-history). Output uses a new 0600 file, fsync and no-overwrite promotion. Partial
-private staging files may remain after process/host failure and require operator
-inspection.
+A capture takes the shared lifecycle lock only while it establishes its snapshot.
+On the measured host that took under 0.1 s, and each of its lock waits ends after 5 s.
+It keeps shared evidence store admission and one database transaction until the last
+object is read.
+
+| Other command | During a capture |
+| --- | --- |
+| Ingestion, collection, workers, search and MCP reads | Proceed |
+| `lifecycle` retention, hold, release and retire, `purge`, `runs apply` | Proceed. The checkpoint does not include a change made after its snapshot |
+| `migrate`, `migrate-retrieval` with a pending migration | Fails at once with `RECOVERY_CAPTURE_RUNNING`. Run it again after the capture |
+| `gc plan`, `gc apply` | Fails at once with `EVIDENCE_STORE_BUSY` |
+| `staging quarantine` | Fails after 5 s with `EVIDENCE_STORE_BUSY` |
+
+A purge that commits during a capture leaves the purged content in that checkpoint.
+A restore under a newer policy refuses it. Take a new checkpoint after a purge.
+
+The open snapshot keeps `VACUUM` from removing rows that were deleted or updated
+after it began. Run long captures when such growth is acceptable.
+
+## Ceilings
+
+| Ceiling | Value | Reason |
+| --- | --- | --- |
+| Rows of all tables | 5,000,000 | A restore is one database transaction |
+| File size | 16 GiB | Bounds the disk space and the two passes of a restore |
+| One row | 16 MiB | A row is held in memory |
+| Referenced objects | 100,000 | The limit of the evidence store |
+| Lifecycle policy rows and bytes | 100,000 and 32 MiB | The policy is held in memory and `export-policy` has the same limits |
+
+A capture that passes a ceiling, and a restore of a file that passes one, fail with
+`RECOVERY_LIMIT_EXCEEDED`. A file longer than 16 GiB is refused as
+`INVALID_RECOVERY_BUNDLE`. The policy is also checked by its own codes. A full disk
+is `RECOVERY_NO_SPACE`.
+
+One statement of a capture or restore may run for 600 s. A longer one fails with
+`RECOVERY_TIMEOUT`, also on a restore host that is slower than the capture host. A
+statement that an operator cancels gets the same code, and a lock timeout gives
+`BACKEND_UNAVAILABLE`. The checks of all document digests and the sort of the object
+references are single statements, so their time grows with the dataset. No ceiling was
+measured at its value. The largest measured is in
+[ADR-0078](adr/0078-streamed-checkpoints.md).
+
+The checkpoint receipt reports the exact use of each ceiling in `usage`, and
+`object_bytes`. To read them without writing a file, run a measurement with the
+same login and store:
+
+```sh
+osint-workbench checkpoint --measure
+```
+
+It reads and checks everything that a capture reads, holds the same locks for as
+long, and reports `within_limits`. It counts past a ceiling where a capture stops.
+
+A restore writes a new store, so the objects must also fit the evidence budget of the
+restoring process. Set `OW_EVIDENCE_MAX_BYTES` to at least `object_bytes`; the
+default is 1 GiB. A smaller budget fails with `EVIDENCE_BUDGET_EXHAUSTED` before the
+store directory is created.
 
 Core storage, all document versions/heads, collection receipts, jobs/events,
 chunks, enrichments, assertions/reviews, briefings and remote-attempt ledger rows
@@ -85,8 +150,8 @@ The output's parent directory must already exist on private storage.
 osint-workbench checkpoint --file /private-storage/checkpoint.owcp
 ```
 
-Retain the returned digest independently. Test recovery before relying on the
-file. Writes accepted after capture are outside its recovery point; account for
+Retain the returned digest independently. `sha256sum /private-storage/checkpoint.owcp`
+prints the same value. Test recovery before relying on the file. Writes accepted after capture are outside its recovery point; account for
 them explicitly through an operator-selected replay or later checkpoint.
 
 Provision a **fresh isolated database**, with no collectors, workers or clients
@@ -115,17 +180,26 @@ using the operator-only `lifecycle export-policy` command.
 osint-workbench restore --file /private-storage/checkpoint.owcp --sha256 "$CHECKPOINT_SHA256" --policy-file /private-storage/current.owpolicy --policy-sha256 "$POLICY_SHA256" --minimum-policy-revision "$MINIMUM_POLICY_REVISION"
 ```
 
-Restore locks target tables, verifies compatibility and the expected digest,
-validates all object bytes/provenance and policy history/state, stores objects durably and inserts metadata
-in one database transaction using fixed table names and bound JSON values. No
-bundle path, SQL statement, model download or network request is executed.
+Restore reads the file twice through one open descriptor, and each read checks the
+whole file against the digest. The first read checks the digest, the structure, the
+object digests, the current policy and purged content, before the database or the
+object root is touched. The restore then locks the target tables, checks
+compatibility and that the target is empty, and inserts the rows with fixed table
+names and bound values in one transaction. It checks provenance and that the
+referenced and the stored object sets are equal before it creates the object root.
+It writes each object durably, and commits only after the second read has matched
+the digest. A file that changes between or during the reads fails with
+`RECOVERY_DIGEST_MISMATCH`. No bundle path, SQL statement, model download or network
+request is executed.
+
 Preserved review/event identities remain ordered and their sequences advance.
 Current retention, holds and monotonic tombstones override captured policy before
 the metadata transaction commits. Reader views cannot serve retired/expired
 records, their assertions/products or their vector candidates after restore. Their
 private physical bytes remain retained; this is not erasure.
-Any validation/constraint failure rolls back database records. A failed or killed
-attempt may leave a private object directory; do not reuse it or delete it
+Any validation/constraint failure rolls back database records. A reference or span
+that a database constraint refuses is `RECOVERY_PROVENANCE_MISMATCH`. A failed or
+killed attempt may leave a private object directory; do not reuse it or delete it
 automatically. Inspect and move it aside before a fresh attempt. If acknowledgement
 is lost after commit, inspect the target's IDs/counts and read behaviour; retrying
 against a populated target is deliberately refused.
@@ -164,11 +238,16 @@ MCP stdio client, reviewed products and withdrawal after recovery, preserved
 identity sequences, concurrent acceptance exclusion, native ONNX/pgvector hybrid
 reads, core-only CLI round trips, corrupted objects/metadata, foreign-key rollback,
 unknown tables, resource limits, symlink/no-overwrite and non-regular-file rejection.
-The CI receipt applies only to its named revision. There are no operational data,
-cross-major restore, encrypted-backup service, PITR, host-loss exercise or complete
-lifecycle acceptance claims. Format-1 checkpoints require their previous isolated
-tool/schema pair; they are rejected here, not silently assigned a new policy lineage.
-Full consumer export and outbound publishing remain pending.
+`tests/test_checkpoint_stream.py` restores a dataset above every format 2 ceiling and
+compares each row and object, refuses truncated, reordered, edited and extended
+files and a file that changes during a restore, runs holds, ingestion, migration and
+collection during a capture, and lowers each remaining ceiling.
+The CI receipt applies only to its named revision, and no hosted run covers format 3
+yet. There are no operational data, cross-major restore, encrypted-backup service,
+PITR, host-loss exercise or complete lifecycle acceptance claims. Format-1
+checkpoints require their previous isolated tool/schema pair; they are rejected
+here, not silently assigned a new policy lineage. Full consumer export and outbound
+publishing remain pending.
 
 Core v5 includes private collection schedules and validator state. Restore clears
 validators, cache pointers and failure/due state before acceptance and leaves
@@ -182,6 +261,9 @@ migration/profile hashes can be adopted under the same independent current-polic
 checks; exact v4 normalization remains supported. Mixed, modified or incomplete
 histories are rejected. Restore does not provision an operational login or enable
 sources. Provision and validate the separate collector principal after recovery.
+
+A schema version after core 16 must add adoption of format 3 checkpoints of core 16 to
+`restore`, as `_adopt` does for format 2. Without it those checkpoints stop restoring.
 
 The supported layout is the
 [current schema pair and checkpoint format](../STATUS.md#current-contracts).
@@ -242,7 +324,8 @@ independently before resuming processing.
 Exact core-only checkpoints from versions 11 through 15 can be adopted into a
 core-only target with their exact published core history. Earlier core-only pairs remain unsupported. These rules do not convert a core-only
 checkpoint into a retrieval-profile checkpoint or admit arbitrary mixed histories.
-Current checkpoints take the exact-history path without legacy normalization.
+A checkpoint of the current history, in either format, takes the exact-history path
+without legacy normalization.
 All restored collection schedules clear API continuation, profile hash, page count
 and cursor history as well as HTTP validators, and sources remain disabled. A
 restored cursor never silently resumes an external collection.

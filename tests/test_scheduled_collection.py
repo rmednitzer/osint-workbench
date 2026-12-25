@@ -1,5 +1,3 @@
-import json
-
 import h11
 import httpcore
 import psycopg
@@ -15,7 +13,7 @@ from osint_workbench.errors import WorkbenchError
 from osint_workbench.evidence import EvidenceStore
 from osint_workbench.text import digest
 from tests.test_recovery import destination as destination
-from tests.test_recovery import policy_arguments, published_pair
+from tests.test_recovery import legacy_bundle, policy_arguments, published_pair
 from tests.test_workflows import FEED
 
 MODIFIED = "Wed, 14 Oct 2026 12:00:00 GMT"
@@ -270,7 +268,7 @@ def test_restore_resets_http_state_and_adopts_known_v4_layout(
         assert state["etag"] is None and state["raw_sha256"] is None and state["failures"] == 0
         assert not conn.execute("SELECT enabled FROM ow.sources").fetchone()["enabled"]
     # Reconstruct the exact published v4 table/column contract with its original hashes.
-    bundle = json.loads(path.read_text())
+    bundle = legacy_bundle(path)
     published_pair(bundle["payload"], 4)
     bundle["payload"]["tables"].pop("collection_state")
     for row in bundle["payload"]["tables"]["collection_runs"]:
@@ -384,7 +382,7 @@ def test_cached_body_is_a_gc_and_checkpoint_reference(databases, tmp_path):
     path = tmp_path / "cache.owcp"
     receipt = recovery.checkpoint(operator, store, path)
     assert receipt["objects"] == 1
-    assert set(json.loads(path.read_text())["payload"]["objects"]) == {sha}
+    assert set(legacy_bundle(path)["payload"]["objects"]) == {sha}
 
 
 @pytest.mark.integration

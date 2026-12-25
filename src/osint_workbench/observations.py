@@ -1,7 +1,7 @@
 """Offline domain snapshots. Source evidence and accepted state have separate heads."""
 
 import json
-from functools import cached_property
+from functools import cached_property, lru_cache
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -313,55 +313,61 @@ def history(db, source_id, target_id, *, before=None, limit=20):
         }
 
 
-def verify_history(tables, snapshots):
-    """Check the entire accepted chain before a checkpoint or isolated restore."""
-    rows = tables.get("domain_observations", [])
-    decisions = tables.get("domain_acceptances", [])
-    if not rows and not decisions:
-        return
+def verify_history(conn):
+    """Check the entire accepted chain that this transaction sees, one stream at a time."""
     error = WorkbenchError("RECOVERY_PROVENANCE_MISMATCH")
-    accepted = {a["operation_id"]: a for a in decisions}
-    if len(accepted) != len(decisions):
-        raise error
-    docs = {d["document_id"]: d for d in tables["documents"]}
-    states = {}
-    latest, current = {}, {}
-    for row in sorted(rows, key=lambda r: r["generation"]):
-        key = row["source_id"], row["external_key"]
-        doc = docs[row["document_id"]]
-        evidence = snapshots[doc["snapshot_id"]]
-        prior, last = current.get(key), latest.get(key)
-        if (
-            key != (doc["source_id"], doc["external_key"])
-            or key != _target(doc["source_id"], doc["title"])
-            or evidence["source_id"] != key[0]
-            or evidence["extractor"] != FORMAT
-            or evidence["raw_sha256"] != evidence["text_sha256"]
-            or row["generation"] != (last["generation"] + 1 if last else 1)
-            or row["previous_operation"] != (last and last["operation_id"])
-            or row["previous_accepted"] != (prior and prior["operation_id"])
-            or row["receipt_sha256"] != _receipt({**row, "raw_sha256": evidence["raw_sha256"]})
-        ):
-            raise error
-        if row["document_id"] not in states:
-            states[row["document_id"]] = _parse(doc["body"].encode())
-        snapshot = states[row["document_id"]]
-        previous = states[prior["document_id"]] if prior else None
-        if _assessment(snapshot, previous, row["canary_sha256"]) != (
-            row["state_sha256"],
-            row["outcome"],
-            row["removed_count"],
-        ):
-            raise error
-        latest[key] = row
-        decision = accepted.pop(row["operation_id"], None)
-        if decision:
+    key = latest = current = None
+
+    # A document can have many observations. Read its body once, not once for each.
+    @lru_cache(maxsize=8)
+    def state(document_id):
+        body = conn.execute(
+            "SELECT body FROM ow.documents WHERE document_id=%s", (document_id,)
+        ).fetchone()["body"]
+        return _parse(body.encode())
+
+    with conn.cursor(name="observation_history") as cursor:
+        cursor.itersize = 64
+        cursor.execute(
+            "SELECT row_to_json(o) AS row, row_to_json(a) AS decision, d.source_id, "
+            "d.external_key, d.title, s.source_id AS snapshot_source, s.extractor, "
+            "s.raw_sha256, s.text_sha256 FROM ow.domain_observations o "
+            "JOIN ow.documents d USING (document_id) "
+            "JOIN ow.snapshots s USING (snapshot_id) "
+            "LEFT JOIN ow.domain_acceptances a USING (operation_id) "
+            "ORDER BY o.source_id, o.external_key, o.generation"
+        )
+        for item in cursor:
+            row, decision = item["row"], item["decision"]
+            if key != (row["source_id"], row["external_key"]):
+                key = row["source_id"], row["external_key"]
+                latest = current = None
+            prior, previous = current if current else (None, None)
             if (
-                row["outcome"] != "eligible"
-                or decision["receipt_sha256"] != row["receipt_sha256"]
-                or decision["confirm_removals"] is not bool(row["removed_count"])
+                key != (item["source_id"], item["external_key"])
+                or key != _target(item["source_id"], item["title"])
+                or item["snapshot_source"] != key[0]
+                or item["extractor"] != FORMAT
+                or item["raw_sha256"] != item["text_sha256"]
+                or row["generation"] != (latest["generation"] + 1 if latest else 1)
+                or row["previous_operation"] != (latest and latest["operation_id"])
+                or row["previous_accepted"] != (prior and prior["operation_id"])
+                or row["receipt_sha256"] != _receipt({**row, "raw_sha256": item["raw_sha256"]})
             ):
                 raise error
-            current[key] = row
-    if accepted:
-        raise error
+            snapshot = state(row["document_id"])
+            if _assessment(snapshot, previous, row["canary_sha256"]) != (
+                row["state_sha256"],
+                row["outcome"],
+                row["removed_count"],
+            ):
+                raise error
+            latest = row
+            if decision:
+                if (
+                    row["outcome"] != "eligible"
+                    or decision["receipt_sha256"] != row["receipt_sha256"]
+                    or decision["confirm_removals"] is not bool(row["removed_count"])
+                ):
+                    raise error
+                current = row, snapshot

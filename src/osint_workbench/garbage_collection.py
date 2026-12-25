@@ -18,7 +18,7 @@ from .contracts import Digest, Identifier, StrictModel
 from .errors import WorkbenchError
 from .evidence import ALLOCATION_LOCK, MAX_OBJECT, MAX_STORE_OBJECTS, EvidenceStore
 from .lifecycle import _authorize
-from .recovery import _history, _json, _read_envelope, _write_new
+from .recovery import _history, _json, _read_envelope, _write_new, refuse_during_capture
 from .text import digest
 
 MAX_FILES = 10_000
@@ -111,7 +111,9 @@ def plan(db, store: EvidenceStore, path: Path, *, operation_id, minimum_age_seco
     IdentifierCheck.model_validate(
         {"operation_id": operation_id, "minimum_age_seconds": minimum_age_seconds}
     )
-    with store.transaction(db, lifecycle_exclusive=True, exclusive=True) as conn:
+    with store.transaction(
+        db, lifecycle_exclusive=True, exclusive=True, before=refuse_during_capture
+    ) as conn:
         dataset, revision, refs = _state(conn)
         root = _open_root(store)
         try:
@@ -234,7 +236,9 @@ def apply(db, store: EvidenceStore, path: Path, expected_sha: str, journal: Path
     ):
         raise WorkbenchError("GC_INVALID_PLAN")
     # A plan is data, never filesystem authority outside fixed digest/shard paths.
-    with store.transaction(db, lifecycle_exclusive=True, exclusive=True) as conn:
+    with store.transaction(
+        db, lifecycle_exclusive=True, exclusive=True, before=refuse_during_capture
+    ) as conn:
         dataset, revision, refs = _state(conn)
         if (dataset, revision, digest(_json(sorted(refs)))) != (
             value.dataset_id,

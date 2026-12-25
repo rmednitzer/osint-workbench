@@ -187,9 +187,12 @@ class EvidenceStore:
                     self._local.connections = connections
 
     @contextmanager
-    def transaction(self, db, *, lifecycle_exclusive=False, exclusive=False):
+    def transaction(self, db, *, lifecycle_exclusive=False, exclusive=False, before=None):
+        """`before(conn)` may refuse, under the database lock and before store admission."""
         conn = db.connect(lifecycle_exclusive=lifecycle_exclusive)
         try:
+            if before is not None:
+                before(conn)
             with self.acceptance(conn, exclusive=exclusive):
                 yield conn
         finally:
@@ -370,6 +373,34 @@ class EvidenceStore:
         finally:
             os.unlink(temp, dir_fd=directory)
         return sha
+
+    @contextmanager
+    def fill_empty(self):
+        """Yield `add(data)` for a restore into a new, private and empty store.
+
+        `put` counts the whole store for each object. The store is empty here and
+        exclusive admission keeps every other writer out, so a running total enforces
+        the same budget. Each object is staged, synced and linked as in `put`.
+        """
+        held = getattr(self._local, "held", None)
+        if self.read_only or self.shared_group is not None or held is None or not held[2]:
+            raise WorkbenchError("EVIDENCE_ADMISSION_UNSAFE")
+        if os.listdir(self.admitted_root()):
+            raise WorkbenchError("EVIDENCE_STORE_NOT_EMPTY")
+        total = count = 0
+
+        def add(data: bytes) -> str:
+            nonlocal total, count
+            if len(data) > MAX_OBJECT:
+                raise WorkbenchError("OBJECT_TOO_LARGE")
+            total, count = total + len(data), count + 1
+            if total > self.max_bytes or count > MAX_STORE_OBJECTS:
+                raise WorkbenchError("EVIDENCE_BUDGET_EXHAUSTED")
+            sha = digest(data)
+            with self._directory(sha) as directory:
+                return self._put_admitted(data, sha, ".staging-" + uuid.uuid4().hex, directory)
+
+        yield add
 
     def require_any(self, digests):
         """Refuse a store that can supply none of these objects.

@@ -101,7 +101,7 @@ exits 0 if the reader is compatible, whatever the usage is.
 | Entry | What it shows | Command that stops past the limit |
 | --- | --- | --- |
 | `purge_rows`, `purge_metadata_bytes`, `purge_plan_bytes` | Limits of the rows that one purge deletes, not of the dataset; always unknown | `purge plan`, `purge apply` |
-| `checkpoint_rows`, `checkpoint_metadata_bytes`, `checkpoint_object_bytes`, `checkpoint_bundle_bytes` | Lower bounds; the objects are at most the whole store | `checkpoint`, `restore` |
+| `checkpoint_rows`, `checkpoint_file_bytes` | Lower bounds | `checkpoint`, `restore` |
 | `policy_revision`, `policy_rows`, `policy_bytes` | The revision is exact, the rows are a lower bound | `lifecycle export-policy`, then `checkpoint` and `purge` |
 | `gc_store_entries`, `gc_candidate_bytes`, `gc_plan_bytes`, `gc_references` | Entries are exact; candidates are at most the whole store; the references are a lower bound | `gc plan`, `gc apply` |
 | `evidence_objects`, `evidence_bytes` | Exact | New objects are refused once the count or the budget is reached |
@@ -122,16 +122,18 @@ The row sum contains these rows that the reader may count:
   visible heads and retired records, and the control row.
 
 It leaves out briefings, collection runs and their state, finished jobs, job events and
-acknowledgements, reviews, ledger attempts, domain history and released holds. The metadata
-bytes are those of visible document and chunk text. `gc_references` and the lower bound of
-`checkpoint_object_bytes` come from at most 10,001 visible snapshots, so the report cannot
-show that `gc_references` passes its limit. Collection runs grow with every tick until an
-operator [prunes them](lifecycle.md#prune-collection-run-history). So:
+acknowledgements, reviews, ledger attempts, domain history and released holds. The lower
+bound of `checkpoint_file_bytes` adds visible document and chunk text to the sizes of
+referenced objects. `gc_references` and those sizes come from at most 10,001 visible
+snapshots, so the report cannot show that `gc_references` passes its limit. Collection
+runs grow with every tick until an operator [prunes them](lifecycle.md#prune-collection-run-history). So:
 
 - `at_least` above `limit` shows that the command will refuse.
 - `used` or `at_most` within `limit` shows that this limit does not stop it.
-- A lower bound within `limit`, or `unknown`, shows nothing. A `checkpoint` receipt
-  reports the exact rows and objects, but only while checkpoint still works.
+- A lower bound within `limit`, or `unknown`, shows nothing. For the checkpoint and
+  policy limits, the operator of `OW_RECOVERY_DSN` reads the exact numbers with
+  [`checkpoint --measure`](recovery.md#ceilings). No command reports them for the purge
+  and `gc` limits yet ([backlog REC-13](implementation-backlog.md)).
 
 A count holds the shared lifecycle lock, which a hold and every other lifecycle change
 waits for. So each count has its own session and a timeout of 1 s, and no new count starts

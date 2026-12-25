@@ -22,7 +22,7 @@ from tests.test_cloud import NoEgress, completion, governed, ledger, policy, pro
 from tests.test_cloud import certificates as certificates
 from tests.test_intelligence import claim, setup
 from tests.test_recovery import destination as destination
-from tests.test_recovery import policy_arguments, published_pair
+from tests.test_recovery import legacy_bundle, policy_arguments, published_pair
 from tests.tls_fixture import tls_peer
 
 SCHEMA = intel.Proposals.model_json_schema()
@@ -485,7 +485,7 @@ def test_core9_checkpoint_attempts_adopt_unsettled(databases, destination, tmp_p
     attempt(writer, "outcome_unknown", operation="r3")
     before = ledger(roles)
     path, _ = checkpoint(roles, store, tmp_path, "core9.owcp")
-    bundle = json.loads(path.read_bytes())
+    bundle = legacy_bundle(path)
     published_pair(bundle["payload"], 9)
     assert all("settled_at" not in r for r in bundle["payload"]["tables"]["remote_operations"])
     bundle["sha256"] = recovery.digest(recovery._json(bundle["payload"]))
@@ -509,7 +509,7 @@ def test_core9_adoption_refuses_partial_settlement_columns(databases, destinatio
     writer, reader, roles, store, doc = setup(databases, tmp_path)
     attempt(writer, "outcome_unknown", operation="r4")
     path, _ = checkpoint(roles, store, tmp_path, "mixed.owcp")
-    bundle = json.loads(path.read_bytes())
+    bundle = legacy_bundle(path)
     published_pair(bundle["payload"], 9)
     bundle["payload"]["tables"]["remote_operations"][0]["settled_cost"] = "0"
     bundle["sha256"] = recovery.digest(recovery._json(bundle["payload"]))

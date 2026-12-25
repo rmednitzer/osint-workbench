@@ -213,8 +213,9 @@ def _capacity(database, store):
     visible = [counts[name] for name in (*_ROW_COUNTS, "heads") if name in counts]
     # The one row of lifecycle_control exists beside whatever else was counted.
     rows = sum(visible) + sum(policy) + 1 if visible or policy else UNKNOWN
-    metadata = total_of("document_bytes", "chunk_bytes")
-    referenced_bytes = references = staged = at_least_staged = UNKNOWN
+    # A checkpoint holds these texts, escaped, and each referenced object.
+    file_bytes = total_of("document_bytes", "chunk_bytes")
+    references = staged = at_least_staged = UNKNOWN
     if referenced is not None:
         references = len(referenced)
     total = entries = objects = at_least_entries = at_least_objects = at_least_total = UNKNOWN
@@ -226,18 +227,15 @@ def _capacity(database, store):
             entries, objects, total = at_least_entries, at_least_objects, at_least_total
             staged = at_least_staged
         if referenced is not None:
-            referenced_bytes = sum(sizes.get(sha, 0) for sha in referenced)
+            found = sum(sizes.get(sha, 0) for sha in referenced)
+            file_bytes = found + (0 if file_bytes == UNKNOWN else file_bytes)
     return {
         # The purge ceilings apply to the rows of one deletion, which the reader cannot count.
         "purge_rows": entry(record_purge.MAX_ROWS),
         "purge_metadata_bytes": entry(record_purge.MAX_METADATA),
         "purge_plan_bytes": entry(record_purge.MAX_PLAN),
         "checkpoint_rows": entry(recovery.MAX_ROWS, at_least=rows),
-        "checkpoint_metadata_bytes": entry(recovery.MAX_METADATA, at_least=metadata),
-        "checkpoint_object_bytes": entry(
-            recovery.MAX_OBJECT_BYTES, at_least=referenced_bytes, at_most=total
-        ),
-        "checkpoint_bundle_bytes": entry(recovery.MAX_BUNDLE),
+        "checkpoint_file_bytes": entry(recovery.MAX_FILE, at_least=file_bytes),
         "policy_revision": entry(lifecycle.MAX_REVISION, used=revision),
         "policy_rows": entry(lifecycle.MAX_POLICY_ROWS, at_least=policy_rows),
         "policy_bytes": entry(lifecycle.MAX_POLICY),

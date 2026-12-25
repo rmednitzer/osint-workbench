@@ -520,14 +520,19 @@ def assert_no_purged_documents(tables, policy):
     copies. A pre-purge checkpoint must not resurrect purged retained content even
     under a newer policy that would suppress its ordinary reader visibility.
     """
+    purged = purged_keys(policy)
+    if any((row["source_id"], row["external_key"]) in purged for row in tables["documents"]):
+        raise WorkbenchError("RECOVERY_PURGED_CONTENT_PRESENT")
+
+
+def purged_keys(policy):
+    """The logical items that a policy records as purged."""
     validate_policy(policy)
-    purged = {
+    return {
         (event["source_id"], event["external_key"])
         for event in policy["tables"]["lifecycle_events"]
         if event["action"] == "purge"
     }
-    if any((row["source_id"], row["external_key"]) in purged for row in tables["documents"]):
-        raise WorkbenchError("RECOVERY_PURGED_CONTENT_PRESENT")
 
 
 def export_policy(db, path):

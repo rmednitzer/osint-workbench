@@ -207,6 +207,16 @@ rows, pruning in bounded steps, pruning authority, kept evidence references and 
 every foreign key that a purge delete checks. Copy expiry, erasure and large-corpus
 checkpoints stay open.
 
+### Streamed checkpoints
+
+[ADR-0078](../adr/0078-streamed-checkpoints.md) maps to subsets of E13.
+`tests/test_checkpoint_stream.py` restores a dataset above every ceiling of format 2,
+refuses damaged and edited files, runs other commands during a capture, keeps the
+evidence budget and lowers each remaining ceiling. The Compose core test takes a small
+checkpoint in the container profile and restores it. Cross-major restore, encrypted copies,
+host loss and a dataset near the ceilings stay open, and the hosted runs do not cover this
+change yet.
+
 ## Test strata and proof limits
 
 Unit/property/parser tests establish narrow functional boundaries. Integration tests use real disposable PostgreSQL, evidence stores, job workers, actual installed adapters and HTTP fixtures. Full E2E installs built wheel/container artifacts, uses a real MCP client, real local generation/embedding/rerank models and the complete data-to-product path. Provider fixture E2E runs actual client code against a fake server; live-provider verification is separate and pending. GPU-specific claims need actual declared hardware; CPU evidence cannot prove GPU behaviour. Static/source assertions and schema success do not establish semantic quality.

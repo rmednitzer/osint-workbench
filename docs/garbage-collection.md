@@ -25,6 +25,10 @@ and identity/hash checks do not make unlink atomic against such an actor.
 The operator must select the matching database/store pair. Dataset and inode
 binding detect substitution after planning, not an initially misconfigured pair.
 
+A [checkpoint capture](recovery.md#other-work-during-a-capture) releases the lifecycle
+barrier once its snapshot exists and keeps shared store admission to its end. `gc plan`
+and `gc apply` then fail at once with `EVIDENCE_STORE_BUSY`.
+
 GC now also takes an exclusive `flock` on the opened store-root directory inode
 before its final reference capture. Current ingestion, collection (including 304
 reuse) and restore retain shared store admission through metadata commit and

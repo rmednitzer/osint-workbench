@@ -73,7 +73,7 @@ source list.
 | --- | --- | --- |
 | `OW_EVIDENCE_ROOT` | Every command in the next section with a store entry | Private content-addressed store. Producers need write access, all others read-only access |
 | `OW_EVIDENCE_READ_GID` | `import-text`, `observation record`, `collect`, `collect-api` | Optional numeric group that may read newly created objects. Unset keeps objects private |
-| `OW_EVIDENCE_MAX_BYTES` | The same four producers, and `diagnose --check-capacity` to report the budget | Total store budget, default 1 GiB. Use one value for all of them. A store also admits at most 100,000 objects |
+| `OW_EVIDENCE_MAX_BYTES` | The same four producers, `restore` for its new store, and `diagnose --check-capacity` to report the budget | Total store budget, default 1 GiB. Use one value for all of them. A store also admits at most 100,000 objects |
 | `OW_ENCODER_MANIFEST`, `OW_RERANKER_MANIFEST` | `search`, `status`, `health`, `mcp`, `briefing show` | Optional local model manifests for [hybrid retrieval](local-retrieval.md). Never selected by a client |
 | `OW_INFERENCE_LOCK` | Commands that run local inference | Path of the cooperative admission lock. The default is one file per user in `/tmp`, so independent processes of the same user share it |
 
@@ -112,7 +112,7 @@ source list.
 | `staging quarantine` | Unlink staging names | Clear [files left by killed writers](garbage-collection.md#abandoned-staging-files). Needs no database |
 | `purge plan`, `purge apply` | None | Delete [retired SQL records](retired-record-purge.md) from a reviewed plan |
 | `runs plan`, `runs apply` | None | [Prune old collection runs](lifecycle.md#prune-collection-run-history) after a preview, in bounded steps (`--after`) |
-| `checkpoint` | Read | Write a [private checkpoint](recovery.md) |
+| `checkpoint` | Read | Write a [private checkpoint](recovery.md) with `--file`, or report the use of each [ceiling](recovery.md#ceilings) with `--measure` |
 | `restore` | Creates a new root | Restore into an [empty isolated target](recovery.md) |
 | `cloud-exposure` | None | Show reserved and settled exposure per [route](cloud-routes.md) |
 | `cloud-ledger unsettled`, `cloud-ledger settle` | None | List and [settle](cloud-routes.md#settlement) remote attempts |

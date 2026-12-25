@@ -38,7 +38,13 @@ from osint_workbench.service import ReadService
 from osint_workbench.text import digest
 from osint_workbench.vector_index import VectorIndex
 from tests.test_cloud import policy, route
-from tests.test_recovery import _fixture, _input, policy_arguments, published_pair
+from tests.test_recovery import (
+    _fixture,
+    _input,
+    legacy_bundle,
+    policy_arguments,
+    published_pair,
+)
 from tests.test_recovery import destination as destination
 
 pytestmark = pytest.mark.integration
@@ -508,7 +514,7 @@ def test_restore_replays_a_hold_placed_after_retirement(context, destination, ca
     path = context["tmp"] / "older.owcp"
     sha = recovery.checkpoint(context["admin"], context["store"], path)["sha256"]
     if captured == "core-11":
-        bundle = json.loads(path.read_bytes())
+        bundle = legacy_bundle(path)
         published_pair(bundle["payload"], 11)
         sha = bundle["sha256"] = digest(recovery._json(bundle["payload"]))
         path.write_bytes(recovery._json(bundle))
@@ -984,7 +990,7 @@ def test_known_core_checkpoint_adopts_into_current_schema(
     # collector grants only. No purge event exists in this captured dataset.
     # Preserve real document/vector rows and change only the exact known
     # published migration pair for adoption.
-    bundle = json.loads(path.read_bytes())
+    bundle = legacy_bundle(path)
     published_pair(bundle["payload"], version, profile)
     bundle["sha256"] = digest(recovery._json(bundle["payload"]))
     path.write_bytes(recovery._json(bundle))
@@ -1305,6 +1311,9 @@ def test_refusals_found_outside_the_rows_of_the_target(context, fault, code):
     with pytest.raises(WorkbenchError, match=f"^{code}$"):
         plan(context, document)
     assert state(context) == before
+    if fault == "returned-content":  # A checkpoint capture has a check of its own.
+        with pytest.raises(WorkbenchError, match=f"^{code}$"):
+            recovery.checkpoint(context["admin"], context["store"], None)
 
 
 def test_whole_dataset_plan_of_an_earlier_release_replays_but_never_deletes(context):

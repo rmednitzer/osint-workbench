@@ -13,8 +13,8 @@ event; profile v3 scoped retrieval deletion, profile v4 adds exclusion deletion,
 and core v9/v10 make the retained accounting ledger readable to the purger.
 Core v16 adds indexes for purge and lets the purger delete collection runs with the
 separate [prune command](lifecycle.md#prune-collection-run-history); purge deletes none.
-Published earlier migrations are unchanged. Checkpoint format 2 and
-lifecycle-policy format 1 retain their format versions; their admitted tables and
+Published earlier migrations are unchanged. Checkpoint and lifecycle-policy format
+versions are listed with the schema pair; their admitted tables and
 event vocabulary still depend on the exact migration pair. Earlier binaries
 cannot validate that event and must not operate a dataset after adoption.
 

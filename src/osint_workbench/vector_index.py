@@ -11,7 +11,7 @@ import psycopg
 from psycopg.sql import SQL
 from psycopg.types.json import Jsonb
 
-from .database import LIFECYCLE_LOCK, Database, migrate
+from .database import LIFECYCLE_LOCK, Database, migrate, refuse_during_checkpoint
 from .errors import WorkbenchError
 from .evidence import EvidenceStore
 from .lifecycle import assert_document_visible
@@ -53,6 +53,8 @@ def migrate_retrieval(dsn):
         )
         if set(applied) != set(range(1, len(applied) + 1)) or len(applied) > len(scripts):
             raise WorkbenchError("RETRIEVAL_MIGRATION_MISMATCH")
+        if len(applied) < len(scripts):
+            refuse_during_checkpoint(conn)
         if (
             not exists
             and conn.execute("SELECT 1 FROM pg_extension WHERE extname='vector'").fetchone()

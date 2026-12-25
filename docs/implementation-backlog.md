@@ -40,50 +40,21 @@ behaviour, its observable consequence and a condition that can be checked.
 
 ## Next increments
 
-1. REC-1, step 4. Checkpoints still stop at dataset ceilings.
-2. JOB-9 and CLD-7. The chunk worker and the remote route still claim a job before they
+1. JOB-9 and CLD-7. The chunk worker and the remote route still claim a job before they
    know that it can run. [ADR-0069](adr/0069-readiness-before-claim.md) settled this for
    local enrichment.
-3. ACQ-2, ACQ-3 and ACQ-5 as one acquisition hardening change.
-4. OPS-1, SEC-2 and SEC-4. SEC-2 edits a workflow and needs its own approval.
+2. ACQ-2, ACQ-3 and ACQ-5 as one acquisition hardening change.
+3. OPS-1, SEC-2 and SEC-4. SEC-2 edits a workflow and needs its own approval.
 
 BRF-1 is an owner decision and can proceed in parallel. It blocks BRF-2, BRF-3,
 BRF-5, INF-4, RET-4 and RET-9.
 
-RET-6, RET-8, ACQ-7, JOB-7, JOB-8, CLD-2, CLD-7, REC-1 and REC-7
+RET-6, RET-8, ACQ-7, JOB-7, JOB-8, CLD-2, CLD-7 and REC-7
 are among the items that can need an additive migration. Combine compatible
 ones: every schema version needs its own recovery evidence, and existing checkpoints
 restore only into a compatible schema.
 
 ## Priority 1
-
-### REC-1: Dataset ceilings block checkpoint and, later, purge
-
-P1, L. `recovery` stops at 100,000 rows, 32 MiB of metadata, 64 MiB of objects or a
-128 MiB bundle. Policy export, orphan collection and the evidence store have ceilings as
-well. Purge reads only its target ([ADR-0077](adr/0077-closure-purge-and-run-history-pruning.md)),
-so its limits no longer apply to the dataset, and `runs plan` and `runs apply` prune old
-collection runs. What still grows without a bound or a supported way back:
-
-- The history keeps one run for each distinct raw body of each source. A feed whose bytes
-  change at every fetch keeps every run. Bounding it needs an owner decision: whether old
-  raw bodies that only collection runs name may be released.
-- Purge refuses when the lifecycle policy passes 100,000 rows, that is below 100,000
-  logical records. REC-4 covers the policy ceiling.
-- An item with more than about 1,400 one-chunk versions cannot be purged.
-- Purge reads every briefing under the exclusive lock. With 50,000 documents and 2,000
-  briefings of 50 documents, apply took 3.9 s. A preservation hold waits 5 s.
-
-`diagnose --check-capacity` reports
-[usage against the ceilings](operational-profile.md#capacity-report) with the reader
-login. For rows and bytes it knows only a lower bound, which omits collection runs, so it
-cannot warn reliably before a checkpoint ceiling. Nothing alerts.
-
-4. Stream or segment checkpoints, with an ADR (L).
-
-Done when: checkpoint and restore pass installed tests at a declared corpus and collection
-history above the current ceilings, and an operator can read the exact usage of each
-ceiling that remains.
 
 ### BRF-1: Numeric quality targets
 
@@ -147,11 +118,15 @@ scenarios that a workstream owns.
 | EVD-4 | P2, M | Every new evidence object lists and stats the whole store under one lock. A synthetic probe took about 34 ms per new object at 10,000 objects and 160 ms at 50,000. [ADR-0064](adr/0064-security-scan-control-boundaries.md) records the linear scan but no measured limit | The cost of a new object no longer grows with the object count while both budgets still hold, or a measured object limit is documented for a named profile. Concurrent writer and budget tests pass |
 | EVD-3 | P3, S | A write that finds an existing object returns without syncing its directory, so metadata can commit before another writer's directory entry is durable | The existing-object path syncs the shard and root directories before metadata commits |
 | REC-3 | P2, S | Restoring reviews or domain observations needs the schema owner or a superuser. Another login fails late with `BACKEND_UNAVAILABLE` and leaves the new object directory behind | A fixed code refuses the login before any filesystem write, with a native test |
-| REC-4 | P2, S | Ingestion and lifecycle changes are unbounded, but policy export stops at 32 MiB, 100,000 rows or revision 100,000. Past that no checkpoint is possible and nothing compacts the history | Every write that adds a policy row or revision, ingestion included, is refused at the bound with `LIFECYCLE_LIMIT_EXCEEDED`, or policy export, checkpoint and restore accept the larger history |
+| REC-4 | P2, S | Ingestion and lifecycle changes are unbounded, but policy export stops at 32 MiB, 100,000 rows or revision 100,000. Past that no checkpoint and no purge is possible and nothing compacts the history. Each logical record has a policy row, so this is below 100,000 records | Every write that adds a policy row or revision, ingestion included, is refused at the bound with `LIFECYCLE_LIMIT_EXCEEDED`, or policy export, checkpoint and restore accept the larger history |
 | REC-5 | P3, M | `purge apply` cannot replay a recorded receipt once replay admission fails. Only a full `lifecycle export-policy` or SQL still shows it. An enrichment job that a restore failed can only be acknowledged, and new work needs a new operation ID | A bounded receipt read exists. A requeue of a restored enrichment job is either refused for good, as now, or allowed after a recorded reconciliation |
 | REC-7 | P3, M | Three findings open since 2026-10-18: `document_heads` does not bind the head to its source and external ID, database lock waits other than the lifecycle and settlement locks time out without a distinct code, and `migrate` hashes decoded migration text while recovery hashes bytes | Each is fixed or accepted with a reason |
 | REC-8 | P3, M | Checkpoints are manual, unencrypted and not copied off the host. No recovery point or recovery time target is set. The minimum policy revision for a restore is an operator input, and no tool records or checks its independent custody | Scheduled, encrypted checkpoints are copied off the host. A restore drill that includes a failed restore and a restart meets recovery point and time targets that the operator accepted. An independent record holds the policy revision that a restore must reach |
 | REC-9 | P3, L | No erasure across backups, exports or provider copies, no backup expiry, no separation of documents that share a feed container, no way to locate records about a person, no adoption of older bundle formats, and no point-in-time or full-host recovery | E13, E45, E48 for recovery and deletion, one increment each. Every other listed limit is implemented with its own test or recorded as accepted with a reason. A logical suppression or an SQL purge never proves erasure of all copies |
+| REC-10 | P2, M | [Pruning](lifecycle.md#prune-collection-run-history) keeps one collection run for each distinct raw body of each source, so a feed whose bytes change at every fetch keeps every run and every body. Releasing old raw bodies that only collection runs name is an owner decision | An ADR decides, including no change, whether such bodies may be released. Either a bounded command releases them and the history of such a feed stops growing, with native tests for garbage collection, holds, purge and restore, or the growth is recorded as accepted |
+| REC-11 | P3, M | Purge refuses an item with more than about 1,400 one-chunk versions. It reads every briefing under the exclusive lifecycle lock: with 50,000 documents and 2,000 briefings of 50 documents, apply took 3.9 s, and a preservation hold waits 5 s | An item with a declared number of versions above 1,400 can be purged, and at a declared number of briefings a hold that starts during an apply succeeds, both in native tests |
+| REC-12 | P3, M | No [checkpoint ceiling](recovery.md#ceilings) was measured at its value. A restore took 104 s for 348,811 rows and 149 s for 200 documents of 1,000,000 characters with 121,200 chunks, in one transaction. One statement may run for 600 s, then the command fails with `RECOVERY_TIMEOUT`. Nothing alerts before a ceiling | A capture and a restore at a declared dataset near the ceilings meet a time and memory bound that the operator accepted, on a restore host no faster than the declared one, or the ceilings are lowered to what was measured |
+| REC-13 | P3, S | The [capacity report](operational-profile.md#capacity-report) shows `purge_rows`, `purge_metadata_bytes`, `purge_plan_bytes` and `gc_plan_bytes` as unknown, `gc_candidate_bytes` as at most the whole store, and `gc_references` as a lower bound from at most 10,001 snapshots. No command reports their exact use before it refuses; `gc plan` refuses more than 64 MiB of candidates without a number | The operator of each command reads the exact use of these limits, for a named item where the limit applies to one deletion, without writing a plan |
 
 ### Retrieval
 
@@ -160,7 +135,7 @@ scenarios that a workstream owns.
 | RET-2 | P2, M | A query over the encoder token budget, or a busy, timed-out or unavailable encoder, fails the whole hybrid search. A busy or failed reranker, or one stored document over its budget, fails every reranked search that reaches it (`encoder_process`, `rerank_process`). The labelled lexical fallback of the [retrieval profile](profiles/retrieval.md) does not exist (R31) | An ADR defines query, per-candidate and outage handling, including no change. A permitted fallback is labelled as degraded and never uses cloud, with service tests for over-budget, busy and failed inference |
 | RET-4 | P2, L | The `simple` configuration has no stemming, compound splitting, folding or Unicode normalization | An ADR compares approaches, including no change, against a frozen English, German and identifier set. The chosen approach is implemented and meets the declared targets on that set, or no change is recorded as an accepted limit. Needs BRF-1 |
 | RET-5 | P2, L | One generation holds at most 1,000 documents (`vector_index.MAX_CORPUS_DOCUMENTS`), 2,000,000 code points and 4,096 chunks per build. There is no incremental or resumable backfill, no persistent cache and no approximate index | E21 to E24 at a declared corpus above these limits: restart during backfill, atomic activation, rollback to a usable previous generation across an upgrade, isolation under source and workspace filters, frozen relevance cases, and measured recall against the exact oracle. A persistent cache binds its keys to scope and generation and is invalidated on change, or is recorded as not needed. The untyped vector column needs one partial expression index per embedding space. Pin pgvector and its iterative-scan settings in the oracle |
-| RET-8 | P2, M | No command removes superseded, failed or abandoned retrieval generations. Their members and vectors count against the checkpoint ceilings (REC-1), and those of a purged item against its purge limits | A bounded command removes inactive generations outside a declared rollback set, under lifecycle admission, with native tests for the active pointer, a running build, holds and purge |
+| RET-8 | P2, M | No command removes superseded, failed or abandoned retrieval generations. Their members and vectors count against the [checkpoint ceilings](recovery.md#ceilings), and those of a purged item against its purge limits | A bounded command removes inactive generations outside a declared rollback set, under lifecycle admission, with native tests for the active pointer, a running build, holds and purge |
 | RET-9 | P2, M | Hybrid search returns the nearest indexed documents even when none is relevant. The public diagnostic failed its unsupported-query abstention target. Needs BRF-1 and BRF-2 | An ADR chooses an answerability rule, including no change, fitted on development cases only and measured on held-out cases against the BRF-1 abstention target |
 | RET-6 | P3, M | A generation does not record the ONNX Runtime, Tokenizers library or application version that produced it | The versions are stored and a rebuild rule is documented |
 | RET-7 | P3, M | Vectors and chunk sets written before the custody and output checks were added are not requalified, and matching metadata is not evidence of who produced them. `index build` rebuilds current vectors and a new `chunk enqueue` operation verifies one document. No command checks all retained chunk sets, and a conflicting embedding registry row has no reconstruction path | One bounded command verifies the chunk sets of all visible retained documents and reports matches and conflicts. The runbook states how to rebuild vectors, including after a registry conflict |

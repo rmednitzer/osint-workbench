@@ -15,6 +15,9 @@ from .search import LEXICAL_CANDIDATES, NO_FILTERS, SearchFilters, validate_quer
 
 SCHEMA_VERSION = 16
 LIFECYCLE_LOCK = 418287408
+# Shared while a checkpoint reads its snapshot, after the lifecycle lock is released.
+# A migration that has work to do takes it exclusively and never waits for it.
+CAPTURE_LOCK = 418287409
 MIGRATIONS = (
     "schema.sql",
     "migrations/002_workflows.sql",
@@ -35,6 +38,12 @@ MIGRATIONS = (
 )
 
 
+def refuse_during_checkpoint(conn):
+    """A changed table is not safe under an older snapshot. Do not queue behind one."""
+    if not conn.execute("SELECT pg_try_advisory_xact_lock(%s)", (CAPTURE_LOCK,)).fetchone()[0]:
+        raise WorkbenchError("RECOVERY_CAPTURE_RUNNING")
+
+
 def migrate(dsn: str) -> None:
     package = files("osint_workbench")
     scripts = [package.joinpath(name) for name in MIGRATIONS]
@@ -52,6 +61,8 @@ def migrate(dsn: str) -> None:
                 scripts
             ):
                 raise WorkbenchError("UNSUPPORTED_MIGRATION_HISTORY")
+        if len(applied) < len(scripts):
+            refuse_during_checkpoint(conn)
         for version, resource in enumerate(scripts, start=1):
             script = resource.read_text()
             sha = hashlib.sha256(script.encode()).hexdigest()

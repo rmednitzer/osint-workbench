@@ -38,7 +38,12 @@ def test_malformed_policy_has_domain_error(mutation):
     assert "canary" not in repr(caught.value)
 
 
-@pytest.mark.parametrize("tables", [None, {}, {"snapshots": [None]}, {"snapshots": []}])
+CONTROL = {"lifecycle_control": [{}]}  # Present, so that each case fails for its own reason.
+
+
+@pytest.mark.parametrize(
+    "tables", [None, {}, CONTROL | {"snapshots": [None]}, CONTROL | {"snapshots": {}}]
+)
 def test_malformed_recovery_provenance_has_domain_error(tables):
     with pytest.raises(WorkbenchError, match="^INVALID_RECOVERY_BUNDLE$"):
-        recovery._provenance(tables, {})
+        recovery._inspect(recovery._Format2({"tables": tables, "objects": {}}), set())

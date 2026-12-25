@@ -17,7 +17,7 @@ from osint_workbench.database import SCHEMA_VERSION, Database
 from osint_workbench.evidence import MAX_STORE_OBJECTS, EvidenceStore
 from osint_workbench.vector_index import VectorIndex
 from osint_workbench.worker import run_once
-from tests.test_recovery import _fixture, isolated
+from tests.test_recovery import _fixture, isolated, legacy_bundle
 
 
 def test_offline_cli_never_opens_configured_application_files(tmp_path):
@@ -170,7 +170,7 @@ def test_capacity_bounds_match_a_checkpoint_of_the_same_data(
     store = EvidenceStore(tmp_path / "private-canary")
     _, retired = _capacity_fixture(writer, roles, store, encoder_bundle)
     exact = recovery.checkpoint(Database(roles["admin"]), store, tmp_path / "exact.owcp")
-    tables = json.loads((tmp_path / "exact.owcp").read_bytes())["payload"]["tables"]
+    tables = legacy_bundle(tmp_path / "exact.owcp")["payload"]["tables"]
     monkeypatch.setenv("OW_READER_DSN", roles["reader"])
     monkeypatch.setenv("OW_EVIDENCE_ROOT", str(store.root))
     monkeypatch.setenv("OW_EVIDENCE_MAX_BYTES", "1000000")
@@ -224,7 +224,6 @@ def test_capacity_bounds_match_a_checkpoint_of_the_same_data(
             "at_most": "unknown",
         }
     text = sum(len(r["body"].encode()) for r in visible + readable("chunks"))
-    assert capacity["checkpoint_metadata_bytes"]["at_least"] == text
     assert capacity["policy_revision"] == {
         "limit": lifecycle.MAX_REVISION,
         "used": 2,
@@ -258,10 +257,11 @@ def test_capacity_bounds_match_a_checkpoint_of_the_same_data(
         "at_most": "unknown",
     }
     size = sum((store.root / sha[:2] / sha).stat().st_size for sha in named)
-    assert capacity["checkpoint_object_bytes"]["at_least"] == size < total
-    assert capacity["checkpoint_object_bytes"]["at_most"] == total
+    assert size < total
+    file_bytes = capacity["checkpoint_file_bytes"]
+    assert file_bytes["at_least"] == text + size < exact["usage"]["file_bytes"]["used"]
     assert capacity["gc_candidate_bytes"]["at_most"] == total
-    assert capacity["checkpoint_bundle_bytes"]["used"] == "unknown"
+    assert file_bytes["used"] == "unknown"
 
     # Another login is refused before anything is counted; the store is still measured.
     monkeypatch.setenv("OW_READER_DSN", roles["writer"])
@@ -305,7 +305,7 @@ def test_slow_or_failing_count_loses_only_itself_and_the_deadline_holds(database
     assert missing == {*status, "assertions", "chunk_bytes"}
     assert blocked["policy_revision"]["used"] == 0
     assert blocked["checkpoint_rows"]["at_least"] == 1  # lifecycle_control alone
-    assert blocked["checkpoint_metadata_bytes"]["at_least"] == 0  # the documents
+    assert blocked["checkpoint_file_bytes"]["at_least"] == 0  # the documents
     assert blocked["gc_references"]["at_least"] == 0
     assert elapsed < 3
 

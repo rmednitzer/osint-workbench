@@ -13,8 +13,8 @@ governs which question. Requirements, proposed ADRs and the
 
 ## Current contracts
 
-Core schema **16**, retrieval profile **5**, checkpoint format **2**.
-The programme contains 77 ADRs, 58 requirements and 51 full acceptance scenarios.
+Core schema **16**, retrieval profile **5**, checkpoint format **3**.
+The programme contains 78 ADRs, 58 requirements and 51 full acceptance scenarios.
 
 - Python: the package accepts `>=3.12,<3.15`. Required tests run on Ubuntu 24.04
   with Python 3.12 and on Ubuntu 26.04 with Python 3.14. See
@@ -47,7 +47,7 @@ runbook has the full contract.
 | [Quality diagnostics](docs/local-quality.md) | Offline replay, paired comparison of two rankings, and local lexical, encoder and reranker runs on frozen cases | Public authored cases only. The one pretrained diagnostic tied with a token-overlap baseline, which is not the PostgreSQL search, and did not abstain on either unsupported query. No model is qualified |
 | [Domain records](docs/domain-observations.md) | Offline observation history with separate acceptance, an [advisory envelope](docs/advisory-records.md) and an operator [KEV projection](docs/kev-advisory-projection.md) with verified evidence | No upstream vulnerability store, applicability or prioritization. No regulatory record model. Catalogue presence does not show exposure |
 | [Governed cloud](docs/cloud-routes.md) | One explicit compatible route for extraction, deny by default, per-currency reservations, uncertain-outcome tracking, operator settlement under an accounting credential, refusal of output that repeats the active credential | Provider facts are declarations. No live provider, native adapter, streaming, batch, invoice import or correction. Never a fallback for local work |
-| [Lifecycle](docs/lifecycle.md) and [recovery](docs/recovery.md) | Retention, holds also on retired records, logical retirement, reviewed [orphan collection](docs/garbage-collection.md), [quarantine of abandoned staging files](docs/garbage-collection.md#abandoned-staging-files) and [SQL purge](docs/retired-record-purge.md) of one item, [pruning of run history](docs/lifecycle.md#prune-collection-run-history), a private checkpoint and restore into an empty target under current policy | Checkpoint stops at whole-dataset ceilings, and the [capacity report](docs/operational-profile.md#capacity-report) knows only bounds for most of them. Purge is bounded by its own item and the lifecycle policy. No erasure of backups, WAL, shared containers or external copies. No point-in-time or full-host recovery |
+| [Lifecycle](docs/lifecycle.md) and [recovery](docs/recovery.md) | Retention, holds also on retired records, logical retirement, reviewed [orphan collection](docs/garbage-collection.md), [quarantine of abandoned staging files](docs/garbage-collection.md#abandoned-staging-files) and [SQL purge](docs/retired-record-purge.md) of one item, [pruning of run history](docs/lifecycle.md#prune-collection-run-history), a streamed private checkpoint with [reported ceilings](docs/recovery.md#ceilings) and restore into an empty target under current policy | No ceiling was measured at its value, and an earlier release cannot read a new checkpoint. The [capacity report](docs/operational-profile.md#capacity-report) knows only bounds for most values. Purge is bounded by its own item and the lifecycle policy. No erasure of backups, WAL, shared containers or external copies. No point-in-time or full-host recovery |
 | [Services and health](docs/operational-profile.md) | Non-root, sandboxed systemd templates for feed and API collection, chunking, local API enrichment and health, aggregate readiness with explicit limits and a format 2 report, sanitized diagnostics with a capacity report, an offline [template comparison](docs/deployment.md#offline-template-comparison), an isolated [Compose core](docs/compose-core.md) test | Thresholds are operator choices. A source without a collector attempt is not counted as unobserved, also when its collector has never run. No dispatcher unit, monitoring or alert delivery, backup automation or acceptance on an operational host |
 | [Build evidence](docs/build-evidence.md) and [publication](docs/publication-privacy.md) | Locked and hashed builds, tests on the exact installed wheel, signed provenance for main builds with a download check, a Python [SBOM](docs/sbom.md), reviewed licence and native-file evidence, scans of source, artifacts and commit metadata | Native, operating-system and model composition is incomplete. Redistribution is not cleared. No release exists. A clean scan does not prove anonymity |
 
@@ -57,8 +57,8 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
-Application code and SQL are those of commit `8e93c1d9` (2026-12-25). Since then only
-documentation changed.
+The hosted runs below cover commit `8e93c1d9` (2026-12-25). They do not cover
+[ADR-0078](docs/adr/0078-streamed-checkpoints.md) or checkpoint format 3 yet.
 
 | Check | Commit | Run | Result |
 | --- | --- | --- | --- |
@@ -79,15 +79,11 @@ wheel and source archive locally and got the same bytes as the signed main build
 
 ## Known defects
 
-These are the priority 1 defects in shipped behaviour. The backlog states the
-consequence and the closing condition of each, and an interim procedure where one
-exists. Its workstream tables and the
-[audit](docs/testing/repository-audit-2026-12-24.md) hold further defects with a
-lower priority.
-
-| Backlog item | Effect |
-| --- | --- |
-| [REC-1](docs/implementation-backlog.md#rec-1-dataset-ceilings-block-checkpoint-and-later-purge) | Checkpoint stops working above fixed dataset sizes, and the capacity report cannot see collection history. Purge stops above the lifecycle policy limits |
+The [backlog](docs/implementation-backlog.md) records no priority 1 defect in shipped
+behaviour. Its workstream tables and the
+[audit](docs/testing/repository-audit-2026-12-24.md) hold defects with a lower priority,
+among them the limits of [purge](docs/implementation-backlog.md#evidence-store-and-recovery)
+and the run history that still grows.
 
 ## What the evidence does not show
 

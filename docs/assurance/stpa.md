@@ -1282,6 +1282,23 @@ This refines CA17 under SC1 and SC4
 | U138: CA17/T: apply a reviewed plan after a fact that it depends on changed | H4,H8; C138 bind every deleted row, the shared snapshots, the generations and the policy revision, under the exclusive lock | A briefing, job, chunk or shared snapshot arrives after the plan; unrelated work keeps the plan valid |
 | U139: CA17/P or T: prune run history that holds the last reference to a body, or a run in progress, or hold the lifecycle lock while the whole history is read | H4,H8; C139 keep the first run of each body of each source and every running run, bind a preview by digest, read a bounded number of runs in one step and grant only the purge operator | Garbage collection after a prune or a later purge deletes evidence; compare references, checkpoint and restore. Steps bounded to two runs cross sources and delete exactly the old runs |
 
+## Streamed checkpoints (2026-12-25)
+
+This refines the private recovery controls under SC3 and SC4
+([ADR-0078](../adr/0078-streamed-checkpoints.md)). Tests are in
+`tests/test_checkpoint_stream.py`.
+
+| Unsafe action | Hazard and constraint | Scenario and test |
+| --- | --- | --- |
+| U140: CA17/P: accept a truncated, extended, reordered or edited checkpoint | H4,H8; C140 check the digest of the whole file in each pass, accept one record order and exact counts, and refuse before the target is touched | Damage at each kind of boundary and in each section, with the old digest and with a new one |
+| U141: CA17/T: verify one version of the file and load another | H4,H8; C141 check the digest of the pass that loads and commit only after it matches | The open file changes a row or an object between the passes |
+| U142: CA17/P: lose an object that the snapshot references while a capture runs | H4,H8; C142 keep shared store admission to the end of the capture | Garbage collection and exclusive admission are refused during a capture |
+| U143: CA17/T: a long capture blocks a preservation hold or ingestion | H1,H8; C143 release the lifecycle lock once the snapshot exists, and let garbage collection refuse without that lock | Hold and ingestion while a capture is paused |
+| U144: CA17/P: change a table under an older snapshot, or queue behind it | H4,H8; C144 a migration with pending work refuses while a capture runs | Migration with and without pending work during a capture |
+| U145: CA17/P: publish a partial or unchecked checkpoint | H4,H8; C145 promote one new private file after fsync, and remove it on a failed check | A damaged object and a full disk leave no file |
+| U146: CA17/P: restore past the evidence budget or into a store that is in use | H6,H8; C146 check the budget before the root exists and fill only an empty root under exclusive admission | A small budget, shared admission and a filled store |
+| U147: CA7/P: report a checkpoint as possible when it is not | H6,H8; C147 take the usage from the capture itself and the limits from the constants that refuse | Measure and capture at and below each ceiling |
+
 ## AI and MCP threat list mapping (2026-12-24)
 
 This note maps existing analysis to [published list identifiers](../references.md#s9).

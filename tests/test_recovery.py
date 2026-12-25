@@ -1,5 +1,7 @@
 import asyncio
 import base64
+import hashlib
+import io
 import json
 import os
 import stat
@@ -117,7 +119,8 @@ def test_checkpoint_fresh_restore_citations_history_and_real_mcp(databases, dest
     path = tmp_path / "checkpoint.owcp"
     receipt = recovery.checkpoint(Database(roles["admin"]), store, path)
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
-    assert orphan not in json.loads(path.read_bytes())["payload"]["objects"]
+    assert receipt["sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
+    assert orphan not in legacy_bundle(path)["payload"]["objects"]
     target_store = tmp_path / "restored"
     policy_args = policy_arguments(roles, path)
     result = recovery.restore(
@@ -251,8 +254,34 @@ def published_pair(payload, core, profile=None):
                 del row[column]
 
 
+def legacy_bundle(path):
+    """The format 2 document that holds the same records as a checkpoint file.
+
+    Older releases wrote format 2. The tests read and alter checkpoints in that form,
+    with a parser of their own, so that restore still sees every published layout.
+    """
+    data = path.read_bytes()
+    if not data.startswith(b"["):
+        return json.loads(data)
+    stream = io.BytesIO(data)
+    header = json.loads(stream.readline())[1]
+    tables, objects = {}, {}
+    while line := stream.readline():
+        record = json.loads(line)
+        if record[0] == "table":
+            rows = tables[record[1]] = []
+        elif record[0] == "row":
+            rows.append(record[1])
+        elif record[0] == "object":
+            objects[record[1]] = base64.b64encode(stream.read(record[2])).decode()
+            assert stream.read(1) == b"\n"
+    payload = {**header, "format": 2, "tables": tables, "objects": objects}
+    return {"payload": payload, "sha256": digest(recovery._json(payload))}
+
+
 def _rewrite(path, change):
-    bundle = json.loads(path.read_bytes())
+    """Write the checkpoint as an altered format 2 file and return its digest."""
+    bundle = legacy_bundle(path)
     change(bundle["payload"])
     sha = digest(recovery._json(bundle["payload"]))
     bundle["sha256"] = sha

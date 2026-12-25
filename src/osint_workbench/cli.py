@@ -54,14 +54,16 @@ def _writable_store():
     gid = int(group) if group is not None else None
     if gid is not None and not 0 <= gid < 2**32 - 1:
         raise WorkbenchError("INVALID_EVIDENCE_GROUP")
+    return EvidenceStore(
+        Path(os.environ["OW_EVIDENCE_ROOT"]), shared_group=gid, max_bytes=_evidence_budget()
+    )
+
+
+def _evidence_budget():
     budget = os.environ.get("OW_EVIDENCE_MAX_BYTES")
     if budget is not None and (not budget.isascii() or not budget.isdecimal()):
         raise WorkbenchError("INVALID_EVIDENCE_BUDGET")
-    return EvidenceStore(
-        Path(os.environ["OW_EVIDENCE_ROOT"]),
-        shared_group=gid,
-        max_bytes=int(budget) if budget is not None else DEFAULT_MAX_BYTES,
-    )
+    return int(budget) if budget is not None else DEFAULT_MAX_BYTES
 
 
 def _manifest(path, model):
@@ -198,7 +200,11 @@ def main():
     sub.add_parser("migrate")
     sub.add_parser("migrate-retrieval")
     backup = sub.add_parser("checkpoint")
-    backup.add_argument("--file", type=Path, required=True)
+    target = backup.add_mutually_exclusive_group(required=True)
+    target.add_argument("--file", type=Path)
+    target.add_argument(
+        "--measure", action="store_true", help="Report usage of each ceiling and write nothing"
+    )
     recovered = sub.add_parser("restore")
     recovered.add_argument("--file", type=Path, required=True)
     recovered.add_argument("--sha256", required=True)
@@ -528,6 +534,7 @@ def main():
                 policy_path=args.policy_file,
                 policy_sha=args.policy_sha256,
                 minimum_revision=args.minimum_policy_revision,
+                max_bytes=_evidence_budget(),
             )
         elif args.command == "lifecycle":
             db = Database(_dsn("OW_LIFECYCLE_DSN"))

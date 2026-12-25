@@ -71,7 +71,7 @@ semantic review; neither credential separation nor a matching quote proves truth
 
 ## Recovery and rollback
 
-Current format-2 checkpoints retain original database provenance without exposing
+Current checkpoints retain original database provenance without exposing
 it to MCP. A restored principal name is historical data: restore neither creates
 that login nor establishes present human identity. Provision current credentials
 separately. Exact admitted older checkpoints normalize reviews to legacy authority

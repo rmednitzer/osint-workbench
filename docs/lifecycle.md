@@ -152,16 +152,18 @@ Inspect the current revision and retry export using a new filename before relyin
 on recovery. `.owpolicy` files contain private identifiers and audit actors; the
 Git ignore rule is a backstop, not a disclosure policy.
 The policy receipt hashes the sorted-key JSON payload, excluding the outer
-envelope, just like checkpoint receipts. A raw-file checksum is a separate value.
+envelope. A raw-file checksum is a separate value. A checkpoint receipt differs: it
+is the checksum of the file.
 
 Policy export is limited to 32 MiB, 100,000 policy rows and revision 100,000.
 Rows count every logical item, hold, tombstone and lifecycle event, so ingestion
 adds rows as well as lifecycle changes. Neither is refused at these limits and
 there is no compaction. Past any of them `export-policy` fails, so no policy
 covering the current state can be exported for a restore. Command receipts and
-`lifecycle inspect` report the revision, not the row count. `checkpoint` and purge
-planning have their own, lower dataset limits; see
-[recovery](recovery.md#capture-contract) and
+`lifecycle inspect` report the revision, not the row count. `checkpoint --measure`
+reports the policy rows and bytes without writing a file. `checkpoint` stops at the
+same two policy limits and has its own [ceilings](recovery.md#ceilings). Purge planning
+has lower limits for one deletion; see
 [SQL purge](retired-record-purge.md#authority-and-upgrade).
 
 ## Prune collection run history
@@ -228,7 +230,7 @@ run `migrate-retrieval` when that optional profile is installed. Core-only migra
 does not claim an old optional profile is upgraded. An unsafe reader configuration
 fails closed until the profile's grant migration completes.
 
-Checkpoint format 2 captures lifecycle state and its dataset UUID. Restore now
+A checkpoint captures lifecycle state and its dataset UUID. Restore now
 requires a separate current policy file, its trusted SHA-256 and an independently
 retained minimum revision. It checks dataset identity, revision/history consistency,
 preserved holds and monotonic tombstones before inserting anything. The policy's
@@ -245,11 +247,12 @@ an explicit operational dependency, not a freshness guarantee supplied by a hash
 Format-1 checkpoints and schema-v3/profile-v1 pairs are explicitly rejected by the
 new restore command. They remain readable with the previous tool revision in a
 fresh isolated installation. Keep that binary/source and migration pair until
-format-2 recovery is verified. Do not reconnect a legacy restore to consumers:
-upgrading it alone invents a new dataset UUID and cannot establish the current
-lifecycle policy of an existing dataset. Automated legacy adoption/reconciliation
-is not implemented. If current format-2 recovery is unavailable, preserve the
-legacy pair and resolve dataset/policy lineage explicitly before serving it.
+recovery with the current release is verified. Do not reconnect a legacy restore to
+consumers: upgrading it alone invents a new dataset UUID and cannot establish the
+current lifecycle policy of an existing dataset. Automated legacy
+adoption/reconciliation is not implemented. If recovery with the current release is
+unavailable, preserve the legacy pair and resolve dataset/policy lineage explicitly
+before serving it.
 
 Exact supported core-v4 through core-v15 format-2 history adoption is validated by
 the current recovery command against its listed core/profile pairs. Core-only
