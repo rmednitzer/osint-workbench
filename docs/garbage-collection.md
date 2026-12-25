@@ -97,56 +97,132 @@ These are whole-plan limits, not batch sizes:
 
 A writer that is killed while storing an object (out of memory, unit timeout, power
 loss) can leave a `.staging-<32 hex>` file in a two-hex shard directory. Until it
-is handled, every new object fails with `EVIDENCE_BUDGET_UNAVAILABLE` and `gc plan`
-fails with `GC_UNEXPECTED_ENTRY`. Storing bytes that already exist still works. No
-command removes these files.
+is cleared, every new object fails with `EVIDENCE_BUDGET_UNAVAILABLE` and `gc plan`
+fails with `GC_UNEXPECTED_ENTRY` or `GC_UNSAFE_OBJECT`. Storing bytes that already
+exist still works.
 
-This is a manual change to private evidence. First stop every process that writes
-to the store: `collect`, `collect-api`, `import-text`, `observation record`, their
-timers, and any `restore` or `gc` run. A running writer's staging file looks the
-same as an abandoned one. Work as the account that owns the store.
+Run the command as the account that owns the store, with `OW_EVIDENCE_ROOT` set. It
+needs no database. Choose a new journal directory outside the store. Its parent must
+exist, be a directory and not a symbolic link, and be private and durable:
 
-1. List the entries with link count, inode and type:
+```sh
+osint-workbench staging quarantine --journal private/staging-journal
+```
 
-   ```sh
-   find "$OW_EVIDENCE_ROOT" -mindepth 2 -maxdepth 2 -name '.staging-*' -printf '%n %i %y %p\n'
-   ```
+For the supervised deployment, the store belongs to the `osint-workbench` account, which
+has no home, and `/var/lib/osint-workbench` belongs to root. Create a private parent for
+the journals once, then run the command as that account:
 
-   Continue only with regular files (type `f`) named `.staging-` plus 32 hex digits.
-2. For each entry with **link count 2**, check which other name shares its inode.
-   Set `ENTRY` to the listed path and `INODE` to its inode number:
+```sh
+sudo install -d -o osint-workbench -g osint-workbench -m 0700 \
+  /var/lib/osint-workbench/staging-journals
+# No database credential. Runs as the store owner.
+sudo -u osint-workbench env OW_EVIDENCE_ROOT=/var/lib/osint-workbench/evidence \
+  /opt/osint-workbench/venv/bin/osint-workbench staging quarantine \
+  --journal /var/lib/osint-workbench/staging-journals/journal-001
+```
 
-   ```sh
-   find "$(dirname "$ENTRY")" -maxdepth 1 -inum "$INODE"
-   ```
+Services may be running and idle, or stopped. The command takes exclusive store
+admission, which every writer holds in shared form while its staging file exists. A live
+writer therefore keeps its file, and the command fails with `EVIDENCE_STORE_BUSY` after
+5 s. Run it again after that writer ends. Stop binaries that predate
+[store admission](adr/0033-durable-store-admission.md) and any other program that writes
+into the store first.
 
-   The output must be exactly `$ENTRY` and one 64-hex object. Then remove only the
-   staging name. The object keeps its content.
+- A file with one link is copied into the journal and then removed from the store. The
+  journal keeps the bytes as `<shard>.staging-<32 hex>`.
+- A file that shares its inode with one object in the same shard loses only the staging
+  name. The object keeps its content.
+- No object is changed or removed, and no permission or owner is changed.
 
-   ```sh
-   unlink "$ENTRY"
-   ```
+The output has counts: `unlinked`, `quarantined`, `quarantined_bytes`, `refused` and
+`remaining`. It contains no path. `status` is `completed` with exit status 0, or
+`incomplete` with exit status 1. `remaining` counts safe staging files beyond the limit
+of 1,000 per run; run again with a new journal. Then make a new GC plan if you need one.
 
-   Do not move this name aside on the same filesystem: the object would keep link
-   count 2 and GC would fail with `GC_UNSAFE_OBJECT`.
-3. For each entry with **link count 1**, move it to a private directory outside the
-   store. Set `QUARANTINE` to that directory, which must already exist:
+After a crash or an error, run the same command with the same journal. It continues from
+the recorded intent. A journal with a completion receipt only reports again. If the
+command reports `STAGING_JOURNAL_INCOMPLETE`, the earlier run stopped before it changed
+anything: use a new journal directory.
 
-   ```sh
-   mv -n -- "$ENTRY" "${QUARANTINE:?}"/
-   ```
+### Keep the journal until a checkpoint succeeds
 
-4. Stop and preserve the store if anything else appears: another link count, a
-   second name that is not a 64-hex object in the same shard, or another file type.
-   **Never move, edit or remove a 64-hex object by hand.**
-5. Verify. This must print nothing:
+A quarantined file can hold the only copy of bytes that the database references: a
+writer can accept an object before its directory entry is durable
+([EVD-3](implementation-backlog.md#evidence-store-and-recovery)), and a power loss
+can then keep the staging name and lose the object name. A successful
+[checkpoint](recovery.md) reads every referenced object. Keep the journal until one
+succeeds, then remove it under your retention rules. It is private data.
 
-   ```sh
-   find "$OW_EVIDENCE_ROOT" -mindepth 2 -maxdepth 2 \( -name '.staging-*' -o -links +1 \)
-   ```
+If a checkpoint fails with `EVIDENCE_UNAVAILABLE`, find out whether the journal holds a
+missing object. The `sha256` of each entry in `intent.json` is the name that its bytes
+have as an object:
 
-Restart the producers, and make a new GC plan if you need one. Handle quarantined
-files as private data.
+```sh
+sudo -u osint-workbench env OW_EVIDENCE_ROOT=/var/lib/osint-workbench/evidence \
+  JOURNAL=/var/lib/osint-workbench/staging-journals/journal-001 bash -c '
+    jq -r ".payload.entries[] | select(.action == \"quarantine\") | .sha256" \
+      "$JOURNAL/intent.json" |
+      while read -r sha; do
+        test -e "$OW_EVIDENCE_ROOT/${sha:0:2}/$sha" || echo "$sha"
+      done'
+```
+
+For another store, use its two paths and leave out `sudo -u osint-workbench`.
+
+A digest in the output is not an object in the store. It is a loss only if the database
+references it. No supported command puts quarantined bytes back, and nobody may create
+or edit a 64-hex object by hand. Keep the journal and the store as they are and treat
+this as the open item EVD-3.
+
+| Code | Meaning |
+| --- | --- |
+| `STAGING_STORE_OWNER_REQUIRED` | The account does not own the store root |
+| `STAGING_JOURNAL_INSIDE_STORE` | Choose a journal path outside the store |
+| `STAGING_JOURNAL_UNSAFE` | The journal is not a directory of this account with permissions 0700. Use a new journal path |
+| `STAGING_JOURNAL_PARENT_UNSAFE` | The parent of the journal is missing, a symbolic link or not reachable. Name a real directory |
+| `STAGING_JOURNAL_WRITE_FAILED` | The journal filesystem is full, read-only or refuses the account. Fix it and run again with the same journal. After `STAGING_JOURNAL_INCOMPLETE`, use a new one |
+| `STAGING_JOURNAL_MISMATCH` | The journal belongs to another command, such as `gc apply`, or its content changed. Check the path. Preserve a changed journal and investigate |
+| `STAGING_STORE_CHANGED`, `STAGING_ENTRY_CHANGED` | The store or a file differs from the recorded intent. Preserve both and investigate |
+| `STAGING_LIMIT_EXCEEDED` | More directory entries than a store can hold |
+
+### When the command refuses an entry
+
+`refused` counts entries that no writer of this application can have left. They stay
+untouched and keep blocking new evidence or garbage collection.
+
+| Code | Entry |
+| --- | --- |
+| `STAGING_UNEXPECTED_TYPE` | Symbolic link, directory or special file where a file or shard belongs |
+| `STAGING_UNEXPECTED_NAME` | Name that is neither a shard, an object nor a staging file |
+| `STAGING_UNEXPECTED_OWNER` | Staging file, shard or `.allocation-lock` owned by another account |
+| `STAGING_UNEXPECTED_MODE` | Staging file with a mode bit outside 0640, shard without owner read, write and search, or `.allocation-lock` without mode 0600 |
+| `STAGING_UNREADABLE` | Staging file that its owner may not read |
+| `STAGING_UNEXPECTED_LINK` | Hard link that does not join one staging file to one object in its shard, or a second link to `.allocation-lock` |
+| `STAGING_OBJECT_MISMATCH` | The linked object does not match its name |
+| `STAGING_UNEXPECTED_SIZE`, `STAGING_CROSS_DEVICE` | Staging file larger than an object or on another filesystem, or `.allocation-lock` with content |
+
+Stop every writer and keep the store as it is until you know where the entry came from.
+The following lists every entry that is not a well-formed shard, object or lock file,
+with type, link count, inode, owner, mode, size and path. It includes all staging files,
+also those that the command accepts. For the supervised deployment:
+
+```sh
+sudo -u osint-workbench env -C /var/lib/osint-workbench/evidence \
+  find . -mindepth 1 -regextype posix-extended \
+  ! \( -type d -regex '\./[0-9a-f]{2}' -user osint-workbench -perm -700 \) \
+  ! \( -type f -regex '\./([0-9a-f]{2})/\1[0-9a-f]{62}' -links 1 \) \
+  ! \( -type f -path ./.allocation-lock -user osint-workbench -perm 600 -empty -links 1 \) \
+  -printf '%y %n %i %u %m %s %p\n'
+```
+
+For another store, change the directory and the two owner names. An entry on another
+filesystem needs `stat -c '%d %n'` to show.
+
+A foreign entry that you understand can be moved to a private directory outside the
+store with `mv -n`. **Never move, edit or remove a 64-hex object by hand**, and never
+change permissions only to make the command accept a file. Then run the command again
+with a new journal.
 
 ## Failure and recovery
 
@@ -170,6 +246,6 @@ already irreversible and do not affect retained database evidence.
 Never remove journals merely because an invocation failed. A completion receipt
 is historical evidence of the checked operation, not a continuous absence monitor.
 The separate [SQL purge](retired-record-purge.md) removes eligible retired records;
-it does not extend GC authority. All-copy erasure, backup expiry, automated staging-file
-recovery, distributed coordination,
-physical storage sanitization and automatic scheduling remain outstanding.
+it does not extend GC authority. All-copy erasure, backup expiry, automatic staging-file
+recovery, distributed coordination, physical storage sanitization and automatic
+scheduling remain outstanding.

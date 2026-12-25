@@ -1231,6 +1231,21 @@ keep their joined words.
 
 Phrases that hold an identifier and other words still need positions and can miss.
 
+## Abandoned staging files (ADR-0073)
+
+This refines CA8 for the evidence store under SC2 and C8.
+
+| UCA | Contextual unsafe control action | Hazard / constraint | Scenario and verification |
+| --- | --- | --- | --- |
+| U128 | CA8/P: remove a staging file while its writer is alive | H2; C128 change staging names only under exclusive store admission | An operator clears the store while a slow collector writes, and the run fails or commits without its object; `tests/test_staging_quarantine.py`: command against a live writer, then killed |
+| U129 | CA8/P: clear a name that is not what a writer leaves, or lose the only copy of its bytes | H2,H4; C129 handle only writer-shaped staging files and their one object, copy unlinked bytes into the journal, and leave and report everything else | A symbolic link, a foreign hard link or an edited journal directs the command at an object; a power loss keeps the staging name and loses the object name; same file: refused entries, changed journal and moved object |
+| U130 | CA8/T: stop between two steps without a record that a second start can follow | H2; C130 make the intent durable before the first change and let a second start continue from it | The process is killed after the copy or the unlink, and the next run cannot tell what happened to the file; same file: kills before and after every step |
+
+The proof of abandonment depends on every writer taking store admission on a local Linux
+filesystem. A writer that bypasses it is outside this analysis. The
+[capacity report](../operational-profile.md#capacity-report) counts staging files, but
+only when an operator runs it. Nothing alerts.
+
 ## Job repair and health counts (ADR-0074)
 
 [ADR-0074](../adr/0074-job-repair.md) refines CA10 (claim a job) and adds operator

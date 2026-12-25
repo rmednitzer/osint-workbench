@@ -40,14 +40,13 @@ behaviour, its observable consequence and a condition that can be checked.
 
 ## Next increments
 
-1. EVD-1. One killed writer stops all new evidence.
-2. REC-1, steps 2 and 3. Purge inventories only its target, and collection history gets a
+1. REC-1, steps 2 and 3. Purge inventories only its target, and collection history gets a
    bound.
-3. JOB-9 and CLD-7. The chunk worker and the remote route still claim a job before they
+2. JOB-9 and CLD-7. The chunk worker and the remote route still claim a job before they
    know that it can run. [ADR-0069](adr/0069-readiness-before-claim.md) settled this for
    local enrichment.
-4. ACQ-2, ACQ-3 and ACQ-5 as one acquisition hardening change.
-5. OPS-1, SEC-2 and SEC-4. SEC-2 edits a workflow and needs its own approval.
+3. ACQ-2, ACQ-3 and ACQ-5 as one acquisition hardening change.
+4. OPS-1, SEC-2 and SEC-4. SEC-2 edits a workflow and needs its own approval.
 
 BRF-1 is an owner decision and can proceed in parallel. It blocks BRF-2, BRF-3,
 BRF-5, INF-4, RET-4 and RET-9.
@@ -58,17 +57,6 @@ ones: every schema version needs its own recovery evidence, and existing checkpo
 restore only into a compatible schema.
 
 ## Priority 1
-
-### EVD-1: One abandoned staging file stops new evidence
-
-P1, M. A process killed inside `EvidenceStore._put_admitted` can leave a `.staging-`
-file. `EvidenceStore._allocation` and `garbage_collection.plan` refuse a store that
-contains one, so every new object and every garbage collection plan fails. Only a
-[manual procedure](garbage-collection.md#abandoned-staging-files) exists.
-
-Done when: a journaled command under exclusive admission removes or quarantines
-only abandoned staging names, and killed-writer tests before and after the link
-show that writes and garbage collection resume.
 
 ### REC-1: Whole-dataset ceilings block purge and checkpoint
 

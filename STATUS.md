@@ -47,7 +47,7 @@ runbook has the full contract.
 | [Quality diagnostics](docs/local-quality.md) | Offline replay, paired comparison of two rankings, and local lexical, encoder and reranker runs on frozen cases | Public authored cases only. The one pretrained diagnostic tied with a token-overlap baseline, which is not the PostgreSQL search, and did not abstain on either unsupported query. No model is qualified |
 | [Domain records](docs/domain-observations.md) | Offline observation history with separate acceptance, an [advisory envelope](docs/advisory-records.md) and an operator [KEV projection](docs/kev-advisory-projection.md) with verified evidence | No upstream vulnerability store, applicability or prioritization. No regulatory record model. Catalogue presence does not show exposure |
 | [Governed cloud](docs/cloud-routes.md) | One explicit compatible route for extraction, deny by default, per-currency reservations, uncertain-outcome tracking, operator settlement under an accounting credential, refusal of output that repeats the active credential | Provider facts are declarations. No live provider, native adapter, streaming, batch, invoice import or correction. Never a fallback for local work |
-| [Lifecycle](docs/lifecycle.md) and [recovery](docs/recovery.md) | Retention, holds also on retired records, logical retirement, reviewed [orphan collection](docs/garbage-collection.md) and [SQL purge](docs/retired-record-purge.md), a private checkpoint and restore into an empty target under current policy | Purge and checkpoint stop at whole-dataset ceilings, and the [capacity report](docs/operational-profile.md#capacity-report) knows only bounds for most of them. No erasure of backups, WAL, shared containers or external copies. No point-in-time or full-host recovery |
+| [Lifecycle](docs/lifecycle.md) and [recovery](docs/recovery.md) | Retention, holds also on retired records, logical retirement, reviewed [orphan collection](docs/garbage-collection.md), [quarantine of abandoned staging files](docs/garbage-collection.md#abandoned-staging-files) and [SQL purge](docs/retired-record-purge.md), a private checkpoint and restore into an empty target under current policy | Purge and checkpoint stop at whole-dataset ceilings, and the [capacity report](docs/operational-profile.md#capacity-report) knows only bounds for most of them. No erasure of backups, WAL, shared containers or external copies. No point-in-time or full-host recovery |
 | [Services and health](docs/operational-profile.md) | Non-root, sandboxed systemd templates for feed and API collection, chunking, local API enrichment and health, aggregate readiness with explicit limits and a format 2 report, sanitized diagnostics with a capacity report, an offline [template comparison](docs/deployment.md#offline-template-comparison), an isolated [Compose core](docs/compose-core.md) test | Thresholds are operator choices. A source without a collector attempt is not counted as unobserved, also when its collector has never run. No dispatcher unit, monitoring or alert delivery, backup automation or acceptance on an operational host |
 | [Build evidence](docs/build-evidence.md) and [publication](docs/publication-privacy.md) | Locked and hashed builds, tests on the exact installed wheel, signed provenance for main builds with a download check, a Python [SBOM](docs/sbom.md), reviewed licence and native-file evidence, scans of source, artifacts and commit metadata | Native, operating-system and model composition is incomplete. Redistribution is not cleared. No release exists. A clean scan does not prove anonymity |
 
@@ -65,7 +65,7 @@ schema 16 yet.
 | --- | --- | --- | --- |
 | Foundation: installed-wheel suite, Compose core and dependency audit | `87e801b0` | 51752006966 | Passed on the first attempt. 2,066 tests passed on each required platform, none skipped |
 | Disposable service acceptance under systemd | `87e801b0`, core schema 15 | 51752010372 | Passed on both platforms on the first attempt |
-| Signing, download check and CodeQL default setup | `bac6dafb` | 51722529009, 51722527524 | Passed on `main`. They cover the code before [ADR-0070](docs/adr/0070-text-storage-limits.md), which changed eight modules and added core migration 15 |
+| Signing, download check and CodeQL default setup | `0a73d756` | 51759724795, 51759725048 | Passed on `main`. The commit differs from `87e801b0` only in documents |
 
 The [receipt](docs/testing/text-storage-acceptance-2026-12-25.json) holds the facts of
 these runs. The first two were started by hand on the development branch. It also holds
@@ -89,7 +89,6 @@ lower priority.
 
 | Backlog item | Effect |
 | --- | --- |
-| [EVD-1](docs/implementation-backlog.md#evd-1-one-abandoned-staging-file-stops-new-evidence) | A staging file left by a killed writer blocks new evidence and orphan collection |
 | [REC-1](docs/implementation-backlog.md#rec-1-whole-dataset-ceilings-block-purge-and-checkpoint) | Purge and checkpoint stop working above fixed dataset sizes. Collection history counts towards them, and the capacity report cannot see it |
 
 ## What the evidence does not show

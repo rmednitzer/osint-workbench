@@ -64,7 +64,8 @@ fails with `BACKEND_UNAVAILABLE` when it claims matching work. See
 [runtime capabilities](operational-profile.md#runtime-capabilities-and-evidence-allocation).
 
 These commands open no database: `diagnose` without a check option, every
-`evaluate` mode, `enrich reconcile`, and `collect` with an empty source list.
+`evaluate` mode, `enrich reconcile`, `staging quarantine`, and `collect` with an empty
+source list.
 
 ## Evidence store and model variables
 
@@ -72,7 +73,7 @@ These commands open no database: `diagnose` without a check option, every
 | --- | --- | --- |
 | `OW_EVIDENCE_ROOT` | Every command in the next section with a store entry | Private content-addressed store. Producers need write access, all others read-only access |
 | `OW_EVIDENCE_READ_GID` | `import-text`, `observation record`, `collect`, `collect-api` | Optional numeric group that may read newly created objects. Unset keeps objects private |
-| `OW_EVIDENCE_MAX_BYTES` | The same four producers | Total store budget, default 1 GiB. Use one value for all producers of a store. A store also admits at most 100,000 objects |
+| `OW_EVIDENCE_MAX_BYTES` | The same four producers, and `diagnose --check-capacity` to report the budget | Total store budget, default 1 GiB. Use one value for all of them. A store also admits at most 100,000 objects |
 | `OW_ENCODER_MANIFEST`, `OW_RERANKER_MANIFEST` | `search`, `status`, `health`, `mcp`, `briefing show` | Optional local model manifests for [hybrid retrieval](local-retrieval.md). Never selected by a client |
 | `OW_INFERENCE_LOCK` | Commands that run local inference | Path of the cooperative admission lock. The default is one file per user in `/tmp`, so independent processes of the same user share it |
 
@@ -104,10 +105,11 @@ These commands open no database: `diagnose` without a check option, every
 | `advisory` | Read | Project one [stored KEV record](kev-advisory-projection.md) |
 | `search`, `status`, `mcp` | Read | [Bounded reads](mcp-read-contract.md). `status` prints the same aggregate as the `pipeline_status` tool |
 | `health` | Read | [Aggregate readiness](operational-profile.md#aggregate-health) against explicit limits |
-| `diagnose` | None | [Sanitized runtime report](operational-profile.md#sanitized-runtime-diagnostics) and [capacity report](operational-profile.md#capacity-report) |
+| `diagnose` | Names and sizes with `--check-capacity` | [Sanitized runtime report](operational-profile.md#sanitized-runtime-diagnostics) and [capacity report](operational-profile.md#capacity-report) |
 | `evaluate replay`, `evaluate compare`, `evaluate local` | None | [Offline ranking diagnostics](local-quality.md) |
 | `lifecycle` | None | [Retention, holds, retirement and policy export](lifecycle.md) |
 | `gc plan`, `gc apply` | Read and unlink | Remove [unreferenced objects](garbage-collection.md) from a reviewed plan |
+| `staging quarantine` | Unlink staging names | Clear [files left by killed writers](garbage-collection.md#abandoned-staging-files). Needs no database |
 | `purge plan`, `purge apply` | None | Delete [retired SQL records](retired-record-purge.md) from a reviewed plan |
 | `checkpoint` | Read | Write a [private checkpoint](recovery.md) |
 | `restore` | Creates a new root | Restore into an [empty isolated target](recovery.md) |

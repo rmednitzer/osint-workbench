@@ -219,6 +219,9 @@ def main():
     gc.add_argument("--minimum-age-seconds", type=int, default=86400)
     gc.add_argument("--sha256")
     gc.add_argument("--journal", type=Path)
+    staging = sub.add_parser("staging", help="Clear staging files that killed writers left")
+    staging.add_argument("action", choices=["quarantine"])
+    staging.add_argument("--journal", type=Path, required=True)
     life = sub.add_parser("lifecycle")
     life.add_argument(
         "action", choices=["inspect", "retention", "hold", "release", "retire", "export-policy"]
@@ -487,6 +490,14 @@ def main():
                 if args.sha256 is None or args.journal is None:
                     raise WorkbenchError("GC_PLAN_DIGEST_AND_JOURNAL_REQUIRED")
                 value = garbage_collection.apply(db, store, args.file, args.sha256, args.journal)
+        elif args.command == "staging":
+            value = garbage_collection.quarantine_staging(
+                EvidenceStore(Path(os.environ["OW_EVIDENCE_ROOT"]), read_only=True), args.journal
+            )
+            print(json.dumps(value))
+            if value["status"] != "completed":
+                raise SystemExit(1)
+            return
         elif args.command == "checkpoint":
             value = recovery.checkpoint(
                 Database(_dsn("OW_RECOVERY_DSN")),

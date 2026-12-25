@@ -403,11 +403,12 @@ The default is a finite 1 GiB library safety bound, not an operational capacity
 recommendation. A store also admits at most 100000 objects. Exact deduplication
 continues at either limit. New bytes that exceed the byte budget fail with
 `EVIDENCE_BUDGET_EXHAUSTED`. A store that already holds 100000 objects refuses
-new bytes with `EVIDENCE_BUDGET_UNAVAILABLE`. Unknown files or
-[abandoned staging files](garbage-collection.md#abandoned-staging-files) cause the
-same code, so count the objects before starting a custody or integrity
-investigation. Inspect retention and capacity; never delete referenced evidence
-merely to clear the alarm. Orphan collection cannot plan a store with more than
+new bytes with `EVIDENCE_BUDGET_UNAVAILABLE`. Unknown files and abandoned staging
+files cause the same code. Run
+[`staging quarantine`](garbage-collection.md#abandoned-staging-files) first: it clears
+what a killed writer left and reports other entries. If it reports none, count the
+objects before starting a custody or integrity investigation. Inspect retention and
+capacity; never delete referenced evidence merely to clear the alarm. Orphan collection cannot plan a store with more than
 10000 directory entries, so it does not help near the object limit. Each new object
 also lists the whole store under one lock. In a synthetic probe on four cores that
 took about 34 ms at 10000 objects and 160 ms at 50000. The private

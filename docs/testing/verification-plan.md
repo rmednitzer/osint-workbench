@@ -178,6 +178,9 @@ checkpoints. A repair under an installed unit and a real remote provider stay op
 [ADR-0072](../adr/0072-identifier-search.md) maps to subsets of E04 and E13.
 `tests/test_search_rules.py` covers identifier and documented lexical rules with the
 reader login, the token-budget refusals and the upgrade from core 15.
+[ADR-0073](../adr/0073-staging-file-quarantine.md) maps to subsets of E06: a writer
+killed before and after the object link, and the quarantine command killed around each
+of its steps. It does not cover power loss.
 
 ## Test strata and proof limits
 
