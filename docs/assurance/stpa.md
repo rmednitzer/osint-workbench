@@ -1314,6 +1314,12 @@ refusal in C150 is implemented. Until all are, no model is adopted.
 
 None in 150 shows a rate below 1.98% if documents are independent. It does not show zero.
 
+## Remote dispatch admission (2026-12-27)
+
+| Unsafe action | Hazard and constraint | Scenario and state |
+| --- | --- | --- |
+| U152: CA13 releases a job after a possible send or exhausts attempts before dispatch | H3, H9. C152 requires a committed fence before writing and durable proof of no send before reporting a block | [ADR-0080](../adr/0080-remote-job-admission.md). The dispatcher test in `tests/test_cloud.py` observes the job from a second session. A late connection error retains exposure. An operator must resolve an indefinite block |
+
 ## AI and MCP threat list mapping (2026-12-24)
 
 This note maps existing analysis to [published list identifiers](../references.md#s9).

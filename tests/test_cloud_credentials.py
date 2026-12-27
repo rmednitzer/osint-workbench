@@ -213,7 +213,7 @@ def test_managed_reference_denial_persisted_in_real_ledger(databases, tmp_path, 
 
     monkeypatch.setattr(cloud, "post_json", forbidden)
     result = intel.enrich_once(writer, store, generator)
-    assert result["error"] == "REMOTE_CREDENTIAL_UNAVAILABLE"
+    assert result == {"status": "blocked", "error": "REMOTE_CREDENTIAL_UNAVAILABLE"}
     (record,) = ledger(roles)
     assert record["status"] == "denied"
     assert record["reason"] == "CREDENTIAL_UNAVAILABLE"

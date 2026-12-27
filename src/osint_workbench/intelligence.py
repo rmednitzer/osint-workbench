@@ -10,7 +10,7 @@ from psycopg.sql import SQL
 from psycopg.types.json import Jsonb
 from pydantic import Field, ValidationError, model_validator
 
-from .cloud import GovernedGenerator
+from .cloud import GovernedGenerator, RouteBlocked
 from .contracts import Digest, Identifier, StrictModel
 from .database import Database
 from .errors import NotSubmittedError, WorkbenchError
@@ -174,12 +174,25 @@ def enrich_once(db: Database, store: EvidenceStore, generator: Generator):
             except WorkbenchError as exc:
                 return {"status": "blocked", "error": exc.code}
         read_by = time.monotonic() + READ_SECONDS
-        job = jobs.claim(
-            kinds=kinds, lease_seconds=min(3600, generator.manifest.timeout_seconds + 120)
+        # A separate ledger connection commits reservations independently of this row lock.
+        claim = (
+            held.enter_context(db.connect()) if isinstance(generator, GovernedGenerator) else None
         )
+        lease = min(3600, generator.manifest.timeout_seconds + 120)
+        if claim is not None:
+            # Even a suspended dispatcher must eventually lose its provisional row lock.
+            # PostgreSQL reports this setting in milliseconds. Keep any tighter limit.
+            claim.execute(
+                """SELECT set_config('transaction_timeout', %s, true) FROM pg_settings
+                   WHERE name='transaction_timeout' AND (setting='0' OR setting::int > %s)""",
+                (f"{lease}s", lease * 1000),
+            )
+        job = jobs.claim(kinds=kinds, lease_seconds=lease, transaction=claim)
         if job is None:
             return {"status": "idle"}
-        return _process(db, store, generator, jobs, job, generate, held, read_by, local=local)
+        return _process(
+            db, store, generator, jobs, job, generate, held, read_by, local=local, claim=claim
+        )
 
 
 # Local work that lost a race with maintenance is safe to repeat. Remote dispatch
@@ -187,7 +200,7 @@ def enrich_once(db: Database, store: EvidenceStore, generator: Generator):
 _LOCAL_RETRY = {"LIFECYCLE_BUSY", "EVIDENCE_STORE_BUSY"}
 
 
-def _process(db, store, generator, jobs, job, generate, held, read_by, *, local):
+def _process(db, store, generator, jobs, job, generate, held, read_by, *, local, claim):
     try:
         payload = EnrichmentInput.model_validate(job["payload"])
         if payload.generator_id != generator.manifest.identity():
@@ -227,6 +240,13 @@ def _process(db, store, generator, jobs, job, generate, held, read_by, *, local)
                     "task": "structured_extraction",
                     "data_class": payload.data_class,
                 }
+            if claim is not None:
+
+                def commit_claim():
+                    jobs.locked(claim, job["job_id"], job["fence"])
+                    claim.commit()
+
+                arguments["before_send"] = commit_claim
             if local and time.monotonic() > read_by:
                 raise NotSubmittedError("FETCH_DEADLINE")  # The lease must outlast a request.
             result = generate(prompt, Proposals.model_json_schema(), **arguments)
@@ -315,6 +335,9 @@ def _process(db, store, generator, jobs, job, generate, held, read_by, *, local)
             "proposals": len(validated),
         }
     except Exception as exc:
+        if claim is not None and isinstance(exc, RouteBlocked):
+            claim.rollback()
+            return {"status": "blocked", "error": exc.code}
         held.close()
         code = (
             exc.code

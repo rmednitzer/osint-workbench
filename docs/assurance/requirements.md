@@ -150,3 +150,4 @@ show that any requirement is met.
 | [ADR-0077](../adr/0077-closure-purge-and-run-history-pruning.md) | R54 | Purge of one item without a dataset ceiling, operator pruning of run history |
 | [ADR-0078](../adr/0078-streamed-checkpoints.md) | R14, R49, R50 | Streamed checkpoint and restore, reported ceilings, other work during a capture |
 | [ADR-0079](../adr/0079-numbers-in-the-quotation.md) | R11, R32 | Numbers and identifiers of a claim must be whole tokens of its quotation |
+| [ADR-0080](../adr/0080-remote-job-admission.md) | R34, R43, R46 | Preserve job attempts on proven pre-send blocks and retain exposure after a possible write |

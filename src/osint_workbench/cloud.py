@@ -561,6 +561,19 @@ def _receipt(row):
     }
 
 
+class RouteBlocked(WorkbenchError):
+    """The ledger durably denied or released work before submission."""
+
+
+_BLOCKING_DENIALS = {
+    "CREDENTIAL_MISSING",
+    "CREDENTIAL_INVALID",
+    "CREDENTIAL_UNAVAILABLE",
+    "CREDENTIAL_UNSAFE",
+    "BUDGET_EXHAUSTED",
+}
+
+
 class _NotSent(Exception):
     """The request provably never left: policy, DNS, TCP or TLS setup failed."""
 
@@ -569,7 +582,38 @@ class _NotSent(Exception):
         self.code = code
 
 
-def post_json(url, body: bytes, headers, deadline, max_bytes=MAX_RESPONSE_BYTES):
+class _DispatchStream(fetch._Stream):
+    """Keep the job fence across TLS and commit before the first HTTP byte."""
+
+    def __init__(self, stream, backend):
+        super().__init__(stream, backend.deadline)
+        self.backend = backend
+
+    def start_tls(self, *args, **kwargs):
+        return _DispatchStream(self.stream.start_tls(*args, **kwargs), self.backend)
+
+    def write(self, buffer, timeout=None):
+        if not self.backend.started:
+            self.backend.started = True
+            if self.backend.before_send is not None:
+                self.backend.before_send()
+        return super().write(buffer, timeout)
+
+
+class _DispatchBackend(httpcore.SyncBackend):
+    def __init__(self, deadline, before_send):
+        self.deadline = deadline
+        self.before_send = before_send
+        self.started = False
+        self.transport = fetch._PublicBackend(deadline)
+
+    def connect_tcp(self, *args, **kwargs):
+        return _DispatchStream(self.transport.connect_tcp(*args, **kwargs), self)
+
+
+def post_json(
+    url, body: bytes, headers, deadline, max_bytes=MAX_RESPONSE_BYTES, *, before_send=None
+):
     """POST over the public-destination, verified-TLS transport. No redirects."""
     fetch.validate_url(url)
     try:
@@ -577,9 +621,10 @@ def post_json(url, body: bytes, headers, deadline, max_bytes=MAX_RESPONSE_BYTES)
     except WorkbenchError:
         # A worker that stalled past its deadline before sending never sends.
         raise _NotSent("REMOTE_DEADLINE_BEFORE_SEND") from None
+    backend = _DispatchBackend(deadline, before_send)
     try:
         with httpcore.ConnectionPool(
-            network_backend=fetch._PublicBackend(deadline),
+            network_backend=backend,
             max_connections=1,
             max_keepalive_connections=0,
             retries=0,
@@ -616,10 +661,14 @@ def post_json(url, body: bytes, headers, deadline, max_bytes=MAX_RESPONSE_BYTES)
                 return response.status, bytes(content)
     except WorkbenchError as exc:
         # Destination policy and resolver refusals happen before any connection.
-        if exc.code == "DESTINATION_BLOCKED" or exc.code.startswith("DNS_"):
+        if not backend.started and (
+            exc.code == "DESTINATION_BLOCKED" or exc.code.startswith("DNS_")
+        ):
             raise _NotSent(exc.code) from None
         raise WorkbenchError("REMOTE_OUTCOME_UNKNOWN") from None
     except (httpcore.ConnectError, httpcore.ConnectTimeout):
+        if backend.started:
+            raise WorkbenchError("REMOTE_OUTCOME_UNKNOWN") from None
         # TCP and TLS establishment failed; no request bytes were written.
         raise _NotSent("REMOTE_CONNECT_FAILED") from None
     except Exception:
@@ -675,7 +724,7 @@ class GovernedGenerator:
         self.environ = os.environ if environ is None else environ
         self.ledger = Ledger(db)
 
-    def generate(self, prompt: str, schema: dict, *, operation):
+    def generate(self, prompt: str, schema: dict, *, operation, before_send=None):
         from jsonschema import Draft202012Validator
 
         route = self.route
@@ -709,6 +758,8 @@ class GovernedGenerator:
             reserve=worst_case_cost(route, len(body)),
         )
         if decision == "denied":
+            if reason in _BLOCKING_DENIALS:
+                raise RouteBlocked("REMOTE_" + reason)
             raise WorkbenchError("REMOTE_" + reason)
         if credential is None:
             raise WorkbenchError("REMOTE_CREDENTIAL_MISSING")
@@ -723,10 +774,11 @@ class GovernedGenerator:
                 body,
                 [("Authorization", "Bearer " + credential.get_secret_value())],
                 deadline,
+                **({"before_send": before_send} if before_send is not None else {}),
             )
         except _NotSent as exc:
             self.ledger.transition(attempt, "dispatched", "released", error_code=exc.code)
-            raise WorkbenchError("REMOTE_UNAVAILABLE") from None
+            raise RouteBlocked("REMOTE_UNAVAILABLE") from None
         except WorkbenchError:
             # The request may have been accepted and billed; never assume either way.
             self.ledger.transition(

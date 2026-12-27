@@ -40,8 +40,7 @@ behaviour, its observable consequence and a condition that can be checked.
 
 ## Next increments
 
-1. JOB-9 and CLD-7. The chunk worker and the remote route still claim a job before they
-   know that it can run. [ADR-0069](adr/0069-readiness-before-claim.md) settled this for
+1. JOB-9. The chunk worker still claims a job before it knows the store is usable. [ADR-0069](adr/0069-readiness-before-claim.md) settled this for
    local enrichment.
 2. ACQ-2, ACQ-3 and ACQ-5 as one acquisition hardening change.
 3. OPS-1, SEC-2 and SEC-4. SEC-2 edits a workflow and needs its own approval.
@@ -50,7 +49,7 @@ behaviour, its observable consequence and a condition that can be checked.
 work and can proceed in parallel, starting with ten labelled cases. RET-4, RET-9, INF-4,
 BRF-3 and BRF-5 wait for it.
 
-RET-6, RET-8, ACQ-7, JOB-7, JOB-8, CLD-2, CLD-7 and REC-7
+RET-6, RET-8, ACQ-7, JOB-7, JOB-8, CLD-2 and REC-7
 are among the items that can need an additive migration. Combine compatible
 ones: every schema version needs its own recovery evidence, and existing checkpoints
 restore only into a compatible schema.
@@ -190,7 +189,6 @@ scenarios that a workstream owns.
 
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
-| CLD-7 | P2, M | A worker claims the job before the route decision and the send. A missing or unsafe credential, an exhausted cap or a refused connection then fails the job terminally although nothing was sent. `tests/test_cloud.py` asserts this for denials. `job requeue` returns such a job by hand, except for refusals of the job itself, and uses one attempt | A recorded decision names which remote codes with nothing sent keep the job ready with unchanged attempts, and what happens to the job after a route edit. Refusals of the job itself, such as a denied data class, stay terminal. Native tests cover both, and the denial test matches the decision |
 | CLD-1 | P3, S | `GovernedGenerator.generate` always sends temperature 0 and `max_tokens`. OpenAI documents `max_tokens` as deprecated and incompatible with its o-series models | The route declares which request parameters it supports, as part of its identity, and the adapter sends only those. An output limit is always sent. A route without the declaration keeps its identity and request |
 | CLD-2 | P3, S | The model that the provider reports is neither checked nor stored | It is stored with the attempt, or a mismatch is refused when the route asks for strict identity |
 | CLD-3 | P3, L | The dispatcher has its own database role but no service template, egress boundary, workspace authorization, release packets, fallback graph or route audit | A dispatcher unit with an egress boundary passes service acceptance. Workspace authorization, release packets, fallback edges and route audit each have tests, or an ADR defers them. The denial and authority cases of E37 and E44 pass, and no escalation is silent |

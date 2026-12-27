@@ -54,7 +54,7 @@ the exact relation.
 | [0039](0039-mcp-v2-dependency-refresh.md) | Adopt MCP SDK v2 with explicit read and telemetry boundaries | ACCEPTED; runtime qualification partly superseded by ADR-0050 | [0050](0050-required-lts-and-optional-python-profiles.md) |
 | [0040](0040-feed-item-version-reuse.md) | Reuse unchanged feed item versions | ACCEPTED for the bounded collector |  |
 | [0041](0041-explicit-retrieval-exclusions.md) | Record encoder content refusals as explicit retrieval exclusions | ACCEPTED for the reference retrieval profile |  |
-| [0042](0042-governed-compatible-cloud-route.md) | One governed compatible cloud route with a reservation ledger | ACCEPTED for the bounded compatible-route slice | [0043](0043-remote-attempt-settlement.md), [0044](0044-ledger-integration-boundaries.md), [0064](0064-security-scan-control-boundaries.md) |
+| [0042](0042-governed-compatible-cloud-route.md) | One governed compatible cloud route with a reservation ledger | ACCEPTED for the bounded compatible-route slice | [0043](0043-remote-attempt-settlement.md), [0044](0044-ledger-integration-boundaries.md), [0064](0064-security-scan-control-boundaries.md), [0080](0080-remote-job-admission.md) |
 | [0043](0043-remote-attempt-settlement.md) | Settle remote attempts by evidence-bound operator assertion | ACCEPTED for the bounded settlement slice | [0044](0044-ledger-integration-boundaries.md) |
 | [0044](0044-ledger-integration-boundaries.md) | Admit reservations on fresh snapshots and keep the ledger through purge | Accepted |  |
 | [0045](0045-bounded-operational-profile.md) | Bounded chunk worker, read-only health and explicit evidence sharing | Accepted | [0053](0053-reviewer-database-authority.md), [0064](0064-security-scan-control-boundaries.md), [0066](0066-scoped-evidence-reads.md), [0067](0067-profile-readiness.md) |
@@ -81,14 +81,15 @@ the exact relation.
 | [0066](0066-scoped-evidence-reads.md) | Scope reads by source and publication time before ranking | not stated | [0067](0067-profile-readiness.md) |
 | [0067](0067-profile-readiness.md) | Report profile observations separately from readiness policy | not stated |  |
 | [0068](0068-domain-observation-history.md) | Keep domain observations separate from accepted state | ACCEPTED for bounded offline snapshots |  |
-| [0069](0069-readiness-before-claim.md) | Check shared readiness before claiming local enrichment | ACCEPTED for the two local enrichment adapters |  |
+| [0069](0069-readiness-before-claim.md) | Check shared readiness before claiming local enrichment | ACCEPTED for the two local enrichment adapters | [0080](0080-remote-job-admission.md) |
 | [0070](0070-text-storage-limits.md) | Bound the full-text index and refuse unstorable items one by one | ACCEPTED for document acceptance and acquisition |  |
 | [0071](0071-feed-entries-and-block-breaks.md) | Accept incomplete feed entries and break lines at block elements | ACCEPTED for feed and static HTML extraction |  |
 | [0072](0072-identifier-search.md) | Index CVE and GHSA identifiers without word positions | ACCEPTED for lexical search and hybrid lexical candidates |  |
 | [0073](0073-staging-file-quarantine.md) | Clear abandoned staging files under exclusive store admission | ACCEPTED for the local evidence store |  |
-| [0074](0074-job-repair.md) | Repair failed jobs, and count only unfinished work | ACCEPTED |  |
+| [0074](0074-job-repair.md) | Repair failed jobs, and count only unfinished work | ACCEPTED | [0080](0080-remote-job-admission.md) |
 | [0075](0075-holds-after-retirement-and-capacity-report.md) | Hold retired records and report usage against the dataset ceilings | ACCEPTED for the reference lifecycle and diagnostics |  |
 | [0076](0076-quality-targets.md) | Numeric quality targets before candidate evaluation | ACCEPTED as targets; no candidate has been measured | [0079](0079-numbers-in-the-quotation.md) |
 | [0077](0077-closure-purge-and-run-history-pruning.md) | Purge reads only its target, and run history can be pruned | ACCEPTED for the reference maintenance commands |  |
 | [0078](0078-streamed-checkpoints.md) | Checkpoints are written and read as a stream | ACCEPTED for the reference recovery commands |  |
 | [0079](0079-numbers-in-the-quotation.md) | Refuse a claim whose number is not in its quotation | ACCEPTED for proposals of every generator route |  |
+| [0080](0080-remote-job-admission.md) | Commit a remote job claim before the first request write | PROPOSED for the governed compatible route |  |

@@ -181,15 +181,26 @@ queries see the preceding holder's committed attempt, including when the login
 or database defaults to Repeatable Read. Other transactions keep their configured
 isolation. See [ADR-0044](adr/0044-ledger-integration-boundaries.md).
 
-A worker claims the job before the policy decision and the send. Every remote
-error, including a denial or a connection failure before sending, therefore fails
-the job terminally, even when nothing was sent. `work-once` exits 0 after
-recording that failure, so read `status` in its output.
+### Blocked dispatch
 
-No attempt is retried automatically. Any unsettled attempt that may have
-reached the provider blocks further attempts for the same job, and the
-enrichment job fails terminally. Conservative exposure can therefore exhaust a
-cap with failed or unknown attempts until an operator settles them.
+Read the JSON from `enrich work-once`. It exits 0 for both `blocked` and `failed`.
+A credential refusal, insufficient cap or a proven connection failure before
+writing leaves a ready job at its original attempt count. The dispatcher records
+a denial or release in the ledger and reports `blocked`. See the
+[code list and decision](adr/0080-remote-job-admission.md).
+
+Stop polling on a block. Each invocation can append a ledger row and the first
+job can delay later work. Check credential custody, route exposure and network
+availability. After repair run the same command with the same route. No requeue
+is needed. If a packet cannot fit the cap, or the route has changed, review and
+cancel obsolete work before explicitly approving a replacement. Editing the
+route never redirects queued work.
+
+A refused data class or sovereignty decision still fails the job. A possible
+send retains exposure, even if a later read reports a connection error.
+Unsettled attempts block replay. Check the ledger before repeating work after
+a crash, even if the job is still ready. A cancellation can time out while the
+dispatcher holds the job through connection setup. Inspect the job before retrying.
 
 The request deadline starts before the dispatched row commits. A worker that
 stalls past it after that commit records `released` with

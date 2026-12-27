@@ -282,12 +282,19 @@ def test_denials_are_recorded_with_zero_provider_egress(
     intel.enqueue(writer, generator, doc, data_class=data_class)
     monkeypatch.setattr(fetch, "_PublicBackend", NoEgress)
     result = intel.enrich_once(writer, store, generator)
-    assert result == {"status": "failed", "error": code}
+    blocked = code == "REMOTE_BUDGET_EXHAUSTED"
+    assert result == {"status": "blocked" if blocked else "failed", "error": code}
     (row,) = ledger(roles)
     assert row["status"] == "denied" and row["reason"] == code.removeprefix("REMOTE_")
     assert row["reserved"] == 0
-    # Denied work is terminal: nothing is retried into a remote call.
-    assert intel.enrich_once(writer, store, generator)["status"] == "idle"
+    with writer.connect() as conn:
+        assert conn.execute(
+            "SELECT status,attempt FROM ow.jobs WHERE job_id=%s", (row["operation_id"],)
+        ).fetchone() == (
+            {"status": "ready", "attempt": 0} if blocked else {"status": "failed", "attempt": 1}
+        )
+    if not blocked:
+        assert intel.enrich_once(writer, store, generator)["status"] == "idle"
 
 
 @pytest.mark.integration
@@ -296,7 +303,14 @@ def test_missing_credential_denies_without_egress(databases, tmp_path, monkeypat
     generator = governed(writer, environ={})
     intel.enqueue(writer, generator, doc, data_class="public")
     monkeypatch.setattr(fetch, "_PublicBackend", NoEgress)
-    assert intel.enrich_once(writer, store, generator)["error"] == "REMOTE_CREDENTIAL_MISSING"
+    assert intel.enrich_once(writer, store, generator) == {
+        "status": "blocked",
+        "error": "REMOTE_CREDENTIAL_MISSING",
+    }
+    edited = governed(writer, route(model="changed"))
+    assert intel.enrich_once(writer, store, edited) == {"status": "idle"}
+    assert intel.enrich_once(writer, store, generator)["status"] == "blocked"
+    assert len(ledger(roles)) == 2
 
 
 @pytest.mark.integration
@@ -662,3 +676,101 @@ def test_waiting_reservations_refresh_state_with_repeatable_read_default(databas
     assert sorted(outcomes) == [("conforming", None), ("denied", expected_reason)]
     assert cloud.exposure(writer, target.route_id, target.pricebook.currency) == reserve
     assert sorted(row["status"] for row in ledger(roles)) == ["denied", "reserved"]
+
+
+@pytest.mark.integration
+def test_dispatcher_refusal_rolls_back_only_the_claim_then_recovers(
+    databases, tmp_path, monkeypatch, certificates
+):
+    from httpcore._backends.sync import SyncStream
+
+    from tests.test_operational_recovery import cli
+
+    writer, _, roles, store, doc = setup(databases, tmp_path)
+    dispatcher = Database(roles["dispatcher"])
+    generator = governed(dispatcher)
+    job = intel.enqueue(writer, generator, doc, data_class="public")
+    with psycopg.connect(roles["admin"]) as conn:
+        conn.execute(
+            "INSERT INTO ow.worker_kinds VALUES ('ow_test_dispatcher',%s,'remote') "
+            "ON CONFLICT (database_principal) DO UPDATE SET kind=excluded.kind",
+            (intel._kind(generator),),
+        )
+    dispatcher.validate_worker("ow_dispatcher")
+
+    def state():
+        with writer.connect() as conn:
+            return conn.execute(
+                "SELECT status,attempt FROM ow.jobs WHERE job_id=%s", (job,)
+            ).fetchone()
+
+    policy_file = tmp_path / "policy.json"
+    policy_file.write_text(json.dumps({"schema_version": 1, "routes": [route()]}))
+    assert cli(
+        ["enrich", "work-once", "--route", "fixture-eu", "--cloud-policy", str(policy_file)],
+        role="OW_DISPATCH_DSN",
+        dsn=roles["dispatcher"],
+        root=store.root,
+    ) == {"status": "blocked", "error": "REMOTE_CREDENTIAL_MISSING"}
+
+    class Refused(fetch._PublicBackend):
+        def connect_tcp(self, *args, **kwargs):
+            assert state() == {"status": "ready", "attempt": 0}
+            assert intel.enrich_once(dispatcher, store, generator) == {"status": "idle"}
+            raise httpcore.ConnectError("synthetic refusal")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(fetch, "_PublicBackend", Refused)
+        assert intel.enrich_once(dispatcher, store, generator) == {
+            "status": "blocked",
+            "error": "REMOTE_UNAVAILABLE",
+        }
+    assert state() == {"status": "ready", "attempt": 0}
+    with writer.connect() as conn:
+        assert not conn.execute("SELECT 1 FROM ow.job_events WHERE job_id=%s", (job,)).fetchone()
+    assert [row["status"] for row in ledger(roles)] == ["denied", "released"]
+    assert cloud.exposure(dispatcher, "fixture-eu", "EUR") == 0
+
+    # Read from a different session immediately before the real TLS socket write.
+    writes = []
+    original = SyncStream.write
+
+    def observe(self, buffer, timeout=None):
+        if not writes:
+            writes.append(state())
+        return original(self, buffer, timeout)
+
+    monkeypatch.setattr(SyncStream, "write", observe)
+    with tls_peer(monkeypatch, certificates, wire=completion(proposals())) as peer:
+        result = intel.enrich_once(dispatcher, store, generator)
+    assert writes == [{"status": "running", "attempt": 1}]
+    assert len(peer.requests) == 1
+    assert result["status"] == "abstained"
+    assert state() == {"status": "succeeded", "attempt": 1}
+    assert [row["status"] for row in ledger(roles)] == ["denied", "released", "completed"]
+
+
+@pytest.mark.integration
+def test_connection_error_after_writing_cannot_release_or_replay(
+    databases, tmp_path, monkeypatch, certificates
+):
+    from httpcore._backends.sync import SyncStream
+
+    writer, _, roles, store, doc = setup(databases, tmp_path)
+    generator = governed(writer)
+    intel.enqueue(writer, generator, doc, data_class="public")
+    original = SyncStream.read
+
+    def late_error(self, *args, **kwargs):
+        original(self, *args, **kwargs)
+        raise httpcore.ConnectError("synthetic late error")
+
+    monkeypatch.setattr(SyncStream, "read", late_error)
+    with tls_peer(monkeypatch, certificates, wire=completion(proposals())) as peer:
+        result = intel.enrich_once(writer, store, generator)
+    assert len(peer.requests) == 1
+    assert result == {"status": "failed", "error": "REMOTE_OUTCOME_UNKNOWN"}
+    assert intel.enrich_once(writer, store, generator) == {"status": "idle"}
+    (row,) = ledger(roles)
+    assert row["status"] == "outcome_unknown"
+    assert cloud.exposure(writer, "fixture-eu", "EUR") == row["reserved"] > 0

@@ -3,6 +3,7 @@
 import json
 import re
 import uuid
+from contextlib import nullcontext
 
 from psycopg.types.json import Jsonb
 
@@ -124,10 +125,11 @@ class Jobs:
             ).fetchall()
         return [row["payload"] for row in rows]
 
-    def claim(self, *, kinds: list[str] | None = None, lease_seconds: int = 30):
+    def claim(self, *, kinds: list[str] | None = None, lease_seconds: int = 30, transaction=None):
+        """A supplied transaction owns the provisional claim and its event."""
         _seconds(lease_seconds)
         _kinds(kinds)
-        with self.database.connect() as conn:
+        with self.database.connect() if transaction is None else nullcontext(transaction) as conn:
             # Reap a bounded number of exhausted leases, then leave the rest for a later poll.
             for _ in range(64):
                 row = conn.execute(
