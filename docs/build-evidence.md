@@ -109,6 +109,19 @@ behavior and stored data are unaffected.
 
 ## CI retention and signed main builds
 
+The distribution build in `installed-profile.yml` sets `enable-cache: false`
+on `setup-uv` and runs `uv build --no-cache`. The first setting disables
+restoring and saving the Actions cache. The second gives uv a temporary cache
+for this invocation. Both matter because uv 0.14.0 can reuse an unpacked
+backend without rechecking its hash. The build still requires hashed,
+constrained inputs. The test job keeps its existing cache. A separate continuity
+job compares the original distributions with the tested files.
+
+To confirm SEC-2 after integration, inspect both `build` jobs of the push to
+`main`. Check the setup input, the build command and the absence of an Actions
+cache restore or save. Record the run and full commit in STATUS. A PR run
+checks the workflow on a test merge and cannot supply that main-run evidence.
+
 The foundation matrix uploads each successfully tested distribution pair and
 verified v3 receipt and four supplementary files as a separate `build-evidence-` artifact, retained for 30 days.
 A failed test or publication scan prevents that upload. PR receipts identify the
@@ -161,13 +174,6 @@ SLSA v1.2. This is not a conformance assessment. The following are not provided:
 - Build Level 3. Distributions are built in the reusable
   `installed-profile.yml` workflow, but a separate job in `ci.yml` attests the
   downloaded artifacts. The signing workflow is not an isolated builder.
-- A build isolated from shared caches. The job that builds the distributions
-  restores the GitHub Actions uv cache (the `setup-uv` default).
-  `--require-hashes` does not re-hash a build backend already unpacked in that
-  cache (observed in a local probe with uv 0.14.0, the version CI pins). Misuse
-  needs code that already runs in a main-scope job and writes the entry first;
-  the normally pruned cache does not hold the unpacked backend. Tracked in the
-  [backlog](implementation-backlog.md).
 - Provenance for PR, manual or Python 3.13 compatibility artifacts.
 - Any claim above SLSA Source Level 1. No source provenance attestations are
   issued for this repository.

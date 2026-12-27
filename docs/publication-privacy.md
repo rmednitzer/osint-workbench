@@ -98,13 +98,21 @@ entries in the checker (for example the lock file and test fixtures) and hosts
 ending in `.invalid`. Root Markdown files and `.github` files therefore cite by
 name and link to a page under `docs/`.
 
-Credential matching is a small set of patterns: RSA, EC, OpenSSH and unlabelled
-private-key headers, `sk-` keys, `ghp_`, `gho_`, `ghu_`, `ghs_` and `ghr_`
-tokens, and AWS access key IDs with the `AKIA` prefix. It does not detect
-fine-grained GitHub tokens (`github_pat_`), the current longer form of `ghs_`
-tokens, encrypted, DSA or PGP private-key headers, or most other secret formats
-(SEC-4 in the [backlog](implementation-backlog.md)). A clean scan is not evidence
-that a file holds no secret.
+The publication scanner reports a fixed `credential-pattern` finding for these
+recognizable forms without returning the matching text.
+
+- Unlabelled, RSA, EC, OpenSSH, encrypted and DSA private-key headers, plus the
+  PGP private-key block header.
+- `sk-` keys, GitHub tokens with `ghp_`, `gho_`, `ghu_`, `ghs_` or `ghr_`
+  prefixes, fine-grained `github_pat_` tokens and stateless `ghs_` installation
+  tokens with an application ID and a three-part token.
+- AWS access key IDs with the `AKIA` prefix.
+
+These patterns do not validate or revoke credentials. A clean scan cannot
+establish that a file is secret-free. If a real credential was published,
+revoke or rotate it at the issuer. Removing text cannot recall earlier copies.
+Existing Git hooks keep the scanner snapshot installed in that clone. See the
+[hook refresh procedure](#protect-a-new-clone) before changing that snapshot.
 
 ## Protect a new clone
 

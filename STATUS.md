@@ -57,6 +57,33 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
+For OPS-1, the [systemd policy tests](tests/test_systemd_policy.py) cover all
+five service and timer pairs and both drop-ins. Live confinement still needs
+separate [service acceptance](docs/deployment.md). For SEC-4, the
+[publication tests](tests/test_publication.py) check fine-grained GitHub
+tokens, stateless installation tokens and additional private-key headers
+with synthetic inputs and public-key controls.
+
+On 2026-12-27, 174 targeted tests passed on Python 3.12.16, including native
+unit parsing. The policy tests also rejected 43 changes to disposable copies
+of the templates. Message preflight rejected all five new synthetic credential
+forms without printing their values. The SHA-256 of the `sha256sum` listing
+for the changed workflow, scanner and three test files in path order was
+`60b80447bf5278614b96ce8fdc1af682e2a3183e5fa5e4a93e0d5dc7f2fa3d4f`.
+
+For SEC-2, [the distribution build](docs/build-evidence.md#ci-retention-and-signed-main-builds)
+disables the Actions cache and uses a temporary uv cache. A local hashed
+build with uv 0.14.0 left the configured persistent cache empty. Verification
+on a push to `main` is still open.
+
+## Earlier verification
+
+On 2026-12-27, Verify foundation run `52159925531` on `main` at `90de954b7cf7`
+covered ACQ-2, ACQ-3 and ACQ-5. All 2,374 installed-wheel tests passed on
+each required profile. Signing and download verification passed for four
+distributions. Both distribution jobs restored the shared uv cache on that
+revision. It predates the systemd, build and scanner changes.
+
 For ACQ-2, `tests/test_feed_extraction.py` checks that changing only the channel
 title of a conflicting feed creates no snapshots, documents or jobs across two
 collections. For ACQ-3, `tests/test_api_acquisition.py` checks the stored deadline,
@@ -68,8 +95,6 @@ On 2026-12-27 the local Python 3.12.14 wheel passed 580 targeted tests with
 disposable PostgreSQL 18, synthetic inputs and loopback peers. Its SHA-256 was
 `41847957571a712bf14dba9ed1831a1a371362c8e9802f93563de97bb81eeb10`.
 These tests did not exercise live providers or Internet DNS.
-
-## Earlier verification
 
 On 2026-12-27, Verify foundation run `52150524728` on `main` at `e5dd526b99ba`
 covered JOB-9, MCP-1 and CLD-7. The installed wheel passed 2,354 tests on each

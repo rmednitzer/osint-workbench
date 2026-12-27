@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -219,6 +220,18 @@ def test_reusable_profile_admission_keeps_optional_evidence_separate(profile, ac
     assert (result.returncode == 0) == accepted
     if not accepted:
         assert b"VERIFICATION_PROFILE_REFUSED" in result.stderr
+
+
+def test_distribution_build_uses_no_shared_cache():
+    path = Path(__file__).resolve().parents[1] / ".github/workflows/installed-profile.yml"
+    steps = yaml.safe_load(path.read_text())["jobs"]["build"]["steps"]
+    actions = [step["uses"] for step in steps if "uses" in step]
+    assert not any(action.startswith(("actions/cache@", "actions/cache/")) for action in actions)
+    (setup,) = [step for step in steps if step.get("uses", "").startswith("astral-sh/setup-uv@")]
+    assert setup["with"]["enable-cache"] is False
+    (command,) = [shlex.split(step["run"], comments=True) for step in steps if "run" in step]
+    assert command[:2] == ["uv", "build"]
+    assert "--no-cache" in command and "--require-hashes" in command
 
 
 def test_runtime_workflow_wiring_preserves_lts_qualification_and_optional_authority():

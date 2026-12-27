@@ -40,7 +40,8 @@ behaviour, its observable consequence and a condition that can be checked.
 
 ## Next increments
 
-1. OPS-1, SEC-2 and SEC-4. SEC-2 edits a workflow and needs its own approval.
+1. SEC-2 still needs the two distribution build logs from the first `main`
+   run with caching disabled. See [build evidence](build-evidence.md#ci-retention-and-signed-main-builds).
 
 [ADR-0076](adr/0076-quality-targets.md) fixes the quality targets. BRF-2 is now the owner's
 work and can proceed in parallel, starting with ten labelled cases. RET-4, RET-9, INF-4,
@@ -212,7 +213,6 @@ scenarios that a workstream owns.
 
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
-| OPS-1 | P2, S | Removing a sandbox line from a systemd unit passes every required check. Only the manual service workflow exercises confinement | A required test asserts user, sandbox, writable paths, timeouts and timers for each unit |
 | OPS-3 | P3, S | No command checks the PostgreSQL 18.7 and pgvector 0.8.2 floors | `migrate` or `diagnose --check-reader` refuses or reports an older PostgreSQL server, and `migrate-retrieval` or `diagnose --check-reader` does the same for pgvector, with tests |
 | OPS-4 | P3, M | Units set no `SystemCallFilter`, `SystemCallArchitectures`, `ProtectProc`, `ProcSubset` or `RemoveIPC`. Worker and health units do not hide the enrichment configuration, and the collector units hide no other identity's configuration | Each directive and each missing path mask is adopted or rejected with a reason after both service legs |
 | OPS-5 | P3, S | The template check cannot compare the API service's sharing drop-in (`check_deployment_templates.DROP_INS`). The drop-in's comment names the wrong environment file | A profile covers it and the comment is correct |
@@ -225,9 +225,8 @@ scenarios that a workstream owns.
 
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
-| SEC-2 | P2, S | The job that builds the signed distributions restores the shared uv cache | The build job runs without a cache, a main run log shows it, and `build-evidence.md` is updated |
+| SEC-2 | P2, S | The distribution job now disables cache sharing. The last verified main build still restored the uv cache | Record the new main run and commit in STATUS after both distribution jobs show cache restore and save disabled and `uv build --no-cache` |
 | SEC-3 | P2, S | The hashed build closure lags current releases, and the scheduled audit does not read it. The header of `build-constraints.txt` names uv 0.13.1, while the workflows pin 0.14.0 | A refresh by the [maintenance procedure](repository-maintenance.md) or a dated exception, an audit that includes `build-constraints.txt`, and a header that refers to the version pinned in the workflows |
-| SEC-4 | P2, S | `check_publication.SECRETS` misses fine-grained GitHub tokens, the current `ghs_` installation token format and encrypted, DSA or PGP private-key headers | Patterns with synthetic negatives |
 | SEC-5 | P2, M | Publisher SBOMs inside wheels are ignored. They can be partial. The projected SBOM also lacks elements from CISA's 2026 minimum list ([comparison](sbom.md#minimum-element-coverage)) | Their hashes are recorded as unverified evidence, a changed file fails a test, and each missing element is added or declined |
 | SEC-6 | P2, S | Immutable releases are disabled. No tag exists yet | The setting is on and read back before the first tag |
 | SEC-7 | P2, M | Nine ASVS 5.0.0 controls are assessed. OSPS Baseline v2026.08.28 is not | Before a first release: a level 1 self-assessment, dispositions for the level 2 controls BR-06.01, SA-03.01, VM-01.01 and VM-04.01, and stated applicability for the remaining ASVS controls |

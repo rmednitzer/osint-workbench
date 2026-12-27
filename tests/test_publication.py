@@ -35,6 +35,24 @@ def test_synthetic_email_and_credential_detection():
     assert check("x", "a@example.invalid" + "+b@unapproved.example") == ["email"]
 
 
+def test_github_credentials_are_refused_without_echoing_them():
+    check = scanner()
+    fine_grained = "github_pat_" + "A" * 22 + "_" + "b" * 59
+    installation = "ghs_12345_" + "eyJ-a_b.eyJ_c-d.sign_ature"
+    for token in (fine_grained, installation, "ghs_" + "B" * 36):
+        assert check("x", f"Authorization: Bearer {token}") == ["credential-pattern"]
+    for example in (fine_grained[:-1], "ghs_APPID_JWT", installation.rsplit(".", 1)[0]):
+        assert check("x", example) == []
+
+
+def test_private_key_headers_leave_public_keys_and_ordinary_armor_alone():
+    check = scanner()
+    for label in ("ENCRYPTED PRIVATE KEY", "DSA PRIVATE KEY", "PGP PRIVATE KEY BLOCK"):
+        assert check("x", f"-----BEGIN {label}-----") == ["credential-pattern"]
+    for label in ("PUBLIC KEY", "PGP PUBLIC KEY BLOCK", "PGP MESSAGE", "CERTIFICATE"):
+        assert check("x", f"-----BEGIN {label}-----") == []
+
+
 def test_case_variants_and_long_unbroken_text_do_not_hide_private_endpoints():
     check = scanner()
     url = "HtTpS:" + "//unapproved.example/feed"

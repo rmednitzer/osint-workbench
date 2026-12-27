@@ -90,9 +90,15 @@ _METADATA_LOCAL = r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~\[\]-]"
 METADATA_EMAILS = re.compile(rf"{_METADATA_LOCAL}+@[A-Za-z0-9.-]+")
 _METADATA_CANDIDATES = re.compile(rf"(?<!{_METADATA_LOCAL})(?=({METADATA_EMAILS.pattern}))")
 SECRETS = [
-    re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
+    re.compile(
+        r"-----BEGIN (?:PGP PRIVATE KEY BLOCK|"
+        r"(?:(?:RSA|EC|OPENSSH|ENCRYPTED|DSA) )?PRIVATE KEY)-----"
+    ),
     re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9_-]{24,}"),
     re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}"),
+    re.compile(r"\bgithub_pat_[A-Za-z0-9_]{82}"),
+    # Stateless installation tokens have an app ID and three base64url segments.
+    re.compile(r"\bghs_[0-9]+_[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"),
     re.compile(r"\bAKIA[A-Z0-9]{16}\b"),
 ]
 MAX_NEW_COMMITS = 1000

@@ -4,6 +4,14 @@ The supplied systemd units cover feed and API acquisition, an optional supervise
 chunk-worker/aggregate-health profile and opt-in local-API enrichment. They
 require separate revision-bound synthetic acceptance and operator provisioning
 before operational deployment.
+
+The required tests in `tests/test_systemd_policy.py` check all five service and
+timer pairs and both opt-in drop-ins. They compare service accounts, sandbox
+settings, writable and hidden paths, resource and time limits, and timer
+targets and schedules. The comparison rejects an extra assignment, including
+a reset or a new write exception. Review intentional policy changes with the
+corresponding expectations. These checks cover the templates in the checkout.
+
 Native unit-parser verification checks
 syntax and dependency/executable resolution against an isolated filesystem.
 It does not exercise systemd's namespace, cgroup, credentials, timer, networking,
