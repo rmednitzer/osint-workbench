@@ -96,3 +96,9 @@ fencing of an old lease, the attempt bound, the denials, the ledger rule, purge,
 upgrade from core 15 and the restore of core 15 and core 16 checkpoints. The systemd
 service harness, whose expectations change, runs only on hosted runners.
 [STATUS](../../STATUS.md) names the hosted runs and the commit that they cover.
+
+## Successor note (2026-12-27)
+
+JOB-9 changed the [chunk worker](../operational-profile.md#bounded-worker).
+It checks the evidence store before spending an attempt. Requeue itself still
+does not check the store.

@@ -408,12 +408,19 @@ class EvidenceStore:
         It is absent, unreadable for this account or out of date. One object that can
         be read shows that the failure of another belongs to its own document.
         """
+        self.require_any_set((sha,) for sha in digests)
+
+    def require_any_set(self, groups):
+        """Require all objects of at least one candidate under one store admission."""
         code = "EVIDENCE_UNAVAILABLE"
         try:
             with self.admission():
-                for sha in digests:
+                for group in groups:
+                    if not group:
+                        continue
                     try:
-                        self.get(sha)
+                        for sha in group:
+                            self.get(sha)
                         return
                     except WorkbenchError as exc:
                         code = exc.code

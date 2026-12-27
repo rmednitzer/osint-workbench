@@ -35,7 +35,7 @@ runbook has the full contract.
 
 | Area | Implemented | Limits |
 | --- | --- | --- |
-| [Storage and evidence](docs/architecture.md) | External typed configuration, an empty bundled source list, immutable raw and normalized versions, current document heads, content-addressed objects with integrity checks and a store budget | One operator, no tenancy. Objects are private unless group reading is configured. Text with NUL or more than 1,000,000 characters is refused |
+| [Storage and evidence](docs/architecture.md) | External typed configuration, an empty bundled source list, immutable raw and normalized versions, current document heads, content-addressed objects with integrity checks and a store budget, [store readiness before chunk claims](docs/operational-profile.md#bounded-worker) | One operator, no tenancy. Objects are private unless group reading is configured. Text with NUL or more than 1,000,000 characters is refused |
 | [Feeds](docs/scheduled-acquisition.md) and [static HTML](docs/static-html-acquisition.md) | RSS, Atom and one-page static HTML over public HTTP(S), pinned address resolution, checks on every redirect, byte and time limits, conditional requests, due ticks, backoff, bounded `Retry-After`. An entry that no document can hold is [refused alone](docs/adr/0070-text-storage-limits.md). An entry without a title or a text is [stored or refused by rule](docs/adr/0071-feed-entries-and-block-breaks.md), and both extractors end lines at block elements | Refused entries are only counted. No JavaScript, crawling, PDF or archives. Compressed responses are refused. Limits are per source, not per host. Rights are declared by the operator; `robots.txt` is not read |
 | [JSON APIs](docs/api-acquisition.md), [KEV format](docs/kev-acquisition.md), [OAuth](docs/oauth-acquisition.md) | HTTPS GET pages with atomic continuation and the same refusal of single items, a KEV catalogue adapter, credentials by reference, bearer, API key and client-credentials authentication | One page per tick. Only sources declared unmetered and free for all existing uses. No other provider adapter or OAuth flow |
 | [Jobs](docs/workflows.md) | Leases, fencing, bounded retries, renewal, cancellation, operation-bound chunk requests, verified chunk output, separate SQL identities for chunking, local enrichment and remote dispatch | Cancellation stops acceptance, not computation or remote cost. An operator can list, requeue and [acknowledge](docs/adr/0074-job-repair.md) failed jobs under the writer credential. A requeue checks no store, server or route |
@@ -57,8 +57,22 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
-Application code and SQL are those of commit `be75b13a` (2026-12-25). Since then only
-documentation changed.
+For JOB-9, Verify foundation run `52137725616` verified PR #105 on 2026-12-27.
+GitHub tested merge `635b1cef61a7`, whose tree
+matched head `1116eebe6bd2`. The installed wheel passed all 2,352 tests on each
+of Ubuntu 24.04 with Python 3.12 and Ubuntu 26.04 with Python 3.14. This includes
+the regression in `tests/test_worker_retry.py` that checks the ninth job keeps
+its attempt when eight exhausted leases precede it and the store is missing.
+Compose core, dependency audits and both build continuity checks also passed.
+
+The local Python 3.12 wheel for the same head passed 96 targeted tests with
+disposable PostgreSQL 18. Its SHA-256 digest was
+`9add11ef32a4ef58e0f88ecdd2044e1b55ebbd538fd9b4b47234f4e4c0cbc86b`.
+
+## Earlier verification
+
+The service, signing and download results below cover earlier revisions.
+The JOB-9 PR run did not repeat those checks.
 
 | Check | Commit | Run | Result |
 | --- | --- | --- | --- |

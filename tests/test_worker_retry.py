@@ -76,3 +76,63 @@ def test_worker_store_busy_uses_existing_retry_budget(
             "last_error": "EVIDENCE_STORE_BUSY",
         }
         assert not conn.execute("SELECT 1 FROM ow.chunks").fetchone()
+
+
+def test_chunk_tick_checks_due_pairs_before_spending_attempts(databases, tmp_path):
+    from tests.test_operational_recovery import cli
+
+    writer, _, roles = databases
+    store = EvidenceStore(tmp_path / "objects")
+    root = tmp_path / "mounted"
+    options = dict(role="OW_CHUNK_DSN", dsn=roles["chunk"], root=root)
+    assert cli(["work-once"], **options) == {"status": "idle"}
+    for key in ("first", "second"):
+        writer.ingest(_input(key, key), key.encode() + b" raw", store)
+
+    def blocked():
+        cli(["work"], **options, error="EVIDENCE_UNAVAILABLE")
+        with writer.connect() as conn:
+            assert (
+                conn.execute("SELECT status,attempt FROM ow.jobs").fetchall()
+                == [{"status": "ready", "attempt": 0}] * 2
+            )
+            assert not conn.execute("SELECT 1 FROM ow.job_events WHERE event='claimed'").fetchone()
+
+    blocked()  # No mount.
+    unreadable = tmp_path / "unreadable"
+    unreadable.mkdir(mode=0o300)
+    options["root"] = unreadable
+    blocked()
+    options["root"] = root
+    partial = EvidenceStore(root)
+    blocked()  # Empty mount.
+    partial.put(b"unrelated")
+    blocked()  # Old store.
+    partial.put(b"first")
+    partial.put(b"second raw")
+    blocked()  # Both kinds of object, but no complete pair.
+    partial.put(b"second")
+    result = cli(["work-once"], **options)
+    assert result["error"] == "EVIDENCE_UNAVAILABLE"
+    assert cli(["work"], **options)["succeeded"] == 1
+
+
+def test_exhausted_leases_cannot_hide_the_next_claim_from_readiness(databases, tmp_path):
+    writer, _, roles = databases
+    store = EvidenceStore(tmp_path / "objects")
+    writer.ingest(_input(), b"synthetic raw", store)
+    worker = Database(roles["chunk"])
+    with writer.connect() as conn:
+        conn.execute("""INSERT INTO ow.jobs
+            (job_id,kind,dedup_key,payload,status,attempt,max_attempts,available_at,fence,lease_until)
+            SELECT gen_random_uuid(),'document.accepted','expired-'||n,'{}'::jsonb,
+              'running',5,5,clock_timestamp()-interval '1 day',gen_random_uuid(),
+              clock_timestamp()-interval '1 hour' FROM generate_series(1,8) n""")
+
+    with pytest.raises(WorkbenchError, match="^EVIDENCE_UNAVAILABLE$"):
+        run_once(worker, EvidenceStore(tmp_path / "missing", read_only=True))
+    with writer.connect() as conn:
+        assert conn.execute(
+            "SELECT status,attempt FROM ow.jobs WHERE payload <> '{}'::jsonb"
+        ).fetchone() == {"status": "ready", "attempt": 0}
+    assert run_once(worker, EvidenceStore(store.root, read_only=True))["status"] == "succeeded"
