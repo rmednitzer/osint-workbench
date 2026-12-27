@@ -57,8 +57,22 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
-Application code and SQL are those of commit `be75b13a` (2026-12-25). Since then only
-documentation changed.
+For JOB-9, Verify foundation run `52137725616` verified PR #105 on 2026-12-27.
+GitHub tested merge `635b1cef61a7`, whose tree
+matched head `1116eebe6bd2`. The installed wheel passed all 2,352 tests on each
+of Ubuntu 24.04 with Python 3.12 and Ubuntu 26.04 with Python 3.14. This includes
+the regression in `tests/test_worker_retry.py` that checks the ninth job keeps
+its attempt when eight exhausted leases precede it and the store is missing.
+Compose core, dependency audits and both build continuity checks also passed.
+
+The local Python 3.12 wheel for the same head passed 96 targeted tests with
+disposable PostgreSQL 18. Its SHA-256 digest was
+`9add11ef32a4ef58e0f88ecdd2044e1b55ebbd538fd9b4b47234f4e4c0cbc86b`.
+
+## Earlier verification
+
+The service, signing and download results below cover earlier revisions.
+The JOB-9 PR run did not repeat those checks.
 
 | Check | Commit | Run | Result |
 | --- | --- | --- | --- |
