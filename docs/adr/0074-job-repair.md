@@ -74,9 +74,9 @@ Core 16 adds `migrations/016_job_repair_search_and_purge.sql`.
 
 - A settled remote attempt permits a requeue. The provider may then perform and
   charge the work again, as the ledger already permits for that operation ID.
-- A requeue does not check that the store, the server or the route works. The remote
-  route still claims first (CLD-7). The [chunk worker](../operational-profile.md#bounded-worker)
-  now checks store readiness before each claim.
+- A requeue does not check that the store, the server or the route works. The chunk
+  worker and the remote route still claim first (JOB-9 and CLD-7), so an early
+  requeue costs one attempt.
 - A restore cannot know about an enrichment requeue that happened after its
   checkpoint. A job that had failed before the checkpoint can be requeued again in
   the restored dataset, and a remote route can then charge twice.
@@ -96,3 +96,9 @@ fencing of an old lease, the attempt bound, the denials, the ledger rule, purge,
 upgrade from core 15 and the restore of core 15 and core 16 checkpoints. The systemd
 service harness, whose expectations change, runs only on hosted runners.
 [STATUS](../../STATUS.md) names the hosted runs and the commit that they cover.
+
+## Successor note (2026-12-27)
+
+JOB-9 changed the [chunk worker](../operational-profile.md#bounded-worker).
+It checks the evidence store before spending an attempt. Requeue itself still
+does not check the store.

@@ -48,19 +48,20 @@ Explicit [chunk operations and receipts](workflows.md#explicit-chunk-recovery-an
 allow writer-requested recovery without resetting earlier jobs. `work-once`
 reports the downstream disposition; bounded `work` retains aggregate tick counts.
 
-Before each claim, `work` and `work-once` check the next eight due jobs, following
-the [local readiness rule](adr/0069-readiness-before-claim.md). If there are visible
-snapshots for valid payloads, the store must supply both text and raw bytes for
-at least one such snapshot. Otherwise the command exits 1 with a store error
+After skipping locked rows and reaping exhausted attempts, `work` and `work-once`
+check the locked candidate and up to seven other due jobs with attempts left.
+This follows the [local readiness rule](adr/0069-readiness-before-claim.md).
+If valid payloads have visible snapshots, the store must supply both text and
+raw bytes for at least one such snapshot. Otherwise the command exits 1 with a store error
 before spending an attempt. An idle poll needs no store. Malformed jobs and
 invisible snapshots still go through normal claim and failure handling.
 
 If all sampled pairs are incomplete, even a healthy ninth job waits. Check the
 mount, worker access and matching database and store versions. Restore missing
 objects or review and cancel irrecoverable jobs before retrying. When another
-pair is readable, a missing object fails its own job. The sample reserves nothing.
-A concurrent change or outage after the check can still cost an attempt. Stop
-`osint-workbench-work.timer` before maintenance or rollback to a version that
+pair is readable, a missing object fails its own job. A failed check rolls
+back reaping in that poll. An outage after the check can still cost an attempt.
+Stop `osint-workbench-work.timer` before maintenance or rollback to a version that
 claims first. Earlier failures still need [job repair](adr/0074-job-repair.md).
 
 A processed document leaves a `document.chunked` row that records its committed

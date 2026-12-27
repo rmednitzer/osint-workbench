@@ -115,3 +115,24 @@ def test_chunk_tick_checks_due_pairs_before_spending_attempts(databases, tmp_pat
     result = cli(["work-once"], **options)
     assert result["error"] == "EVIDENCE_UNAVAILABLE"
     assert cli(["work"], **options)["succeeded"] == 1
+
+
+def test_exhausted_leases_cannot_hide_the_next_claim_from_readiness(databases, tmp_path):
+    writer, _, roles = databases
+    store = EvidenceStore(tmp_path / "objects")
+    writer.ingest(_input(), b"synthetic raw", store)
+    worker = Database(roles["chunk"])
+    with writer.connect() as conn:
+        conn.execute("""INSERT INTO ow.jobs
+            (job_id,kind,dedup_key,payload,status,attempt,max_attempts,available_at,fence,lease_until)
+            SELECT gen_random_uuid(),'document.accepted','expired-'||n,'{}'::jsonb,
+              'running',5,5,clock_timestamp()-interval '1 day',gen_random_uuid(),
+              clock_timestamp()-interval '1 hour' FROM generate_series(1,8) n""")
+
+    with pytest.raises(WorkbenchError, match="^EVIDENCE_UNAVAILABLE$"):
+        run_once(worker, EvidenceStore(tmp_path / "missing", read_only=True))
+    with writer.connect() as conn:
+        assert conn.execute(
+            "SELECT status,attempt FROM ow.jobs WHERE payload <> '{}'::jsonb"
+        ).fetchone() == {"status": "ready", "attempt": 0}
+    assert run_once(worker, EvidenceStore(store.root, read_only=True))["status"] == "succeeded"

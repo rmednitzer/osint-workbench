@@ -121,31 +121,38 @@ def _verify_chunks(conn, document_id, chunker, expected):
         raise WorkbenchError("CHUNK_INTEGRITY_MISMATCH")
 
 
-def _require_chunk_evidence(db, store, payloads):
+def _require_chunk_evidence(conn, store, candidate):
+    # The locked candidate always participates, even after skipped locks or expired leases.
+    others = conn.execute(
+        """SELECT payload FROM ow.jobs WHERE kind='document.accepted'
+           AND job_id<>%s AND attempt<max_attempts
+           AND ((status='ready' AND available_at<=clock_timestamp()) OR
+                (status='running' AND lease_until<=clock_timestamp()))
+           ORDER BY available_at,created_at,job_id LIMIT 7""",
+        (candidate["job_id"],),
+    ).fetchall()
     snapshots = []
-    for payload in payloads:
+    for row in (candidate, *others):
         try:
-            snapshots.append(AcceptedDocument.model_validate(payload).snapshot_id)
+            snapshots.append(AcceptedDocument.model_validate(row["payload"]).snapshot_id)
         except ValidationError:
             continue  # Let the fenced attempt reject malformed work.
-    with db.connect() as conn:
-        rows = conn.execute(
-            """SELECT text_sha256,raw_sha256 FROM ow.visible_snapshots
-               WHERE snapshot_id=ANY(%s)""",
-            (snapshots,),
-        ).fetchall()
+    rows = conn.execute(
+        """SELECT text_sha256,raw_sha256 FROM ow.visible_snapshots
+           WHERE snapshot_id=ANY(%s)""",
+        (snapshots,),
+    ).fetchall()
     if rows:
         store.require_any_set((row["text_sha256"], row["raw_sha256"]) for row in rows)
 
 
 def run_once(db: Database, store: EvidenceStore) -> dict:
     jobs = Jobs(db)
-    kinds = ["document.accepted"]
-    due = jobs.due(kinds=kinds, limit=8)
-    if not due:
-        return {"status": "idle"}
-    _require_chunk_evidence(db, store, due)
-    job = jobs.claim(kinds=kinds, lease_seconds=60)
+    job = jobs.claim(
+        kinds=["document.accepted"],
+        lease_seconds=60,
+        before_claim=lambda conn, row: _require_chunk_evidence(conn, store, row),
+    )
     if job is None:
         return {"status": "idle"}
     try:
