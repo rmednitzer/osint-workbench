@@ -2,35 +2,43 @@
 
 import json
 import multiprocessing
-import os
 import socket
-import struct
 import threading
 import time
-from pathlib import Path
 
 import httpcore
 import pytest
 
 from osint_workbench import fetch as acquisition
 from osint_workbench.errors import WorkbenchError
+from tests.dns_fixture import authored_resolver_child
 
-ANSWERS = {
-    "mixed-v4.fixture.invalid": ["93.184.216.34", "127.0.0.1"],
-    "mixed-v6.fixture.invalid": ["93.184.216.34", "fc00::1"],
-    "mapped-private.fixture.invalid": ["93.184.216.34", "::ffff:10.0.0.1"],
-    "malformed.fixture.invalid": ["93.184.216.34", "not-an-address"],
-    "empty.fixture.invalid": [],
-    "pin.fixture.invalid": ["93.184.216.34", "8.8.8.8", "93.184.216.34"],
-    "too-many.fixture.invalid": ["8.8.8.8"] * 65,
-    "maximum.fixture.invalid": ["8.8.8.8"] * 64,
-    "too-long.fixture.invalid": ["8" * 65],
-    "non-list.fixture.invalid": {"addresses": ["8.8.8.8"]},
-    "bad-member.fixture.invalid": [8],
-    "limit-error.fixture.invalid": {"error": "DNS_LIMIT"},
-    "invalid-error.fixture.invalid": {"error": "DNS_INVALID"},
-    "unknown-error.fixture.invalid": {"error": "synthetic-secret-error-canary"},
-}
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "100.64.0.1",
+        "100.127.255.255",
+        "168.63.129.16",
+        "::ffff:168.63.129.16",
+        "192.88.99.1",
+        "192.88.99.254",
+        "3fff::1",
+        "3fff:fff:ffff::1",
+        "64:ff9b::808:808",
+        "64:ff9b:1:abcd::1",
+        "2002:808:808::1",
+        "2001:0:808:808::1",
+    ],
+)
+def test_special_destination_rejects_the_whole_answer(address):
+    with pytest.raises(WorkbenchError, match="^DESTINATION_BLOCKED$"):
+        acquisition.public_addresses(["93.184.216.34", address])
+
+
+def test_public_neighbors_of_special_destinations_remain_eligible():
+    addresses = ["100.128.0.1", "168.63.129.17", "192.88.100.1", "3fff:1000::1"]
+    assert acquisition.public_addresses(addresses) == addresses
 
 
 @pytest.mark.parametrize("scheme", ["http", "https"])
@@ -45,29 +53,6 @@ def test_explicit_zero_port_is_rejected_before_any_backend_connection(monkeypatc
     with pytest.raises(WorkbenchError, match="^INVALID_SOURCE_URL$"):
         acquisition.fetch_response(f"{scheme}://feed.fixture.invalid:0/feed", timeout=1)
     assert attempts == []
-
-
-def authored_resolver_child(host, port, pipe):
-    """Spawn-importable raw resolver substitute, retaining the actual IPC path."""
-    try:
-        if host.startswith("hang:"):
-            Path(host.removeprefix("hang:")).write_text("resolver-entered")
-            threading.Event().wait(60)
-        elif host.startswith("partial:"):
-            Path(host.removeprefix("partial:")).write_text("resolver-entered")
-            os.write(pipe.fileno(), struct.pack("!i", 100) + b"x")
-            threading.Event().wait(60)
-        elif host == "oversized-packet.fixture.invalid":
-            os.write(pipe.fileno(), struct.pack("!i", 4097))
-            threading.Event().wait(60)
-        elif host == "truncated-packet.fixture.invalid":
-            os.write(pipe.fileno(), struct.pack("!i", 100) + b"x")
-        elif host == "malformed-json.fixture.invalid":
-            pipe.send_bytes(b"[broken-json")
-        else:
-            pipe.send_bytes(json.dumps(ANSWERS[host], separators=(",", ":")).encode())
-    finally:
-        pipe.close()
 
 
 def observe_spawn_children(monkeypatch):
@@ -221,8 +206,15 @@ def test_child_packet_encoder_emits_only_bounded_error_for_invalid_addresses(add
     assert b"synthetic-private-address-canary" not in packet
 
 
-def test_native_http_uses_validated_numeric_pin_and_original_host(monkeypatch):
+@pytest.mark.parametrize("redirect", [False, True], ids=["direct", "private-redirect"])
+def test_native_http_uses_validated_numeric_pin_and_original_host(monkeypatch, redirect):
     targets, requests, errors = [], [], []
+    wire = (
+        b"HTTP/1.1 302 Found\r\nLocation: http://private.fixture.invalid/blocked\r\n"
+        b"Content-Length: 0\r\nConnection: close\r\n\r\n"
+        if redirect
+        else b"HTTP/1.1 200 OK\r\nContent-Length: 8\r\nConnection: close\r\n\r\nfixture!"
+    )
     original_connect = httpcore.SyncBackend.connect_tcp
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         listener.bind(("127.0.0.1", 0))
@@ -243,9 +235,7 @@ def test_native_http_uses_validated_numeric_pin_and_original_host(monkeypatch):
                         if len(request) > 8192:
                             raise RuntimeError("synthetic request exceeded test bound")
                     requests.append(bytes(request))
-                    connection.sendall(
-                        b"HTTP/1.1 200 OK\r\nContent-Length: 8\r\nConnection: close\r\n\r\nfixture!"
-                    )
+                    connection.sendall(wire)
             except Exception as error:
                 errors.append(type(error).__name__)
 
@@ -262,11 +252,17 @@ def test_native_http_uses_validated_numeric_pin_and_original_host(monkeypatch):
         thread = threading.Thread(target=serve, name="synthetic-dns-pin-peer")
         thread.start()
         try:
-            result = acquisition.fetch_response("http://pin.fixture.invalid/feed", timeout=5)
+            url = "http://pin.fixture.invalid/feed"
+            if redirect:
+                with pytest.raises(WorkbenchError, match="^DESTINATION_BLOCKED$"):
+                    acquisition.fetch_response(url, timeout=5)
+            else:
+                result = acquisition.fetch_response(url, timeout=5)
+                assert result.status == 200 and result.body == b"fixture!"
         finally:
             thread.join(timeout=4)
             assert not thread.is_alive(), "synthetic DNS-pin peer failed to stop"
-        assert not errors and result.status == 200 and result.body == b"fixture!"
+        assert not errors
         assert targets == [("93.184.216.34", 80)]
         assert len(requests) == 1 and requests[0].startswith(b"GET /feed HTTP/1.1\r\n")
         assert b"\r\nHost: pin.fixture.invalid\r\n" in requests[0]

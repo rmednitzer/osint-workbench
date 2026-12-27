@@ -6,7 +6,6 @@ import sys
 import tempfile
 import time
 import uuid
-from datetime import timedelta
 from typing import Literal
 from urllib.parse import urlencode, urlsplit
 
@@ -16,10 +15,10 @@ from pydantic import Field, model_serializer, model_validator
 from . import fetch
 from .api_http import request_json
 from .api_parser import item_limit
-from .collection import _collection_connection
+from .collection import _collection_connection, _failure_schedule
 from .contracts import DocumentInput, Identifier, StrictModel
 from .credentials import CredentialRef, resolve_credential
-from .errors import SourceHTTPError, WorkbenchError
+from .errors import WorkbenchError
 from .lifecycle import assert_key_visible
 from .oauth import OAuthClient, obtain_token
 from .text import digest
@@ -362,20 +361,9 @@ def collect_api(source: ApiSource, db, store, *, max_pages=1, timeout=60, restar
                 "run_id": str(run_id),
             }
         except Exception as exc:
-            code = exc.code if isinstance(exc, WorkbenchError) else "API_BACKEND_FAILURE"
             try:
                 conn.rollback()
-                retry_at = None
-                if isinstance(exc, SourceHTTPError):
-                    now = conn.execute("SELECT clock_timestamp() AS now").fetchone()["now"]
-                    if exc.retry_after_seconds is not None:
-                        retry_at = now + timedelta(seconds=exc.retry_after_seconds)
-                    elif exc.retry_after_at is not None:
-                        retry_at = exc.retry_after_at
-                    if retry_at is not None:
-                        retry_at = min(
-                            retry_at, now + timedelta(seconds=fetch.MAX_RETRY_AFTER_SECONDS)
-                        )
+                code, retry_at = _failure_schedule(conn, exc, "API_BACKEND_FAILURE")
                 conn.execute(
                     "UPDATE ow.collection_runs SET "
                     "status='failed',error_code=%s,finished_at=clock_timestamp() WHERE "

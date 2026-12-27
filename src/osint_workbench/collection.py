@@ -61,6 +61,7 @@ def feed_documents(raw: bytes, source_id: str) -> list[DocumentInput | None]:
                 "FEED_PARSE_FAILED",
                 "FEED_ENTRY_LIMIT",
                 "FEED_INVALID_ENTRY",
+                "FEED_CONFLICTING_IDENTITY",
                 "FEED_INVALID_DATE",
                 "FEED_RESULT_LIMIT",
                 "SOURCE_TOO_LARGE",
@@ -73,8 +74,14 @@ def feed_documents(raw: bytes, source_id: str) -> list[DocumentInput | None]:
             None if row is None else DocumentInput.model_validate_json(json.dumps(row))
             for row in decoded
         ]
-        if any(d is not None and d.source_id != source_id for d in documents):
-            raise ValueError
+        # Recheck the child output before any item can be committed.
+        seen = set()
+        for document in documents:
+            if document is None:
+                continue
+            if document.source_id != source_id or document.external_id in seen:
+                raise ValueError
+            seen.add(document.external_id)
         return documents
     except (ValueError, TypeError):
         raise WorkbenchError("FEED_PARSE_FAILED") from None
@@ -155,6 +162,21 @@ def html_documents(raw, source):
         ]
     except (ValueError, TypeError):
         raise WorkbenchError("HTML_PARSE_FAILED") from None
+
+
+def _failure_schedule(conn, exc, fallback):
+    """Return the public error and any server deadline for the failure transaction."""
+    if not isinstance(exc, SourceHTTPError):
+        return (exc.code if isinstance(exc, WorkbenchError) else fallback), None
+    # Compare dates and start relative waits at persistence using the same database clock.
+    now = conn.execute("SELECT clock_timestamp() AS now").fetchone()["now"]
+    retry_at = exc.retry_after_at
+    if exc.retry_after_seconds is not None:
+        retry_at = now + timedelta(seconds=exc.retry_after_seconds)
+    limit = now + timedelta(seconds=MAX_RETRY_AFTER_SECONDS)
+    if retry_at is not None and retry_at > limit:
+        return "SOURCE_RETRY_AFTER_CAPPED", limit
+    return exc.code, retry_at
 
 
 @contextmanager
@@ -368,24 +390,9 @@ def collect(source: Source, db: Database, store: EvidenceStore, *, due_only=Fals
                 "run_id": str(run_id),
             }
         except Exception as exc:
-            code = exc.code if isinstance(exc, WorkbenchError) else "COLLECT_BACKEND_FAILURE"
             try:
                 conn.rollback()
-                retry_at = None
-                if isinstance(exc, SourceHTTPError):
-                    # Use the database clock for both absolute-date comparison
-                    # and relative waits. Persistence later than receipt is a
-                    # conservative extension; never trust an origin Date clock.
-                    now = conn.execute("SELECT clock_timestamp() AS now").fetchone()["now"]
-                    if exc.retry_after_seconds is not None:
-                        retry_at = now + timedelta(seconds=exc.retry_after_seconds)
-                    elif exc.retry_after_at is not None:
-                        retry_at = exc.retry_after_at
-                    if retry_at is not None:
-                        limit = now + timedelta(seconds=MAX_RETRY_AFTER_SECONDS)
-                        if retry_at > limit:
-                            retry_at = limit
-                            code = "SOURCE_RETRY_AFTER_CAPPED"
+                code, retry_at = _failure_schedule(conn, exc, "COLLECT_BACKEND_FAILURE")
                 conn.execute(
                     """UPDATE ow.collection_runs SET status='failed',error_code=%s,
                     finished_at=clock_timestamp() WHERE run_id=%s""",

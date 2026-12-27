@@ -28,6 +28,17 @@ MAX_DNS_ADDRESSES = 64
 MAX_DNS_PACKET = 4096
 MAX_DNS_ADDRESS = 64
 MAX_RETRY_AFTER_SECONDS = 604800
+# Special-use and transition prefixes whose classification varies across Python releases.
+_BLOCKED_NETWORKS = (
+    ipaddress.ip_network("100.64.0.0/10"),  # Shared address space (CGNAT)
+    ipaddress.ip_network("168.63.129.16/32"),  # Azure platform virtual address
+    ipaddress.ip_network("192.88.99.0/24"),  # 6to4 relay anycast
+    ipaddress.ip_network("64:ff9b::/96"),  # NAT64
+    ipaddress.ip_network("64:ff9b:1::/48"),  # Local-use translation
+    ipaddress.ip_network("2001::/32"),  # Teredo
+    ipaddress.ip_network("2002::/16"),  # 6to4
+    ipaddress.ip_network("3fff::/20"),  # Documentation
+)
 _WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 _LONG_WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -155,7 +166,8 @@ def public_addresses(addresses: list[str]) -> list[str]:
         if isinstance(value, ipaddress.IPv6Address) and value.ipv4_mapped:
             value = value.ipv4_mapped
         if (
-            not value.is_global
+            any(value in network for network in _BLOCKED_NETWORKS)
+            or not value.is_global
             or value.is_multicast
             or value.is_unspecified
             or value.is_reserved

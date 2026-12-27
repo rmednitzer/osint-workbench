@@ -61,6 +61,7 @@ def parse(raw: bytes, source_id: str) -> list[DocumentInput | None]:
     ):
         raise WorkbenchError("FEED_INVALID_ENTRY")
     documents = []
+    seen: dict[str, DocumentInput] = {}
     for (entry, identity, title, text), complete in zip(entries, offered, strict=True):
         if not complete:
             documents.append(None)
@@ -71,16 +72,22 @@ def parse(raw: bytes, source_id: str) -> list[DocumentInput | None]:
                 published = datetime.fromtimestamp(calendar.timegm(entry.published_parsed), UTC)
             except (ValueError, OverflowError, OSError):
                 raise WorkbenchError("FEED_INVALID_DATE") from None
-        documents.append(
-            admit_document(
-                source_id=source_id,
-                external_id=identity,
-                title=(title or NO_TITLE)[:2000],
-                # A headline is all that some entries say, and it is the publisher's.
-                text=text or title,
-                published_at=published,
-            )
+        document = admit_document(
+            source_id=source_id,
+            external_id=identity,
+            title=(title or NO_TITLE)[:2000],
+            # A headline is all that some entries say, and it is the publisher's.
+            text=text or title,
+            published_at=published,
         )
+        # Compare the fields that would be stored. A refusal never claims an identity.
+        if document is not None:
+            if identity in seen:
+                if seen[identity] != document:
+                    raise WorkbenchError("FEED_CONFLICTING_IDENTITY")
+                continue
+            seen[identity] = document
+        documents.append(document)
     return documents
 
 

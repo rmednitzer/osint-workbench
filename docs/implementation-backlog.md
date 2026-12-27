@@ -40,8 +40,7 @@ behaviour, its observable consequence and a condition that can be checked.
 
 ## Next increments
 
-1. ACQ-2, ACQ-3 and ACQ-5 as one acquisition hardening change.
-2. OPS-1, SEC-2 and SEC-4. SEC-2 edits a workflow and needs its own approval.
+1. OPS-1, SEC-2 and SEC-4. SEC-2 edits a workflow and needs its own approval.
 
 [ADR-0076](adr/0076-quality-targets.md) fixes the quality targets. BRF-2 is now the owner's
 work and can proceed in parallel, starting with ten labelled cases. RET-4, RET-9, INF-4,
@@ -77,9 +76,6 @@ scenarios that a workstream owns.
 
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
-| ACQ-2 | P2, S | `feed_parser.parse` accepts entries that share an identity but differ in content. Each changed container then adds versions and jobs for all of them | A two-collection test shows a fixed code or deterministic deduplication without growth |
-| ACQ-3 | P2, S | `api_acquisition.collect_api` caps an oversized `Retry-After` silently and records `SOURCE_HTTP_ERROR` | API runs record `SOURCE_RETRY_AFTER_CAPPED`, as feeds do |
-| ACQ-5 | P2, S | `fetch.public_addresses` admits 192.88.99.0/24 and 168.63.129.16, and 3fff::/20 on Python 3.12.3. No test follows a redirect to a private address | Explicit deny ranges and tests on both LTS runtimes, including CGNAT, NAT64, 6to4, Teredo and a blocked redirect hop without a second connection |
 | ACQ-6 | P2, M | The API unit allows 60 s and the adapter at most 120 s. On the audit VM 1,600 KEV entries took about 20 s and 10,000 did not finish. Admission is all or nothing | A measured first ingest of a current-size catalogue on a named profile, and a recorded choice between a higher limit and faster or resumable admission |
 | ACQ-7 | P2, L | Acquisition records no machine-readable rights signals. API and static HTML sources need an operator rights declaration. RSS and Atom sources need none | Robots rules (RFC 9309) and text-and-data-mining reservations are stored with the snapshot, and a fail-closed disposition applies before indexing or enrichment. RSS and Atom sources need a declaration too, or the exception is documented. Track the IETF AI-preference drafts before fixing the format |
 | ACQ-8 | P2, M | A feed that turns empty is recorded as a success. So is a run whose items were all [refused](adr/0070-text-storage-limits.md): it reports a count without reasons, and `health` does not read it. A static page that changes to a valid error or consent page replaces the current version. Truncated and unparseable input is already refused | E19, E40: synthetic tests show a distinct outcome for an empty feed after a non-empty one, for a run that refused every item and for a static page that turned into an error or consent page, and that such a page does not replace the current version. An operator can see refusals without direct SQL |

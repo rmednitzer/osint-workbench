@@ -2,6 +2,8 @@
 
 import json
 import time
+from datetime import UTC, timedelta
+from email.utils import format_datetime
 
 import psycopg
 import pytest
@@ -208,6 +210,40 @@ def test_actual_oauth_token_retry_after_persisted_without_resource_request(
             "SELECT next_attempt>clock_timestamp()+interval '110 seconds' FROM ow.collection_state"
         ).fetchone()[0]
     assert_oauth_not_retained(roles, store)
+
+
+@pytest.mark.parametrize(
+    ("status", "hint", "error"),
+    [
+        (b"429 Too Many Requests", b"604800", "SOURCE_HTTP_ERROR"),
+        (b"429 Too Many Requests", b"604801", "SOURCE_RETRY_AFTER_CAPPED"),
+        (b"503 Unavailable", None, "SOURCE_RETRY_AFTER_CAPPED"),
+    ],
+)
+def test_api_retry_after_reports_only_delays_beyond_seven_days(
+    databases, tmp_path, monkeypatch, collection_certificates, status, hint, error
+):
+    _, _, roles = databases
+    store = EvidenceStore(tmp_path / "objects")
+    with psycopg.connect(roles["admin"]) as conn:
+        before = conn.execute("SELECT clock_timestamp()").fetchone()[0]
+        if hint is None:
+            later = before.astimezone(UTC) + timedelta(days=8)
+            hint = format_datetime(later, usegmt=True).encode()
+        wire = response(TOKEN.encode(), status, b"Retry-After: " + hint + b"\r\n")
+        with tls_peer(monkeypatch, collection_certificates, wire=wire) as peer:
+            with pytest.raises(WorkbenchError) as caught:
+                collect_api(configured(tmp_path), Database(roles["collector"]), store)
+        assert caught.value.args == (error,) and len(peer.requests) == 1
+        assert conn.execute("SELECT status,error_code FROM ow.collection_runs").fetchall() == [
+            ("failed", error)
+        ]
+        after = conn.execute("SELECT clock_timestamp()").fetchone()[0]
+    progress, source_state, heads = state(roles)
+    assert source_state == {"last_success": None, "last_error": error}
+    assert before + timedelta(days=7) <= progress["next_attempt"] <= after + timedelta(days=7)
+    assert progress["failures"] == 1 and heads == 0
+    assert_no_secret(roles, store)
 
 
 def test_actual_kev_tls_replay_revision_absence_and_atomic_rejection(

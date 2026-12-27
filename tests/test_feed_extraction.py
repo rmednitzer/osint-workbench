@@ -42,6 +42,20 @@ def pairs(documents):
     return [d and (d.external_id, d.title, d.text) for d in documents]
 
 
+def test_repeated_feed_identity_uses_admitted_fields_and_link_fallback():
+    link = '<link href="https://feed.invalid/story"/>'
+    entry = f"<title>Title</title><content>Text</content>{link}"
+    # A bare link has the same identity but neither a title nor text.
+    assert pairs(feed_documents(atom(entry, link, entry, link), "fixture")) == [
+        ("https://feed.invalid/story", "Title", "Text"),
+        None,
+        None,
+    ]
+    dated = entry + "<published>2026-01-02T03:04:05Z</published>"
+    with pytest.raises(WorkbenchError, match="^FEED_CONFLICTING_IDENTITY$"):
+        feed_documents(atom(entry, dated), "fixture")
+
+
 def test_each_missing_field_is_stored_or_refused_by_its_rule():
     documents = feed_documents(
         rss(
@@ -169,6 +183,36 @@ def rows(roles, query):
 
 DOCUMENTS = "SELECT count(*) FROM ow.documents"
 JOBS = "SELECT count(*) FROM ow.jobs"
+
+
+@pytest.mark.integration
+def test_conflicting_feed_identity_cannot_grow_versions_across_collections(
+    databases, tmp_path, monkeypatch
+):
+    writer, _, roles = databases
+    collector, store = Database(roles["collector"]), EvidenceStore(tmp_path / "objects")
+    feed = rss(item("other", "Other", "Earlier item"), GOOD, item("good", "Good", "Changed"))
+    for channel in (b"First", b"Second"):
+        body = feed.replace(b"<title>S</title>", b"<title>" + channel + b"</title>")
+        install(monkeypatch, ResponseWire(body=body))
+        with pytest.raises(WorkbenchError, match="^FEED_CONFLICTING_IDENTITY$"):
+            collect(source(), collector, store)
+    runs = rows(
+        roles, "SELECT status,error_code,accepted_documents,raw_sha256 FROM ow.collection_runs"
+    )
+    assert runs == [("failed", "FEED_CONFLICTING_IDENTITY", 0, None)] * 2
+    assert rows(roles, "SELECT last_error FROM ow.sources") == [("FEED_CONFLICTING_IDENTITY",)]
+    assert rows(roles, DOCUMENTS) == rows(roles, JOBS) == [(0,)]
+    assert rows(roles, "SELECT count(*) FROM ow.snapshots") == [(0,)]
+    assert not any(path.is_file() for path in store.root.rglob("*"))
+
+    # A corrected feed can be collected on the next due tick without a state reset.
+    due(writer)
+    install(monkeypatch, ResponseWire(body=rss(GOOD, GOOD)))
+    result = collect(source(), collector, store, due_only=True)
+    assert (result["status"], result["documents"], result["refused_documents"]) == ("success", 1, 0)
+    assert rows(roles, DOCUMENTS) == rows(roles, JOBS) == [(1,)]
+    assert rows(roles, "SELECT last_error FROM ow.sources") == [(None,)]
 
 
 @pytest.mark.integration

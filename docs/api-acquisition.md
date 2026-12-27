@@ -164,13 +164,15 @@ provider account or authorization scope changes.
 
 Failures retain committed progress and fixed diagnostic codes. Authentication,
 entitlement, redirect, media/schema, size, cursor and transport failures remain
-explicit. HTTP 429/503 may extend the reserved due time using bounded validated
-`Retry-After`; otherwise existing exponential per-source backoff applies. The API
-collector applies the same seven-day cap as the
-[feed collector](scheduled-acquisition.md#server-requested-retry-delays) but does
-not report `SOURCE_RETRY_AFTER_CAPPED`: the run records `SOURCE_HTTP_ERROR`. There
-is no sleep/retry loop, provider-wide quota, charging ledger, watermark or deletion
-reconciliation.
+explicit. HTTP 429/503 can extend the reserved due time using the same
+[bounded retry policy](scheduled-acquisition.md#server-requested-retry-delays)
+as feed collection. If a valid delay or HTTP date exceeds seven days from the
+database clock at failure handling, the collector caps it at seven days and
+reports `SOURCE_RETRY_AFTER_CAPPED` in the error, run and source state. A hint
+of exactly seven days still yields `SOURCE_HTTP_ERROR`. A missing or invalid
+hint leaves exponential backoff in force. No hint can shorten an existing
+later reservation. There is no sleep/retry loop, provider-wide
+quota, charging ledger, watermark or deletion reconciliation.
 
 A repeated cursor (`API_CURSOR_LOOP`) or the cycle cap (`API_CYCLE_PAGE_LIMIT`)
 leaves the stored continuation in place, so later ticks fail again. Reconcile with

@@ -36,8 +36,8 @@ runbook has the full contract.
 | Area | Implemented | Limits |
 | --- | --- | --- |
 | [Storage and evidence](docs/architecture.md) | External typed configuration, an empty bundled source list, immutable raw and normalized versions, current document heads, content-addressed objects with integrity checks and a store budget, [store readiness before chunk claims](docs/operational-profile.md#bounded-worker) | One operator, no tenancy. Objects are private unless group reading is configured. Text with NUL or more than 1,000,000 characters is refused |
-| [Feeds](docs/scheduled-acquisition.md) and [static HTML](docs/static-html-acquisition.md) | RSS, Atom and one-page static HTML over public HTTP(S), pinned address resolution, checks on every redirect, byte and time limits, conditional requests, due ticks, backoff, bounded `Retry-After`. An entry that no document can hold is [refused alone](docs/adr/0070-text-storage-limits.md). An entry without a title or a text is [stored or refused by rule](docs/adr/0071-feed-entries-and-block-breaks.md), and both extractors end lines at block elements | Refused entries are only counted. No JavaScript, crawling, PDF or archives. Compressed responses are refused. Limits are per source, not per host. Rights are declared by the operator; `robots.txt` is not read |
-| [JSON APIs](docs/api-acquisition.md), [KEV format](docs/kev-acquisition.md), [OAuth](docs/oauth-acquisition.md) | HTTPS GET pages with atomic continuation and the same refusal of single items, a KEV catalogue adapter, credentials by reference, bearer, API key and client-credentials authentication | One page per tick. Only sources declared unmetered and free for all existing uses. No other provider adapter or OAuth flow |
+| [Feeds](docs/scheduled-acquisition.md) and [static HTML](docs/static-html-acquisition.md) | RSS, Atom and one-page static HTML over public HTTP(S), pinned addresses with explicit special-use exclusions on every hop, byte and time limits, conditional requests, due ticks, backoff, bounded `Retry-After`. Identical entries count once. Conflicting entries with the same identity fail the feed. An entry that no document can hold is [refused alone](docs/adr/0070-text-storage-limits.md). An entry without a title or a text is [stored or refused by rule](docs/adr/0071-feed-entries-and-block-breaks.md), and both extractors end lines at block elements | Refused entries are only counted. No JavaScript, crawling, PDF or archives. Compressed responses are refused. Limits are per source, not per host. Rights are declared by the operator; `robots.txt` is not read |
+| [JSON APIs](docs/api-acquisition.md), [KEV format](docs/kev-acquisition.md), [OAuth](docs/oauth-acquisition.md) | HTTPS GET pages with atomic continuation and the same refusal of single items, a KEV catalogue adapter, credentials by reference, bearer, API key and client-credentials authentication. Runs report `SOURCE_RETRY_AFTER_CAPPED` for valid waits beyond seven days | One page per tick. Only sources declared unmetered and free for all existing uses. No other provider adapter or OAuth flow |
 | [Jobs](docs/workflows.md) | Leases, fencing, bounded retries, renewal, cancellation, operation-bound chunk requests, verified chunk output, separate SQL identities for chunking, local enrichment and remote dispatch | Cancellation stops acceptance, not computation or remote cost. An operator can list, requeue and [acknowledge](docs/adr/0074-job-repair.md) failed jobs under the writer credential. A requeue checks no store, server or route |
 | [MCP and CLI reads](docs/mcp-read-contract.md) | Seven read-only stdio tools with untrusted-data warnings, strict schemas, a 64 KiB result limit, source and publication filters, a references view, exact document ranges and an exact reader-grant check | Live pages, no snapshot across calls. No rate limit. No remote transport. No assistant client has been tested |
 | [Lexical search](docs/mcp-read-contract.md#lexical-matching) | PostgreSQL full-text search with deterministic order. [CVE and GHSA identifiers](docs/adr/0072-identifier-search.md) are found anywhere in a title or text | The `simple` configuration has no stemming, German compound splitting or folding. Phrases and other hyphenated words can be missed in long documents. The index of a very long text can miss some of its words. The status counts such documents |
@@ -57,6 +57,25 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
+For ACQ-2, `tests/test_feed_extraction.py` checks that changing only the channel
+title of a conflicting feed creates no snapshots, documents or jobs across two
+collections. For ACQ-3, `tests/test_api_acquisition.py` checks the stored deadline,
+run error and source error for numeric and absolute retry advice. For ACQ-5,
+`tests/test_dns_policy.py` checks special-use prefixes and a redirect that must
+stop before a second connection.
+
+On 2026-12-27 the local Python 3.12.14 wheel passed 580 targeted tests with
+disposable PostgreSQL 18, synthetic inputs and loopback peers. Its SHA-256 was
+`41847957571a712bf14dba9ed1831a1a371362c8e9802f93563de97bb81eeb10`.
+These tests did not exercise live providers or Internet DNS.
+
+## Earlier verification
+
+On 2026-12-27, Verify foundation run `52150524728` on `main` at `e5dd526b99ba`
+covered JOB-9, MCP-1 and CLD-7. The installed wheel passed 2,354 tests on each
+required profile. Signing and download verification passed for four distributions.
+This run predates the acquisition changes.
+
 For JOB-9, Verify foundation run `52137725616` verified PR #105 on 2026-12-27.
 GitHub tested merge `635b1cef61a7`, whose tree
 matched head `1116eebe6bd2`. The installed wheel passed all 2,352 tests on each
@@ -68,8 +87,6 @@ Compose core, dependency audits and both build continuity checks also passed.
 The local Python 3.12 wheel for the same head passed 96 targeted tests with
 disposable PostgreSQL 18. Its SHA-256 digest was
 `9add11ef32a4ef58e0f88ecdd2044e1b55ebbd538fd9b4b47234f4e4c0cbc86b`.
-
-## Earlier verification
 
 The service, signing and download results below cover earlier revisions.
 The JOB-9 PR run did not repeat those checks.

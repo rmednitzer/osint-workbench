@@ -158,9 +158,15 @@ new container is a change from the current head and is recorded as a new
 version. Core v8 grants the collector only the digests needed for this
 comparison; see [ADR-0040](adr/0040-feed-item-version-reuse.md).
 
-Entries that share an `id` (or, without an `id`, a link) within one feed are not
-detected. If they differ, each changed container re-versions them, adding documents
-and jobs, and only the last remains the current head.
+Within one response, the parser uses the entry `id` or, if absent, its link.
+It counts identical admitted copies once, in first occurrence order. Individually
+refused entries still count separately and do not claim an identity. If two
+admitted entries share an identity but differ in title, text or publication time,
+the whole run fails with `FEED_CONFLICTING_IDENTITY` before storing the response
+or any item. The previous heads and validators remain in place. Check the source
+for reused identifiers. The next due tick requests a full response and can
+accept it once the conflict is gone. See the
+[decision on repeated entries](adr/0071-feed-entries-and-block-breaks.md#repeated-identities-2026-12-27).
 
 Feed text extraction ends a line at `br` and at the start and end of every block
 element of the HTML standard, including table rows and cells. Inline and unknown
@@ -242,14 +248,17 @@ resolver and receiver and reports unconfirmed cleanup explicitly. Startup and up
 to three one-second cleanup joins are additional overhead; libc/NSS allocations
 before the returned Python result are outside these message limits.
 
-Translation and tunnelling ranges, including NAT64 `64:ff9b::/96` and
-`64:ff9b:1::/48`, 6to4 and Teredo, are refused even when the embedded IPv4 address
-is public. One refused answer rejects the whole set, so IPv4-only destinations
-cannot be collected through DNS64 that synthesizes addresses from those NAT64
-prefixes on an IPv6-only network. Admission relies on
-Python address properties, which admit `192.88.99.0/24` and `168.63.129.16`, and
-admit `3fff::/20` on some supported Python builds. Where that matters, block these
-destinations with host egress policy.
+The transport checks every answer before connecting, including on each redirect.
+It checks IPv4-mapped IPv6 addresses as IPv4. In addition to Python's address
+checks it explicitly blocks shared space (`100.64.0.0/10`), the Azure platform
+address `168.63.129.16`, 6to4 relay anycast (`192.88.99.0/24`) and the IPv6
+documentation prefix `3fff::/20`.
+
+It also blocks NAT64 (`64:ff9b::/96` and `64:ff9b:1::/48`), 6to4 (`2002::/16`)
+and Teredo (`2001::/32`) even when the embedded IPv4 address is public. One
+blocked answer rejects the whole set with `DESTINATION_BLOCKED`. This excludes
+IPv4-only destinations reached through those DNS64 prefixes on IPv6-only networks.
+Keep host egress controls for site-specific routes and translation prefixes.
 
 Native TLS fixtures use ephemeral authored certificates, add their CA only to a
 test context, and route TCP only to loopback. They exercise real TLS, framing,

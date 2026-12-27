@@ -130,3 +130,22 @@ A description with tags in the text of a `text/plain` element loses those tags, 
 before. A block tag among them now also ends a line. Real feeds and the time for a
 large configuration stay unproved. [STATUS](../../STATUS.md) names the hosted runs
 and the commit that they cover.
+
+## Repeated identities, 2026-12-27
+
+ACQ-2 closes the repeated-identity gap above. A feed with two different items
+under one key could create versions and jobs for both on every channel edit.
+Picking the first or last item would let feed order decide which evidence is
+current. The parser now keeps one copy when all admitted fields agree and
+rejects the whole response with `FEED_CONFLICTING_IDENTITY` when they disagree.
+Before publishing the raw feed or accepting any item, the collector checks that
+the parser returned at most one document per key. A refused entry still counts
+separately.
+
+This can delay unrelated entries until the publisher corrects the feed.
+Extraction of accepted text, the extractor label, existing heads and the schema
+stay unchanged. Reverting the code would allow the growth to recur. Neither
+direction removes existing versions or jobs. The two-collection regression in
+`tests/test_feed_extraction.py` changes the channel title and checks both failed
+runs and the absence of new snapshots, documents and jobs. A corrected response
+then succeeds on the next due tick.

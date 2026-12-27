@@ -117,28 +117,30 @@ def test_evaluation_rejects_symlink_before_creating_output(tmp_path):
     assert result.returncode == 1 and not output.exists()
 
 
-def test_parser_response_cannot_expand_configured_source_authority(monkeypatch):
+@pytest.mark.parametrize(("source_id", "count"), [("other-source", 1), ("configured-source", 2)])
+def test_parser_response_cannot_expand_configured_source_authority(monkeypatch, source_id, count):
     from types import SimpleNamespace
 
     from osint_workbench.collection import feed_documents
     from osint_workbench.errors import WorkbenchError
 
-    def different_source(command, *, stdout, **kwargs):
+    def invalid_response(command, *, stdout, **kwargs):
         stdout.write(
             json.dumps(
                 [
                     {
-                        "source_id": "other-source",
+                        "source_id": source_id,
                         "external_id": "one",
                         "title": "Forged",
-                        "text": "Cross-source result",
+                        "text": "Synthetic parser output",
                     }
                 ]
+                * count
             ).encode()
         )
         return SimpleNamespace(returncode=0)
 
-    monkeypatch.setattr("osint_workbench.collection.subprocess.run", different_source)
+    monkeypatch.setattr("osint_workbench.collection.subprocess.run", invalid_response)
     with pytest.raises(WorkbenchError, match="FEED_PARSE_FAILED"):
         feed_documents(b"synthetic child protocol fixture", "configured-source")
 
