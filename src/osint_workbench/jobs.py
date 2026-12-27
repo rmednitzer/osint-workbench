@@ -125,7 +125,14 @@ class Jobs:
             ).fetchall()
         return [row["payload"] for row in rows]
 
-    def claim(self, *, kinds: list[str] | None = None, lease_seconds: int = 30, transaction=None):
+    def claim(
+        self,
+        *,
+        kinds: list[str] | None = None,
+        lease_seconds: int = 30,
+        before_claim=None,
+        transaction=None,
+    ):
         """A supplied transaction owns the provisional claim and its event."""
         _seconds(lease_seconds)
         _kinds(kinds)
@@ -152,6 +159,9 @@ class Jobs:
                     )
                     self.event(conn, row, "failed", "ATTEMPTS_EXHAUSTED")
                     continue
+                if before_claim is not None:
+                    # Check the locked candidate after reaping and before spending an attempt.
+                    before_claim(conn, row)
                 claimed = conn.execute(
                     """UPDATE ow.jobs SET status='running',attempt=attempt+1,fence=%s,
                     lease_until=clock_timestamp()+make_interval(secs=>%s),

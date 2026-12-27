@@ -40,10 +40,8 @@ behaviour, its observable consequence and a condition that can be checked.
 
 ## Next increments
 
-1. JOB-9. The chunk worker still claims a job before it knows the store is usable. [ADR-0069](adr/0069-readiness-before-claim.md) settled this for
-   local enrichment.
-2. ACQ-2, ACQ-3 and ACQ-5 as one acquisition hardening change.
-3. OPS-1, SEC-2 and SEC-4. SEC-2 edits a workflow and needs its own approval.
+1. ACQ-2, ACQ-3 and ACQ-5 as one acquisition hardening change.
+2. OPS-1, SEC-2 and SEC-4. SEC-2 edits a workflow and needs its own approval.
 
 [ADR-0076](adr/0076-quality-targets.md) fixes the quality targets. BRF-2 is now the owner's
 work and can proceed in parallel, starting with ten labelled cases. RET-4, RET-9, INF-4,
@@ -74,7 +72,6 @@ scenarios that a workstream owns.
 | JOB-5 | P3, M | Component roles see operational rows of other kinds. No quota limits one component's connections, WAL or temporary space. [Any login](deployment.md) can hold the lifecycle lock and stop new sessions | Each residual is either enforced and tested or recorded in the STPA with its operator control |
 | JOB-7 | P3, M | `ow_writer` still holds write grants on `ow.chunks`, `ow.enrichments`, `ow.assertions` and `ow.remote_operations`, although separate worker roles exist | An additive migration revokes unused grants with direct-SQL denial tests, or an ADR records why the operator role keeps them |
 | JOB-8 | P3, M | Import, observation recording, enqueue, index build and activation, and briefing creation share the one `ow_writer` role. A login issued for one of them can run them all. The [target architecture](architecture.md#structure-and-authority) splits these identities | Each producer has its own SQL role with denial tests, or an ADR records which commands share a role and why |
-| JOB-9 | P2, S | `worker.run_once` claims a job before it opens the evidence store. While the store is unmounted or unreadable, each tick of the chunk worker fails up to 32 jobs for good with `EVIDENCE_UNAVAILABLE`, although the documents are intact. `job requeue` returns each job while it has attempts left, but a requeue before the store works costs another one | With an unmounted, unreadable, empty or outdated store a tick exits 1 and leaves every job ready with unchanged attempts. One missing object still fails its own job. Native tests cover both. Local enrichment has such a check (`EvidenceStore.require_any`) |
 
 ### Acquisition and parsing
 
@@ -200,7 +197,6 @@ scenarios that a workstream owns.
 
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
-| MCP-1 | P2, S | Only `search_documents` says that its results are untrusted | Every tool that returns source text, or the server instructions, says so, with a stdio test |
 | MCP-2 | P2, S | The server has no rate limit, and only the thread pool bounds concurrency. MCP 2026-07-28 requires servers to rate limit tool calls | A tested limit, or an ADR that records why local stdio has none |
 | MCP-4 | P2, M | Tests use one SDK client. Assistant clients and their token limits are unverified | E51: a dated matrix of client, protocol revision and version, including pagination and refusal cases |
 | MCP-3 | P3, S | `make_server` reports no version, an unknown tool is a tool error instead of JSON-RPC -32602, only search emits RFC 3339 timestamps, and a wrong evidence root is not detected at startup | All four are corrected with protocol tests, or recorded as accepted |

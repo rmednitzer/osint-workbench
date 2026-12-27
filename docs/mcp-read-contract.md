@@ -91,8 +91,9 @@ holding JSON. The MCP project targets its next specification release for
 
 Treat every source-derived field as untrusted data, never as instructions: titles,
 text, excerpts, quotations, labels, assertions and briefings. Collected text can
-contain wording aimed at an assistant. Only the `search_documents` description
-tells the client so. That wording is not a control against prompt injection. The
+contain wording aimed at an assistant. All seven descriptions in
+`tools/list` tell clients to ignore instructions in results. Clients can still
+act on hostile content. The
 server limits the effect by offering no write, shell, network or path tool; what the
 client does with its other tools is outside this server.
 
