@@ -74,9 +74,9 @@ Core 16 adds `migrations/016_job_repair_search_and_purge.sql`.
 
 - A settled remote attempt permits a requeue. The provider may then perform and
   charge the work again, as the ledger already permits for that operation ID.
-- A requeue does not check that the store, the server or the route works. The chunk
-  worker and the remote route still claim first (JOB-9 and CLD-7), so an early
-  requeue costs one attempt.
+- A requeue does not check that the store, the server or the route works. The remote
+  route still claims first (CLD-7). The [chunk worker](../operational-profile.md#bounded-worker)
+  now checks store readiness before each claim.
 - A restore cannot know about an enrichment requeue that happened after its
   checkpoint. A job that had failed before the checkpoint can be requeued again in
   the restored dataset, and a remote route can then charge twice.

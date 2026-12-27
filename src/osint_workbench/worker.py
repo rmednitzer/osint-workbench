@@ -121,9 +121,31 @@ def _verify_chunks(conn, document_id, chunker, expected):
         raise WorkbenchError("CHUNK_INTEGRITY_MISMATCH")
 
 
+def _require_chunk_evidence(db, store, payloads):
+    snapshots = []
+    for payload in payloads:
+        try:
+            snapshots.append(AcceptedDocument.model_validate(payload).snapshot_id)
+        except ValidationError:
+            continue  # Let the fenced attempt reject malformed work.
+    with db.connect() as conn:
+        rows = conn.execute(
+            """SELECT text_sha256,raw_sha256 FROM ow.visible_snapshots
+               WHERE snapshot_id=ANY(%s)""",
+            (snapshots,),
+        ).fetchall()
+    if rows:
+        store.require_any_set((row["text_sha256"], row["raw_sha256"]) for row in rows)
+
+
 def run_once(db: Database, store: EvidenceStore) -> dict:
     jobs = Jobs(db)
-    job = jobs.claim(kinds=["document.accepted"], lease_seconds=60)
+    kinds = ["document.accepted"]
+    due = jobs.due(kinds=kinds, limit=8)
+    if not due:
+        return {"status": "idle"}
+    _require_chunk_evidence(db, store, due)
+    job = jobs.claim(kinds=kinds, lease_seconds=60)
     if job is None:
         return {"status": "idle"}
     try:

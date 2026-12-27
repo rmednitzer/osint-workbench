@@ -76,3 +76,42 @@ def test_worker_store_busy_uses_existing_retry_budget(
             "last_error": "EVIDENCE_STORE_BUSY",
         }
         assert not conn.execute("SELECT 1 FROM ow.chunks").fetchone()
+
+
+def test_chunk_tick_checks_due_pairs_before_spending_attempts(databases, tmp_path):
+    from tests.test_operational_recovery import cli
+
+    writer, _, roles = databases
+    store = EvidenceStore(tmp_path / "objects")
+    root = tmp_path / "mounted"
+    options = dict(role="OW_CHUNK_DSN", dsn=roles["chunk"], root=root)
+    assert cli(["work-once"], **options) == {"status": "idle"}
+    for key in ("first", "second"):
+        writer.ingest(_input(key, key), key.encode() + b" raw", store)
+
+    def blocked():
+        cli(["work"], **options, error="EVIDENCE_UNAVAILABLE")
+        with writer.connect() as conn:
+            assert (
+                conn.execute("SELECT status,attempt FROM ow.jobs").fetchall()
+                == [{"status": "ready", "attempt": 0}] * 2
+            )
+            assert not conn.execute("SELECT 1 FROM ow.job_events WHERE event='claimed'").fetchone()
+
+    blocked()  # No mount.
+    unreadable = tmp_path / "unreadable"
+    unreadable.mkdir(mode=0o300)
+    options["root"] = unreadable
+    blocked()
+    options["root"] = root
+    partial = EvidenceStore(root)
+    blocked()  # Empty mount.
+    partial.put(b"unrelated")
+    blocked()  # Old store.
+    partial.put(b"first")
+    partial.put(b"second raw")
+    blocked()  # Both kinds of object, but no complete pair.
+    partial.put(b"second")
+    result = cli(["work-once"], **options)
+    assert result["error"] == "EVIDENCE_UNAVAILABLE"
+    assert cli(["work"], **options)["succeeded"] == 1
