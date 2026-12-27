@@ -1328,6 +1328,6 @@ It adds no hazard and claims no coverage of those lists.
 | --- | --- |
 | Client-side disclosure or obedience to hostile text | Outside the server guarantee |
 | Hostile content that stays in the accepted corpus | Open; lifecycle retirement is the operator's removal path |
-| Only `search_documents` describes results as untrusted | Open |
+| Clients may ignore the untrusted-data warning | All seven descriptions carry it over stdio. Client behaviour remains outside the server guarantee |
 | No tool rate limit and no concurrency or queue limit of the server's own, although MCP 2026-07-28 requires servers to rate limit tool invocations | Open; result bounds and statement and child-process timeouts do not limit call rate |
 | No tool-invocation audit log (MCP08:2025) | Open; whether to record calls, given privacy cost, is undecided |
