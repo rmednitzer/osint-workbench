@@ -40,9 +40,6 @@ behaviour, its observable consequence and a condition that can be checked.
 
 ## Next increments
 
-1. SEC-2 still needs the two distribution build logs from the first `main`
-   run with caching disabled. See [build evidence](build-evidence.md#ci-retention-and-signed-main-builds).
-
 [ADR-0076](adr/0076-quality-targets.md) fixes the quality targets. BRF-2 is now the owner's
 work and can proceed in parallel, starting with ten labelled cases. RET-4, RET-9, INF-4,
 BRF-3 and BRF-5 wait for it.
@@ -225,7 +222,6 @@ scenarios that a workstream owns.
 
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
-| SEC-2 | P2, S | The distribution job now disables cache sharing. The last verified main build still restored the uv cache | Record the new main run and commit in STATUS after both distribution jobs show cache restore and save disabled and `uv build --no-cache` |
 | SEC-3 | P2, S | The hashed build closure lags current releases, and the scheduled audit does not read it. The header of `build-constraints.txt` names uv 0.13.1, while the workflows pin 0.14.0 | A refresh by the [maintenance procedure](repository-maintenance.md) or a dated exception, an audit that includes `build-constraints.txt`, and a header that refers to the version pinned in the workflows |
 | SEC-5 | P2, M | Publisher SBOMs inside wheels are ignored. They can be partial. The projected SBOM also lacks elements from CISA's 2026 minimum list ([comparison](sbom.md#minimum-element-coverage)) | Their hashes are recorded as unverified evidence, a changed file fails a test, and each missing element is added or declined |
 | SEC-6 | P2, S | Immutable releases are disabled. No tag exists yet | The setting is on and read back before the first tag |

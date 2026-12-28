@@ -73,8 +73,17 @@ for the changed workflow, scanner and three test files in path order was
 
 For SEC-2, [the distribution build](docs/build-evidence.md#ci-retention-and-signed-main-builds)
 disables the Actions cache and uses a temporary uv cache. A local hashed
-build with uv 0.14.0 left the configured persistent cache empty. Verification
-on a push to `main` is still open.
+build with uv 0.14.0 left the configured persistent cache empty.
+
+On 2026-12-27, Verify foundation run `52167895814` tested the push to
+`main` at `18e2de2c0ce744c5b48f5346ad0663ae36640121`.
+Build jobs `161315880876` (Ubuntu 24.04, Python 3.12) and `161315880891`
+(Ubuntu 26.04, Python 3.14) both ran `setup-uv` with `enable-cache: false`
+and `uv build --no-cache` with build constraints and required hashes. Neither
+job restored or saved the shared uv cache.
+
+The installed wheel passed all 2,388 tests on each profile. Both continuity
+checks passed. Signing and download verification passed for all four distributions.
 
 ## Earlier verification
 

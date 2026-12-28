@@ -117,10 +117,13 @@ backend without rechecking its hash. The build still requires hashed,
 constrained inputs. The test job keeps its existing cache. A separate continuity
 job compares the original distributions with the tested files.
 
-To confirm SEC-2 after integration, inspect both `build` jobs of the push to
-`main`. Check the setup input, the build command and the absence of an Actions
-cache restore or save. Record the run and full commit in STATUS. A PR run
-checks the workflow on a test merge and cannot supply that main-run evidence.
+After a change to build caching, inspect both `build` jobs on the push to
+`main`. Check the setup input and build command above. In setup-uv 10.4.2,
+`enable-cache: false` disables restores and saves even when the log lists the
+defaults `restore-cache: true` and `save-cache: auto`. Check the log through
+post-job cleanup for any cache restore or save. Record the run, full commit
+and both job IDs in [STATUS](../STATUS.md#evidence-for-the-current-code).
+A PR run tests a separate merge commit.
 
 The foundation matrix uploads each successfully tested distribution pair and
 verified v3 receipt and four supplementary files as a separate `build-evidence-` artifact, retained for 30 days.
