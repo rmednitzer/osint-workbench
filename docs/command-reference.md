@@ -52,7 +52,7 @@ overlapping, owner and administrator identities wherever the table says "only".
 | `OW_LIFECYCLE_DSN` | `ow_lifecycle` | `lifecycle` (all actions) |
 | `OW_GC_DSN` | `ow_lifecycle` plus the SELECT grants listed in [garbage collection](garbage-collection.md#authority-and-assumptions) | `gc plan`, `gc apply` |
 | `OW_PURGE_DSN` | Only `ow_purger` | `purge plan`, `purge apply`, `runs plan`, `runs apply` |
-| `OW_RECOVERY_DSN` | For `checkpoint`, an operator able to read every application table. For `restore`, the schema owner or a superuser of the empty target | `checkpoint`, `restore` |
+| `OW_RECOVERY_DSN` | For `checkpoint`, an operator able to read every application table. For `restore`, a dedicated target login. [Review and domain records](recovery.md#operator-procedure) require ownership of the affected tables or a superuser | `checkpoint`, `restore` |
 | `OW_ACCOUNTING_DSN` | `ow_accounting`, never combined with `ow_writer` or a worker group | `cloud-ledger unsettled`, `cloud-ledger settle` |
 
 An enrichment kind is `document.enrich/GENERATOR_SHA256`. `enrich reconcile

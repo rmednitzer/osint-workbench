@@ -15,8 +15,9 @@ import sys
 
 import pytest
 from mcp import Client, StdioServerParameters
+from psycopg import sql
 
-from osint_workbench import lifecycle
+from osint_workbench import lifecycle, recovery
 from osint_workbench.collection import collect
 from osint_workbench.contracts import Source
 from osint_workbench.database import Database
@@ -25,6 +26,8 @@ from osint_workbench.evidence import EvidenceStore
 from osint_workbench.jobs import Jobs
 from osint_workbench.service import ReadService
 from osint_workbench.text import digest
+from tests.test_observations import accept, record, snapshot
+from tests.test_recovery import _fixture
 from tests.test_recovery import destination as destination
 from tests.test_scheduled_collection import ResponseWire, install
 from tests.test_workflows import FEED
@@ -284,6 +287,61 @@ def test_collected_chunked_checkpoint_restores_current_policy_and_restart_state(
             ).fetchall()
             == fixture["chunks"]
         )
+
+
+@pytest.mark.parametrize(
+    "table", ["assertion_reviews", "domain_observations", "domain_acceptances"]
+)
+def test_restore_requires_ownership_of_populated_provenance_tables(
+    databases, destination, tmp_path, table
+):
+    writer, _, roles = databases
+    store = EvidenceStore(tmp_path / "source")
+    if table == "assertion_reviews":
+        _fixture(writer, store, roles)
+    else:
+        context = {"writer": writer, "store": store, "roles": roles}
+        observation = record(context, snapshot())
+        if table == "domain_acceptances":
+            accept(context, observation)
+    source = Database(roles["admin"])
+    path = tmp_path / "checkpoint.owcp"
+    checkpoint = recovery.checkpoint(source, store, path)
+    policy_path = tmp_path / "current.owpolicy"
+    policy = lifecycle.export_policy(source, policy_path)
+    args = restore_arguments({**checkpoint, "path": path}, policy_path, policy, policy["revision"])
+
+    # Give the login full grants only on this disposable target. An accepted
+    # observation exercises two triggers, so satisfy the first one independently.
+    target = Database(destination["admin"])
+    with target.connect() as conn:
+        conn.execute("GRANT ALL ON ALL TABLES IN SCHEMA ow TO ow_test_reader")
+        conn.execute("GRANT ALL ON ALL SEQUENCES IN SCHEMA ow TO ow_test_reader")
+        if table == "assertion_reviews":
+            conn.execute("ALTER SCHEMA ow OWNER TO ow_test_reader")
+        if table == "domain_acceptances":
+            conn.execute("ALTER TABLE ow.domain_observations OWNER TO ow_test_reader")
+    root = tmp_path / "restored"
+    cli(
+        args,
+        role="OW_RECOVERY_DSN",
+        dsn=destination["reader"],
+        root=root,
+        error="RECOVERY_OWNER_REQUIRED",
+    )
+    assert not root.exists()
+    with target.connect() as conn:
+        assert conn.execute("SELECT 1 FROM ow.sources").fetchone() is None
+        assert conn.execute("SELECT revision FROM ow.lifecycle_control").fetchone()["revision"] == 0
+
+        conn.execute(
+            sql.SQL("ALTER TABLE ow.{} OWNER TO ow_test_reader").format(sql.Identifier(table))
+        )
+    cli(args, role="OW_RECOVERY_DSN", dsn=destination["reader"], root=root)
+    query = sql.SQL("SELECT * FROM ow.{}").format(sql.Identifier(table))
+    with source.connect() as original, target.connect() as restored:
+        expected = original.execute(query).fetchall()
+        assert expected and restored.execute(query).fetchall() == expected
 
 
 @pytest.mark.parametrize("fault", ["checkpoint-digest", "policy-digest", "policy-rollback"])

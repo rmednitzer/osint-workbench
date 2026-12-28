@@ -282,7 +282,7 @@ class EvidenceStore:
                 except FileNotFoundError:
                     exists = False
                 else:
-                    self.get(sha)
+                    self._reuse(sha, shard)
                     exists = True
             finally:
                 os.close(shard)
@@ -319,6 +319,13 @@ class EvidenceStore:
         finally:
             os.close(fd)
 
+    def _reuse(self, sha, directory):
+        # A concurrent writer's link can be visible before its directory syncs
+        # succeed. Establish durability ourselves before accepting metadata.
+        self.get(sha)
+        os.fsync(directory)
+        os.fsync(self.admitted_root())
+
     def put(self, data: bytes) -> str:
         if self.read_only:
             raise WorkbenchError("READ_ONLY_STORE")
@@ -334,7 +341,7 @@ class EvidenceStore:
             except FileNotFoundError:
                 pass
             else:
-                self.get(sha)
+                self._reuse(sha, directory)
                 return sha
             with self._allocation(len(data), sha) as allocate:
                 return self._put_admitted(data, sha, temp, directory) if allocate else sha
@@ -368,8 +375,9 @@ class EvidenceStore:
                     temp, sha, src_dir_fd=directory, dst_dir_fd=directory, follow_symlinks=False
                 )
             except FileExistsError:
-                self.get(sha)
-            os.fsync(directory)
+                self._reuse(sha, directory)
+            else:
+                os.fsync(directory)
         finally:
             os.unlink(temp, dir_fd=directory)
         return sha

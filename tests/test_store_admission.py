@@ -1,5 +1,6 @@
 """Real local inode exclusion, ownership and connection-exit ordering."""
 
+import os
 import threading
 
 import pytest
@@ -106,6 +107,35 @@ def test_cumulative_budget_preserves_dedup_and_refuses_new_bytes(tmp_path):
     with pytest.raises(WorkbenchError, match="^EVIDENCE_BUDGET_EXHAUSTED$"):
         store.put(b"g")
     assert store.get(sha) == b"abc"
+
+
+def test_reuse_after_allocation_race_syncs_both_directories(tmp_path, monkeypatch):
+    data = b"one object"
+    store = EvidenceStore(tmp_path / "objects", max_bytes=len(data))
+    other = EvidenceStore(store.root, max_bytes=len(data))
+    allocate = store._allocation
+    fsync = os.fsync
+    synced = []
+    published = []
+
+    def observe(fd):
+        fsync(fd)
+        synced.append(os.fstat(fd))
+
+    def publish_before_lock(size, sha):
+        # A second writer wins between the first lookup and taking the lock.
+        published.append(other.put(data))
+        synced.clear()
+        return allocate(size, sha)
+
+    monkeypatch.setattr(store, "_allocation", publish_before_lock)
+    monkeypatch.setattr(os, "fsync", observe)
+    sha = store.put(data)
+    assert published == [sha]
+    shard = store.root / sha[:2]
+    assert any(os.path.samestat(info, shard.stat()) for info in synced)
+    assert any(os.path.samestat(info, store.root.stat()) for info in synced)
+    assert store.get(sha) == data
 
 
 @pytest.mark.parametrize("same", [False, True])

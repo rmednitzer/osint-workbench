@@ -161,12 +161,18 @@ run the existing core migrations; also run `migrate-retrieval` when the source
 profile included retrieval. Restore does not execute DDL/SQL supplied by a bundle
 and never imports credentials or database grants.
 
-Set `OW_RECOVERY_DSN` to the isolated target's schema owner (the identity that ran
-the migrations) or a superuser. Table grants are not enough: the review and
-domain-observation triggers admit preserved records only from the owner or a
-superuser. With another login, restoring a checkpoint that contains assertion
-reviews or domain observations or acceptances fails with `BACKEND_UNAVAILABLE` and
-leaves the new object directory behind.
+Set `OW_RECOVERY_DSN` to a dedicated restore login on the isolated target.
+If the checkpoint contains rows for `ow.assertion_reviews`, `ow.domain_observations`
+or `ow.domain_acceptances`, the effective PostgreSQL role must own each of
+those tables that has rows to restore, or be a superuser. The insert triggers
+check the exact table owner to preserve the original principals and timestamps.
+Table grants or schema ownership alone cannot substitute for table ownership.
+Checkpoints without these rows still work with the grants used by the
+[Compose profile](compose-core.md#acceptance-and-recovery-evidence).
+
+On `RECOVERY_OWNER_REQUIRED`, restore has written no rows and created no
+evidence directory. Check the target and use the migration identity that owns
+the affected tables. Keep runtime grants unchanged.
 
 Set `OW_EVIDENCE_ROOT` to an **absent** directory whose private parent already exists.
 The target application tables must be empty apart from the migration's fresh
@@ -183,8 +189,8 @@ osint-workbench restore --file /private-storage/checkpoint.owcp --sha256 "$CHECK
 Restore reads the file twice through one open descriptor, and each read checks the
 whole file against the digest. The first read checks the digest, the structure, the
 object digests, the current policy and purged content, before the database or the
-object root is touched. The restore then locks the target tables, checks
-compatibility and that the target is empty, and inserts the rows with fixed table
+object root is touched. Restore then checks authority and compatibility, locks the
+target tables, checks that the target is empty and inserts the rows with fixed table
 names and bound values in one transaction. It checks provenance and that the
 referenced and the stored object sets are equal before it creates the object root.
 It writes each object durably, and commits only after the second read has matched

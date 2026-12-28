@@ -85,6 +85,32 @@ def test_replay_versions_heads_outbox_and_reader(databases, tmp_path):
     reader.validate_reader()
 
 
+@pytest.mark.parametrize("failed_sync", ["shard", "root"])
+def test_reused_evidence_sync_failure_prevents_acceptance(
+    databases, tmp_path, monkeypatch, failed_sync
+):
+    writer, reader, _ = databases
+    data = document().text.encode()
+    store = EvidenceStore(tmp_path / "objects", max_bytes=len(data))
+    sha = store.put(data)
+    target = (store.root / sha[:2] if failed_sync == "shard" else store.root).stat()
+    fsync = os.fsync
+
+    def fail_directory(fd):
+        if os.path.samestat(target, os.fstat(fd)):
+            raise OSError("directory sync failed")
+        fsync(fd)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "fsync", fail_directory)
+        with pytest.raises(OSError, match="directory sync failed"):
+            writer.ingest(document(), data, store)
+    assert reader.search("Persistent") == []
+    assert reader.status()["ready_jobs"] == 0
+    identifier = writer.ingest(document(), data, store)
+    assert reader.document(identifier)["text"] == document().text
+
+
 def test_real_reader_rejects_admin(databases):
     _, reader, roles = databases
     from osint_workbench.database import Database

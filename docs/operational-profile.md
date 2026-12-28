@@ -420,7 +420,12 @@ another worker can claim the job with a new fence.
 Select `OW_EVIDENCE_MAX_BYTES` consistently for every writer sharing a CAS root.
 The default is a finite 1 GiB library safety bound, not an operational capacity
 recommendation. A store also admits at most 100000 objects. Exact deduplication
-continues at either limit. New bytes that exceed the byte budget fail with
+continues at either limit. A writer reusing an existing object verifies its bytes
+and syncs the shard directory and evidence root before metadata can commit.
+This also applies when another writer published the object during the wait for
+the allocation lock. If either sync fails, check the storage before retrying.
+
+New bytes that exceed the byte budget fail with
 `EVIDENCE_BUDGET_EXHAUSTED`. A store that already holds 100000 objects refuses
 new bytes with `EVIDENCE_BUDGET_UNAVAILABLE`. Unknown files and abandoned staging
 files cause the same code. Run

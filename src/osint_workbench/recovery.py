@@ -157,6 +157,23 @@ def _history(conn):
     return expected
 
 
+def _require_restore_owner(conn, tables):
+    # Only inserted rows invoke the provenance triggers. They check the exact
+    # table owner, even for a login with full grants. _history checks for missing tables.
+    if not tables:
+        return
+    if not conn.execute(
+        """SELECT 1 FROM pg_catalog.pg_roles r
+           WHERE r.rolname=current_user AND (r.rolsuper OR NOT EXISTS (
+               SELECT 1 FROM pg_catalog.pg_class c
+               JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+               WHERE n.nspname='ow' AND c.relname=ANY(%s) AND c.relowner<>r.oid
+           ))""",
+        (sorted(tables),),
+    ).fetchone():
+        raise WorkbenchError("RECOVERY_OWNER_REQUIRED")
+
+
 def _full_visibility(conn):
     # A SELECT grant alone does not establish a complete backup under row filtering.
     # This reference profile has no supported RLS policy; reject even owner bypass.
@@ -708,6 +725,7 @@ class _Inspection:
         self.rows = self.objects = self.object_bytes = 0
         self.object_set = hashlib.sha256()
         self.purged = False
+        self.provenance_tables = set()
 
 
 def _inspect(source, purged):
@@ -741,6 +759,8 @@ def _inspect(source, purged):
                 found.purged |= (first["source_id"], first["external_key"]) in purged
             else:
                 _check_row(table, first)
+                if table == "assertion_reviews" or table in DOMAIN_TABLES:
+                    found.provenance_tables.add(table)
         if len(found.policy["lifecycle_control"]) != 1:
             raise ValueError
     return found
@@ -908,6 +928,7 @@ def restore(
             with closing(db.connect()) as conn:
                 conn.execute("SELECT pg_advisory_xact_lock(418287405)")
                 conn.execute("SELECT set_config('statement_timeout',%s,true)", (STATEMENT_TIMEOUT,))
+                _require_restore_owner(conn, found.provenance_tables)
                 history = _history(conn)
                 _full_visibility(conn)
                 names = CORE + (RETRIEVAL if "retrieval/1" in history else ())

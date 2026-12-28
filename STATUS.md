@@ -57,6 +57,20 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
+For REC-3, the [restore CLI tests](tests/test_operational_recovery.py) cover
+assertion reviews, domain observations and acceptances. A login missing
+[ownership of an affected table](docs/recovery.md#operator-procedure) receives
+`RECOVERY_OWNER_REQUIRED` before any rows or evidence directory are created.
+A non-superuser owner preserves the original rows. The
+[text storage tests](tests/test_text_storage_limits.py) restore a checkpoint
+without those records using table and sequence grants.
+
+For EVD-3, the [store tests](tests/test_store_admission.py) observe both
+directory syncs when another writer publishes the object before the allocation
+lock is taken. The [ingest tests](tests/test_integration.py) inject a failure
+at each sync during reuse at the byte limit. Neither failure commits a document
+or queues a job. These tests do not simulate power loss.
+
 For JOB-2 and JOB-3, the [worker authority tests](tests/test_worker_authority.py)
 exercise the [registration check](docs/operational-profile.md#runtime-capabilities-and-evidence-allocation)
 on an empty dispatcher queue and with pending local work. A missing or mismatched
