@@ -27,6 +27,7 @@ authority: change this page together with any command, credential or default.
 | `INVALID_CONFIGURATION_OR_INPUT` | An argument or file failed validation, or `OW_EVIDENCE_ROOT` is unset |
 | `MODEL_CONFIGURATION_UNAVAILABLE`, `MODEL_CONFIGURATION_INVALID`, `MODEL_CONFIGURATION_TOO_LARGE` | A model manifest, `collect-api` source file or cloud policy file cannot be opened, is not a regular file, or exceeds 64 KiB. The error does not name the file |
 | `UNSAFE_READER_IDENTITY`, `UNSAFE_COLLECTOR_IDENTITY`, `UNSAFE_WORKER_IDENTITY`, `UNSAFE_REVIEWER_IDENTITY` | The login has the wrong group, an extra group or a broadened grant |
+| `WORKER_REGISTRATION_MISSING` | Check the enrichment login, generator kind and execution class in [`ow.worker_kinds`](operational-profile.md#runtime-capabilities-and-evidence-allocation) |
 | `LIFECYCLE_BUSY` | A migration, lifecycle change, purge or garbage collection holds the database admission lock |
 | `INFERENCE_BUSY`, `INFERENCE_OUTCOME_UNKNOWN` | Another process holds [host-local inference admission](inference-marker-safety.md), or an earlier local request has [no confirmed outcome](local-inference-api.md#ambiguous-outcome-and-explicit-resolution). Enrichment reports either code as `blocked` and claims no job |
 | `BACKEND_UNAVAILABLE` | Any unclassified failure, including an unreachable database, missing migration or missing grant. Inspect the database log privately |
@@ -59,8 +60,9 @@ An enrichment kind is `document.enrich/GENERATOR_SHA256`. `enrich reconcile
 long as no unresolved receipt is held. Otherwise it fails with
 `LOCAL_API_TERMINATION_EVIDENCE_REQUIRED`, or with `INFERENCE_OWNER_MISMATCH` if
 another generator or the native runtime wrote the receipt.
-A worker login without its `worker_kinds` row passes the startup check and then
-fails with `BACKEND_UNAVAILABLE` when it claims matching work. See
+Before polling, `enrich work-once` and `enrich work` require a matching
+`worker_kinds` row. A missing or mismatched assignment exits 1 with
+`WORKER_REGISTRATION_MISSING` on standard error, even on an empty queue. See
 [runtime capabilities](operational-profile.md#runtime-capabilities-and-evidence-allocation).
 
 These commands open no database: `diagnose` without a check option, every

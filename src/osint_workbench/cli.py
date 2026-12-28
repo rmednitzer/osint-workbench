@@ -609,7 +609,10 @@ def main():
                     _dsn("OW_WRITER_DSN" if args.action == "enqueue" else "OW_ENRICHMENT_DSN")
                 )
                 if args.action != "enqueue":
-                    db.validate_worker("ow_dispatcher" if args.route else "ow_local_enricher")
+                    db.validate_worker(
+                        "ow_dispatcher" if args.route is not None else "ow_local_enricher",
+                        kind=intelligence._kind(generator),
+                    )
                 if args.action == "enqueue":
                     if not args.document_id:
                         raise WorkbenchError("DOCUMENT_ID_REQUIRED")

@@ -295,9 +295,10 @@ The opt-in `osint-workbench-enrich-local-api.service` and matching timer require
   `ow_local_enricher` only. The worker refuses `ow_writer` or any additional role
   (`UNSAFE_WORKER_IDENTITY`).
 - One `ow.worker_kinds` row for that login, inserted by the database
-  administrator. Without it the tick fails with `BACKEND_UNAVAILABLE` once
-  matching work is queued. One login holds one kind, so update the row after a
-  manifest change that alters `generator_id`.
+  administrator. A missing row, wrong class or different generator stops startup
+  with `WORKER_REGISTRATION_MISSING` before the queue or server is checked.
+  One login holds one kind, so update the row after a manifest change that
+  alters `generator_id`.
 
   ```sql
   -- Database administrator. LOGIN is the service's database login.

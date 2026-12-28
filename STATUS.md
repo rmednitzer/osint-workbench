@@ -57,6 +57,13 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
+For JOB-2 and JOB-3, the [worker authority tests](tests/test_worker_authority.py)
+exercise the [registration check](docs/operational-profile.md#runtime-capabilities-and-evidence-allocation)
+on an empty dispatcher queue and with pending local work. A missing or mismatched
+assignment stops startup with `WORKER_REGISTRATION_MISSING`. PostgreSQL refuses
+a second login's renewal of a live lease and a worker's event for an unassigned
+kind. The second login can reclaim the job after expiry.
+
 For SEC-3, the [dependency audit](docs/repository-maintenance.md#ci-and-advisory-auditing)
 checks the hashed build requirements separately from the locked runtime and
 retrieval dependencies. On 2026-12-28, pip-audit 2.10.1 on Python 3.12.14

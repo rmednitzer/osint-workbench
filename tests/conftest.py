@@ -217,6 +217,7 @@ def roles(tmp_path_factory):
                 ).fetchone()
                 == prior_generation
             )
+    chunk_peer_password = secrets.token_urlsafe(32)
     writer_password, reader_password, collector_password, reviewer_password = (
         secrets.token_urlsafe(32),
         secrets.token_urlsafe(32),
@@ -227,6 +228,7 @@ def roles(tmp_path_factory):
         for role, group, password in [
             ("ow_test_writer", "ow_writer", writer_password),
             ("ow_test_chunk", "ow_chunk_worker", writer_password),
+            ("ow_test_chunk_peer", "ow_chunk_worker", chunk_peer_password),
             ("ow_test_local_enricher", "ow_local_enricher", writer_password),
             ("ow_test_dispatcher", "ow_dispatcher", writer_password),
             ("ow_test_reader", "ow_reader", reader_password),
@@ -251,6 +253,7 @@ def roles(tmp_path_factory):
         "reviewer": make_conninfo(dsn, user="ow_test_reviewer", password=reviewer_password),
         "writer": make_conninfo(dsn, user="ow_test_writer", password=writer_password),
         "chunk": make_conninfo(dsn, user="ow_test_chunk", password=writer_password),
+        "chunk_peer": make_conninfo(dsn, user="ow_test_chunk_peer", password=chunk_peer_password),
         "local_enricher": make_conninfo(
             dsn, user="ow_test_local_enricher", password=writer_password
         ),
@@ -285,7 +288,7 @@ def roles(tmp_path_factory):
 def databases(roles):
     with psycopg.connect(roles["admin"]) as conn:
         conn.execute(
-            "TRUNCATE ow.lifecycle_events,ow.lifecycle_tombstones,"
+            "TRUNCATE ow.worker_kinds,ow.lifecycle_events,ow.lifecycle_tombstones,"
             "ow.lifecycle_holds,ow.lifecycle_items"
         )
         conn.execute("UPDATE ow.lifecycle_control SET revision=0,dataset_id=gen_random_uuid()")

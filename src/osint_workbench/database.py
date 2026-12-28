@@ -104,8 +104,12 @@ class Database:
             conn.close()
             raise
 
-    def validate_worker(self, capability):
-        """Refuse operator, owner and mixed-role credentials before worker execution."""
+    def validate_worker(self, capability: str, *, kind: str | None = None) -> None:
+        """Check worker authority and the login's registration before polling.
+
+        Enrichment commands supply the selected generator's exact job kind.
+        Database triggers still enforce the assignment at mutation time.
+        """
         if capability not in {"ow_chunk_worker", "ow_local_enricher", "ow_dispatcher"}:
             raise WorkbenchError("UNSAFE_WORKER_IDENTITY")
         with self.connect() as conn:
@@ -165,6 +169,15 @@ class Database:
               ) AS authority""").fetchone()["authority"]
             if dangerous or any((r["relname"], r["privilege"]) not in allowed for r in grants):
                 raise WorkbenchError("UNSAFE_WORKER_IDENTITY")
+            if capability != "ow_chunk_worker":
+                execution_class = "remote" if capability == "ow_dispatcher" else "local"
+                registration = conn.execute(
+                    "SELECT kind FROM ow.worker_kinds "
+                    "WHERE database_principal=session_user AND execution_class=%s",
+                    (execution_class,),
+                ).fetchone()
+                if registration is None or (kind is not None and registration["kind"] != kind):
+                    raise WorkbenchError("WORKER_REGISTRATION_MISSING")
 
     def validate_reader(self, *, connection=None) -> None:
         """Refuse application reads beyond the published reader projection.

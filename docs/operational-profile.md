@@ -402,12 +402,20 @@ The database administrator registers the selected enrichment login in
 `ow.worker_kinds` with its exact `document.enrich/GENERATOR_SHA256` kind and
 `local` or `remote` execution class. Use the generator identity from the selected
 validated manifest; changing that manifest requires an explicit assignment update.
-The worker cannot register itself. A dispatcher login needs the same kind of row
-with class `remote`. A login without a matching row passes the startup check and
-reports idle while nothing matches. Once matching work is queued, the claim fails
-with `BACKEND_UNAVAILABLE`. Check the assignment before suspecting the database,
-and update it after any manifest change. Queue reads remain shared; mutations are
-restricted by component, kind, terminal state and authenticated lease ownership.
+Use `local` for `ow_local_enricher` and `remote` for `ow_dispatcher`. Chunk
+workers need no row.
+
+After checking the login's authority, `enrich work-once` and `enrich work`
+check the assignment before polling the queue or contacting the generator.
+If the login, class and kind do not match one row, the command exits 1 with
+`WORKER_REGISTRATION_MISSING`, even when idle. No attempt is consumed. Check
+the selected manifest or route and have the administrator correct the assignment
+before restarting the worker. The worker cannot register itself.
+
+Queue reads remain shared. PostgreSQL checks the assignment again when a worker
+changes a job or inserts an event. Only the claiming login can renew a live
+lease, even if another worker of the same kind knows the fence. After expiry
+another worker can claim the job with a new fence.
 
 Select `OW_EVIDENCE_MAX_BYTES` consistently for every writer sharing a CAS root.
 The default is a finite 1 GiB library safety bound, not an operational capacity

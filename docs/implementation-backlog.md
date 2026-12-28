@@ -63,8 +63,6 @@ scenarios that a workstream owns.
 
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
-| JOB-2 | P2, S | A login with a worker role but no matching `ow.worker_kinds` row passes `Database.validate_worker` and fails at claim as `BACKEND_UNAVAILABLE` | A fixed code names the missing registration, with a native test |
-| JOB-3 | P2, S | No test fails if the lease-ownership check on worker updates or the worker event-scope trigger is removed | Native negatives: a second login of the same kind cannot update a job claimed by the first, and a worker cannot insert `ow.job_events` for a kind outside its scope |
 | JOB-4 | P3, L | Enqueue commands and bounded workers exist. Dependency scheduling, automatic backfill and a reviewed producer retry and reset contract do not | E25, E26: killed steps resume from a durable prerequisite. A bounded backfill and a reviewed producer retry and reset contract exist, with tests. Operation identity, terminal history and uncertain admission survive. Acquisition counts never imply downstream completion |
 | JOB-5 | P3, M | Component roles see operational rows of other kinds. No quota limits one component's connections, WAL or temporary space. [Any login](deployment.md) can hold the lifecycle lock and stop new sessions | Each residual is either enforced and tested or recorded in the STPA with its operator control |
 | JOB-7 | P3, M | `ow_writer` still holds write grants on `ow.chunks`, `ow.enrichments`, `ow.assertions` and `ow.remote_operations`, although separate worker roles exist | An additive migration revokes unused grants with direct-SQL denial tests, or an ADR records why the operator role keeps them |
