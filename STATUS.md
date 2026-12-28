@@ -96,6 +96,8 @@ when a transaction adds a logical item or changes the lifecycle policy.
 rollback of a refused purge, escaped text, restricted logins and refusal to
 upgrade an oversized history. [Restore](tests/test_checkpoint_stream.py) accepts
 exact core 16 streams and rebuilds capacity from the reconciled policy.
+[Full-size probes](docs/testing/policy-ceilings-2026-12-28.md) captured and
+restored policies at the row and byte ceilings separately on the named wheel.
 The earlier service and container receipts below cover their named revisions.
 
 For REC-5, [purge receipt](docs/retired-record-purge.md#read-a-purge-receipt)

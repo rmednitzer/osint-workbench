@@ -107,9 +107,12 @@ One statement of a capture or restore may run for 600 s. A longer one fails with
 `RECOVERY_TIMEOUT`, also on a restore host that is slower than the capture host. A
 statement that an operator cancels gets the same code, and a lock timeout gives
 `BACKEND_UNAVAILABLE`. The checks of all document digests and the sort of the object
-references are single statements, so their time grows with the dataset. No ceiling was
-measured at its value. The largest measured is in
-[ADR-0078](adr/0078-streamed-checkpoints.md).
+references are single statements, so their time grows with the dataset.
+
+[Local boundary checks](testing/policy-ceilings-2026-12-28.md) exercised the
+100,000 policy rows and 32 MiB of policy data separately. The other ceilings
+remain unmeasured at their limits. [ADR-0078](adr/0078-streamed-checkpoints.md)
+records earlier measurements with more documents and chunks.
 
 The checkpoint receipt reports the exact use of each ceiling in `usage`, and
 `object_bytes`. To read them without writing a file, run a measurement with the
