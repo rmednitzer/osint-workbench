@@ -17,6 +17,7 @@ from osint_workbench.database import MIGRATIONS, Database, migrate
 from osint_workbench.errors import WorkbenchError
 from osint_workbench.evidence import EvidenceStore
 from osint_workbench.text import digest
+from tests.test_garbage_collection import orphan
 from tests.test_record_purge import apply as purge
 from tests.test_record_purge import change
 from tests.test_record_purge import context as context
@@ -95,6 +96,30 @@ def test_prune_keeps_every_reference_and_the_checkpoint_brings_no_run_back(
         **policy_arguments(context["roles"], path),
     )
     assert remaining(Database(destination["admin"])) == kept
+
+
+def test_changing_bodies_survive_pruning_and_orphan_cleanup(context, tmp_path):
+    store, admin, purger = context["store"], context["admin"], context["purger"]
+    # All files are old enough for collection. Only the runs name these bodies.
+    bodies = {orphan(store, data)[0]: data for data in (b"one", b"two", b"three")}
+    shared = digest(b"one")
+    kept = {run(context, "stable-first", shared, 120, source="stable")}
+    for i, key in enumerate(bodies):
+        kept.add(run(context, f"changing-{i}", key, 120 - i, source="changing"))
+        run(context, f"repeat-{i}", shared, 110 - i, source="stable")
+    _, unreferenced = orphan(store)
+
+    preview = collection_history.plan(purger, 90)
+    result = collection_history.apply(purger, preview["cutoff"], preview["sha256"])
+    assert result == {"runs_deleted": 3, "next": None, "cas_objects_deleted": 0}
+    assert remaining(admin) == kept
+
+    path = tmp_path / "old.owgc"
+    batch = garbage_collection.plan(admin, store, path, operation_id="old", batch=True)
+    assert batch["objects"] == 1 and not batch["more"]
+    garbage_collection.apply(admin, store, path, batch["sha256"], tmp_path / "journal")
+    assert not unreferenced.exists()
+    assert {key: store.get(key) for key in bodies} == bodies
 
 
 def test_first_run_of_a_body_survives_the_purge_of_its_snapshot(context):

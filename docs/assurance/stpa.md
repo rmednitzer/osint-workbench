@@ -1350,6 +1350,19 @@ between commands. Another writer can commit a new reference between batches.
 | U156. CA19 reuses an earlier review for a new set of candidates | H4. C156 verifies each plan against its own digest and journal and rechecks every retained reference before unlink. | [Batch tests](../../tests/test_gc_batches.py) retry individual journals and refuse continuation and apply after a new hold. |
 | U157. CA19 skips candidates or exceeds a budget when directory order changes | H4, H6. C157 selects a bounded prefix in digest order with the first age cutoff. The next batch starts after the last selected object. | [Batch tests](../../tests/test_gc_batches.py) cover an item at the byte boundary, separate review and an unsafe object outside the selected prefix. |
 
+## Retained collection runs (2026-12-28)
+
+[ADR-0084](../adr/0084-retain-run-references.md) keeps C139 even when the
+first run is the only reference to an old body. The [native pruning
+test](../../tests/test_collection_history.py) makes every file old enough
+for cleanup, prunes repeats and applies a batch. Only the unreferenced file
+may disappear. A second source must retain its own row for a shared body.
+
+A successful prune can leave every body in place. The capacity report
+omits run rows from its lower bound. Before increasing load, check the
+[store and checkpoint budgets](../lifecycle.md#budget-for-retained-runs).
+Collection does not measure remaining checkpoint capacity.
+
 ## AI and MCP threat list mapping (2026-12-24)
 
 This note maps existing analysis to [published list identifiers](../references.md#s9).

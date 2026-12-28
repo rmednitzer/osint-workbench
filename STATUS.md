@@ -14,7 +14,7 @@ governs which question. Requirements, proposed ADRs and the
 ## Current contracts
 
 Core schema **17**, retrieval profile **5**, checkpoint format **3**.
-The programme contains 83 ADRs, 58 requirements and 51 full acceptance scenarios.
+The programme contains 84 ADRs, 58 requirements and 51 full acceptance scenarios.
 
 - Python: the package accepts `>=3.12,<3.15`. Required tests run on Ubuntu 24.04
   with Python 3.12 and on Ubuntu 26.04 with Python 3.14. See
@@ -108,6 +108,13 @@ checks that querying an unapplied plan leaves its target intact. The
 [commit fault test](tests/test_purge_boundary_faults.py) reads the event after
 a lost acknowledgement. The [job repair tests](tests/test_job_repair.py)
 retain the requeue refusal for enrichment jobs failed by restore.
+
+For REC-10, the owner [accepted the growth](docs/adr/0084-retain-run-references.md)
+of one retained run per distinct body per source. At `7f53a62` the
+[installed CLI check](docs/testing/run-retention-2026-12-28.md) retained all
+32 changing bodies and one repeated body through pruning, garbage collection
+and restore. The [run history tests](tests/test_collection_history.py) also
+cover two sources sharing one body and a later purge of a snapshot.
 
 For SEC-3, the [dependency audit](docs/repository-maintenance.md#ci-and-advisory-auditing)
 checks the hashed build requirements separately from the locked runtime and
@@ -209,8 +216,7 @@ wheel and source archive locally and got the same bytes as the signed main build
 The [backlog](docs/implementation-backlog.md) records no priority 1 defect in shipped
 behaviour. Its workstream tables and the
 [audit](docs/testing/repository-audit-2026-12-24.md) hold defects with a lower priority,
-among them the limits of [purge](docs/implementation-backlog.md#evidence-store-and-recovery)
-and the run history that still grows.
+including the limits of [purge and recovery](docs/implementation-backlog.md#evidence-store-and-recovery).
 
 ## What the evidence does not show
 

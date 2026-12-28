@@ -14,6 +14,7 @@ successor note. Add a row here with each new record.
 
 | Date | Record | Question it answers |
 | --- | --- | --- |
+| 2026-12-28 | [Collection run retention](run-retention-2026-12-28.md) | Which runs and raw bodies survive pruning, garbage collection and restore for stable and changing sources |
 | 2026-12-28 | [Lifecycle policy ceilings](policy-ceilings-2026-12-28.md) | What happened at exactly 100,000 policy rows or 32 MiB, and when adding one row or byte |
 | 2026-12-28 | [Evidence allocation](evidence-allocation-2026-12-28.md) | How long new writes took on a local overlay and what happened when two writers competed for the last slot |
 | 2026-12-25 | [Streamed checkpoint CodeQL alerts](checkpoint-codeql-triage-2026-12-25.md) | Why four path alerts of pull request 102 were dismissed |

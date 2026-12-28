@@ -134,8 +134,12 @@ It leaves out briefings, collection runs and their state, finished jobs, job eve
 acknowledgements, reviews, ledger attempts, domain history and released holds. The lower
 bound of `checkpoint_file_bytes` adds visible document and chunk text to the sizes of
 referenced objects. `gc_references` and those sizes come from at most 10,001 visible
-snapshots, so the report cannot show that `gc_references` passes its limit. Collection
-runs grow with every tick until an operator [prunes them](lifecycle.md#prune-collection-run-history). So:
+snapshots, so the report cannot show that `gc_references` passes its limit.
+[Pruning](lifecycle.md#budget-for-retained-runs) keeps the first run of each
+distinct body for each source. When every fetch brings a new digest, the
+checkpoint row count can grow while the reader's lower bound stays flat.
+
+Use these rules when deciding whether a command will fit.
 
 - `at_least` above `limit` shows that the command will refuse.
 - `used` or `at_most` within `limit` shows that this limit does not stop it.

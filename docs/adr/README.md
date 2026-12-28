@@ -89,10 +89,11 @@ the exact relation.
 | [0074](0074-job-repair.md) | Repair failed jobs, and count only unfinished work | ACCEPTED | [0080](0080-remote-job-admission.md) |
 | [0075](0075-holds-after-retirement-and-capacity-report.md) | Hold retired records and report usage against the dataset ceilings | ACCEPTED for the reference lifecycle and diagnostics |  |
 | [0076](0076-quality-targets.md) | Numeric quality targets before candidate evaluation | ACCEPTED as targets; no candidate has been measured | [0079](0079-numbers-in-the-quotation.md) |
-| [0077](0077-closure-purge-and-run-history-pruning.md) | Purge reads only its target, and run history can be pruned | ACCEPTED for the reference maintenance commands | [0081](0081-purge-receipt-read.md) |
+| [0077](0077-closure-purge-and-run-history-pruning.md) | Purge reads only its target, and run history can be pruned | ACCEPTED for the reference maintenance commands | [0081](0081-purge-receipt-read.md), [0084](0084-retain-run-references.md) |
 | [0078](0078-streamed-checkpoints.md) | Checkpoints are written and read as a stream | ACCEPTED for the reference recovery commands | [0082](0082-lifecycle-capacity.md) |
 | [0079](0079-numbers-in-the-quotation.md) | Refuse a claim whose number is not in its quotation | ACCEPTED for proposals of every generator route |  |
 | [0080](0080-remote-job-admission.md) | Commit a remote job claim before the first request write | PROPOSED for the governed compatible route |  |
 | [0081](0081-purge-receipt-read.md) | Read a recorded purge without applying a plan | PROPOSED for the reference maintenance commands |  |
 | [0082](0082-lifecycle-capacity.md) | Reserve policy capacity in the writing transaction | PROPOSED for the reference PostgreSQL profile |  |
 | [0083](0083-gc-batches.md) | Review orphan objects in bounded batches | PROPOSED for the reference maintenance commands |  |
+| [0084](0084-retain-run-references.md) | Keep the first run for each source and raw body | ACCEPTED for the reference maintenance commands |  |

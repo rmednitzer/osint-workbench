@@ -244,8 +244,32 @@ purge removes a snapshot of it. Garbage collection and checkpoints keep the same
 
 The deleted rows held times, error codes and the counts of accepted, suppressed and
 refused entries. A checkpoint from before the prune still holds them and restores them.
-The history still grows by one row for each distinct raw body of each source. A feed whose
-bytes change at every fetch therefore keeps every run.
+
+### Budget for retained runs
+
+The [retention decision](adr/0084-retain-run-references.md) keeps the earliest
+run by `(started_at, run_id)` per source and raw digest. For `runs plan` the
+age range is 1 to 3,650 days. No cutoff releases a body. If every fetch
+returns previously unseen bytes, budget for one retained row per fetch and
+one file per new digest across the store. A second source naming the same
+body adds a retained row without adding a file.
+
+Before increasing collection frequency or adding a source:
+
+1. Check [capacity](operational-profile.md#capacity-report) with the writers'
+   evidence root and byte budget. Allow for raw bodies, extracted text and
+   any unreferenced objects already on disk. The store admits 100,000 objects,
+   at most 20 MiB each, with a default total budget of 1 GiB. Producer limits
+   may be lower. A partial count cannot establish room for the next run.
+2. Run [`checkpoint --measure`](recovery.md#ceilings) with the recovery
+   credential. Collection runs count toward the 5,000,000 rows across all
+   tables. Check the 16 GiB file limit, `within_limits` and the space to
+   restore `object_bytes`. Allow for new data between checks.
+3. If the projected load will not fit, pause collection and review capacity.
+   [Batched cleanup](garbage-collection.md#plan-in-batches) can reclaim old
+   orphans only. Keep referenced bytes and a matching database copy. If the
+   retained data alone fills a limit, obtain a capacity or retention decision
+   before resuming.
 
 ## Recovery policy and compatibility
 
