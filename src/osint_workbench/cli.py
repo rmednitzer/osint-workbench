@@ -230,6 +230,10 @@ def main():
     gc.add_argument("--file", type=Path, required=True)
     gc.add_argument("--operation-id")
     gc.add_argument("--minimum-age-seconds", type=int, default=86400)
+    gc.add_argument("--batch", action="store_true", help="plan one bounded batch of orphans")
+    gc.add_argument(
+        "--after-plan", type=Path, help="continue a batch sequence with its prior plan and --sha256"
+    )
     gc.add_argument("--sha256")
     gc.add_argument("--journal", type=Path)
     staging = sub.add_parser("staging", help="Clear staging files that killed writers left")
@@ -513,8 +517,13 @@ def main():
                     args.file,
                     operation_id=args.operation_id,
                     minimum_age_seconds=args.minimum_age_seconds,
+                    batch=args.batch,
+                    after_plan=args.after_plan,
+                    previous_sha=args.sha256,
                 )
             else:
+                if args.batch or args.after_plan is not None:
+                    raise WorkbenchError("GC_INVALID_CONTINUATION")
                 if args.sha256 is None or args.journal is None:
                     raise WorkbenchError("GC_PLAN_DIGEST_AND_JOURNAL_REQUIRED")
                 value = garbage_collection.apply(db, store, args.file, args.sha256, args.journal)

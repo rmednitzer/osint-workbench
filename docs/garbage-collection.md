@@ -75,27 +75,68 @@ those documents' evidence too. Unknown schema tables/migration hashes and enable
 row security on reference tables fail closed. A changed reference set or policy
 revision requires a new review; adding a hold cannot be silently ignored.
 
-Scanning is streaming and limited to 10,000 total directory entries (shards count
-too), 100,000 distinct references and 64 MiB of candidate data. Objects are bounded
-to 20 MiB; apply accepts a plan envelope of at most 8 MiB. These limits do not
-establish a whole-command wall-clock deadline. Unexpected names, staging leftovers,
-symlinks, hardlinks, non-regular files, cross-device objects and integrity
-mismatches require investigation; no implicit cleanup of those entries occurs.
-For staging leftovers, follow [abandoned staging files](#abandoned-staging-files).
-Recent/future-dated objects are retained.
-Plans and receipts are created with mode 0600, journals with mode 0700, without
-replacing existing files. Existing parent directory permissions remain the
-operator's responsibility.
+A default `gc plan` inspects at most 10,000 total entries including shard
+directories. It fails with `GC_LIMIT_EXCEEDED` if the inventory or the 64 MiB
+candidate limit is exceeded. A higher minimum age can reduce the candidate
+bytes. It cannot change the inventory size.
 
-These are whole-plan limits, not batch sizes:
+All plans allow at most 100,000 distinct database references. Each object is
+limited to 20 MiB and each plan envelope to 8 MiB. Unexpected names, staging
+leftovers, symlinks, hardlinks, non-regular files, cross-device objects and
+integrity failures require investigation. For staging leftovers, follow
+[abandoned staging files](#abandoned-staging-files). Recent and future-dated
+objects are retained. Plans and receipts are created with mode 0600, journals
+with mode 0700, without replacing existing files. The operator controls the
+parent directories.
 
-- A store with more than 10,000 entries (shard directories and objects together)
-  cannot be planned at any age setting. The store itself admits up to 100,000
-  objects, so it can grow past what GC can plan.
-- More than 64 MiB of eligible candidates fails with `GC_LIMIT_EXCEEDED`. A larger
-  `--minimum-age-seconds` (at most 2678400, which is 31 days) helps only if enough
-  candidates are newer than that age. If more than 64 MiB is older than 31 days, no
-  plan can be made.
+## Plan in batches
+
+For a larger store, add `--batch`. Use a separate private file, review,
+independently held digest and journal for every batch. Keep the database and
+store paired. Quiesce writes for a stable inventory.
+
+```sh
+osint-workbench gc plan --batch --file private/part1.owgc --operation-id cleanup-1
+```
+
+Read `more` in the receipt. When true, use the previous file and its reviewed
+digest to request the next batch. Repeat the same `--minimum-age-seconds` if
+you selected a nondefault age. You can review later batches before applying
+earlier ones. The continuation itself never deletes an object.
+
+```sh
+osint-workbench gc plan --batch --after-plan private/part1.owgc \
+  --sha256 "$PART1_SHA256" --file private/part2.owgc --operation-id cleanup-2
+```
+
+Use the usual `gc apply` command separately for each approved file. For example,
+the first batch uses only its own digest and journal.
+
+```sh
+osint-workbench gc apply --file private/part1.owgc \
+  --sha256 "$PART1_SHA256" --journal private/part1-journal
+```
+
+Each batch checks names and file metadata for the whole store, up to 100,000
+objects plus 256 shard directories. This work repeats under exclusive admission
+and has no wall-clock guarantee. A plan selects at most 10,000 entries counting
+the selected objects and their distinct shards. It hashes at most 64 MiB of
+candidate contents. The first object that would exceed either bound waits for
+the next batch. Only selected contents have been verified. See
+[ADR-0083](adr/0083-gc-batches.md).
+
+The next plan starts after the last selected digest and keeps the first age
+cutoff. A different store, dataset, policy revision or reference set stops
+continuation. Reconcile any interrupted apply with its original journal before
+replanning. `GC_INVALID_CONTINUATION` can mean a missing input, changed minimum
+age, a whole-store plan or a terminal batch. `more: false` means this scan saw
+no later eligible object. Files may have changed between calls. After applying
+the reviewed batches, start a fresh batch series to check what remains.
+
+Older applications can read the original format 1 plans only. Complete or
+reconcile every started format 2 apply before downgrade. Files already removed
+remain absent. Use the matching, verified evidence backup if required bytes
+must be recovered.
 
 ## Abandoned staging files
 

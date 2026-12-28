@@ -3,12 +3,14 @@
 Never purges retained database records.
 """
 
+import heapq
 import json
 import os
 import re
 import stat
 import time
 from contextlib import contextmanager
+from itertools import groupby
 from pathlib import Path
 from typing import Literal
 
@@ -40,8 +42,7 @@ class Object(StrictModel):
     ctime_ns: int = Field(ge=0)
 
 
-class Plan(StrictModel):
-    format: Literal[1] = 1
+class _Plan(StrictModel):
     kind: Literal["orphan_gc"] = "orphan_gc"
     operation_id: Identifier
     dataset_id: str = Field(pattern=r"^[0-9a-f-]{36}$")
@@ -52,6 +53,17 @@ class Plan(StrictModel):
     root_inode: int = Field(ge=0)
     references_sha256: Digest
     objects: list[Object] = Field(max_length=MAX_FILES)
+
+
+class Plan(_Plan):
+    format: Literal[1] = 1
+
+
+class BatchPlan(_Plan):
+    format: Literal[2] = 2
+    started_ns: int = Field(ge=0)
+    after_plan_sha256: Digest | None
+    more: bool
 
 
 def _identity(info, sha):
@@ -106,56 +118,123 @@ def _check_file(directory, obj):
             raise WorkbenchError("GC_OBJECT_CHANGED")
 
 
-def plan(db, store: EvidenceStore, path: Path, *, operation_id, minimum_age_seconds=86400):
+def _inventory(root, device, batch):
+    """Stream checked metadata. Never trust a sorted or stable scandir order."""
+    entries = files = 0
+    with os.scandir(root) as shards:
+        for shard in shards:
+            if shard.name == ALLOCATION_LOCK:
+                lock_info = shard.stat(follow_symlinks=False)
+                if not stat.S_ISREG(lock_info.st_mode) or lock_info.st_size != 0:
+                    raise WorkbenchError("GC_UNEXPECTED_ENTRY")
+                continue
+            entries += 1
+            if not batch and entries > MAX_FILES:
+                raise WorkbenchError("GC_LIMIT_EXCEEDED")
+            if not re.fullmatch(r"[0-9a-f]{2}", shard.name):
+                raise WorkbenchError("GC_UNEXPECTED_ENTRY")
+            child = os.open(shard.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root)
+            try:
+                with os.scandir(child) as children:
+                    for entry in children:
+                        entries += 1
+                        files += 1
+                        if files > MAX_STORE_OBJECTS or (not batch and entries > MAX_FILES):
+                            raise WorkbenchError("GC_LIMIT_EXCEEDED")
+                        if not re.fullmatch(shard.name + r"[0-9a-f]{62}", entry.name):
+                            raise WorkbenchError("GC_UNEXPECTED_ENTRY")
+                        obj = _identity(entry.stat(follow_symlinks=False), entry.name)
+                        if obj.device != device:
+                            raise WorkbenchError("GC_CROSS_DEVICE_OBJECT")
+                        yield obj
+            finally:
+                os.close(child)
+
+
+def _select(root, device, refs, cutoff, after, batch):
+    # Check every name, type and link count even beyond this page. Only
+    # retain enough eligible identities for one page and one lookahead.
+    eligible = (
+        obj
+        for obj in _inventory(root, device, batch)
+        if obj.sha256 > after and obj.sha256 not in refs and obj.mtime_ns <= cutoff
+    )
+    candidates = heapq.nsmallest(MAX_FILES + 1, eligible, key=lambda o: o.sha256)
+    objects, total, shards = [], 0, 0
+    for obj in candidates:
+        if not objects or obj.sha256[:2] != objects[-1].sha256[:2]:
+            shards += 1
+        if len(objects) + shards + 1 > MAX_FILES or total + obj.size > MAX_BYTES:
+            if not batch or not objects:
+                raise WorkbenchError("GC_LIMIT_EXCEEDED")
+            break
+        total += obj.size
+        objects.append(obj)
+    for shard, group in groupby(objects, key=lambda o: o.sha256[:2]):
+        child = os.open(shard, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root)
+        try:
+            for obj in group:
+                _check_file(child, obj)
+        finally:
+            os.close(child)
+    return objects, total, len(objects) < len(candidates)
+
+
+def _check_binding(value, dataset, revision, references_sha256, info):
+    if (dataset, revision, references_sha256) != (
+        value.dataset_id,
+        value.policy_revision,
+        value.references_sha256,
+    ):
+        raise WorkbenchError("GC_STALE_PLAN")
+    if (info.st_dev, info.st_ino) != (value.root_device, value.root_inode):
+        raise WorkbenchError("GC_STORE_CHANGED")
+
+
+def plan(
+    db,
+    store: EvidenceStore,
+    path: Path,
+    *,
+    operation_id,
+    minimum_age_seconds=86400,
+    batch=False,
+    after_plan=None,
+    previous_sha=None,
+):
     # Validate bounds before any filesystem/database work.
     IdentifierCheck.model_validate(
         {"operation_id": operation_id, "minimum_age_seconds": minimum_age_seconds}
     )
+    previous = None
+    if after_plan is not None or previous_sha is not None:
+        if not batch or after_plan is None or previous_sha is None:
+            raise WorkbenchError("GC_INVALID_CONTINUATION")
+        previous, _ = _read_plan(after_plan, previous_sha)
+        if (
+            not isinstance(previous, BatchPlan)
+            or not previous.more
+            or previous.minimum_age_seconds != minimum_age_seconds
+        ):
+            raise WorkbenchError("GC_INVALID_CONTINUATION")
     with store.transaction(
         db, lifecycle_exclusive=True, exclusive=True, before=refuse_during_capture
     ) as conn:
         dataset, revision, refs = _state(conn)
+        references_sha256 = digest(_json(sorted(refs)))
         root = _open_root(store)
         try:
-            info, now, objects, count, total = os.fstat(root), time.time_ns(), [], 0, 0
-            # scandir remains streaming; neither arbitrary entries nor retained files bypass bounds.
-            with os.scandir(root) as shards:
-                for shard in shards:
-                    if shard.name == ALLOCATION_LOCK:
-                        lock_info = shard.stat(follow_symlinks=False)
-                        if not stat.S_ISREG(lock_info.st_mode) or lock_info.st_size != 0:
-                            raise WorkbenchError("GC_UNEXPECTED_ENTRY")
-                        continue
-                    count += 1
-                    if count > MAX_FILES:
-                        raise WorkbenchError("GC_LIMIT_EXCEEDED")
-                    if not re.fullmatch(r"[0-9a-f]{2}", shard.name):
-                        raise WorkbenchError("GC_UNEXPECTED_ENTRY")
-                    child = os.open(
-                        shard.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root
-                    )
-                    try:
-                        with os.scandir(child) as entries:
-                            for entry in entries:
-                                count += 1
-                                if count > MAX_FILES:
-                                    raise WorkbenchError("GC_LIMIT_EXCEEDED")
-                                sha = entry.name
-                                if not re.fullmatch(shard.name + r"[0-9a-f]{62}", sha):
-                                    raise WorkbenchError("GC_UNEXPECTED_ENTRY")
-                                obj = _identity(entry.stat(follow_symlinks=False), sha)
-                                if obj.device != info.st_dev:
-                                    raise WorkbenchError("GC_CROSS_DEVICE_OBJECT")
-                                if sha in refs or now - obj.mtime_ns < minimum_age_seconds * 10**9:
-                                    continue
-                                total += obj.size
-                                if total > MAX_BYTES:
-                                    raise WorkbenchError("GC_LIMIT_EXCEEDED")
-                                _check_file(child, obj)
-                                objects.append(obj)
-                    finally:
-                        os.close(child)
-            value = Plan(
+            info, now = os.fstat(root), time.time_ns()
+            started, after = now, ""
+            if previous is not None:
+                _check_binding(previous, dataset, revision, references_sha256, info)
+                if now < previous.created_ns:
+                    raise WorkbenchError("GC_INVALID_CONTINUATION")
+                started, after = previous.started_ns, previous.objects[-1].sha256
+            objects, total, more = _select(
+                root, info.st_dev, refs, started - minimum_age_seconds * 10**9, after, batch
+            )
+            fields = dict(
                 operation_id=operation_id,
                 dataset_id=dataset,
                 policy_revision=revision,
@@ -163,12 +242,20 @@ def plan(db, store: EvidenceStore, path: Path, *, operation_id, minimum_age_seco
                 minimum_age_seconds=minimum_age_seconds,
                 root_device=info.st_dev,
                 root_inode=info.st_ino,
-                references_sha256=digest(_json(sorted(refs))),
-                objects=sorted(objects, key=lambda o: o.sha256),
+                references_sha256=references_sha256,
+                objects=objects,
+            )
+            value = (
+                BatchPlan(**fields, started_ns=started, after_plan_sha256=previous_sha, more=more)
+                if batch
+                else Plan(**fields)
             )
             payload = value.model_dump(mode="json")
             sha = digest(_json(payload))
-            _write_new(path, _json({"payload": payload, "sha256": sha}))
+            encoded = _json({"payload": payload, "sha256": sha})
+            if len(encoded) > MAX_PLAN:
+                raise WorkbenchError("GC_LIMIT_EXCEEDED")
+            _write_new(path, encoded)
         finally:
             os.close(root)
     return {
@@ -177,6 +264,7 @@ def plan(db, store: EvidenceStore, path: Path, *, operation_id, minimum_age_seco
         "bytes": total,
         "classification": "private_gc_plan",
         "physical_record_erasure": False,
+        **({"more": more} if batch else {}),
     }
 
 
@@ -222,36 +310,46 @@ def _journal(path, plan_sha):
     return existed
 
 
-def apply(db, store: EvidenceStore, path: Path, expected_sha: str, journal: Path):
-    value = Plan.model_validate_json(_json(_read_envelope(path, expected_sha, limit=MAX_PLAN)))
-    if len({o.sha256 for o in value.objects}) != len(value.objects):
+def _read_plan(path, expected_sha):
+    payload = _read_envelope(path, expected_sha, limit=MAX_PLAN)
+    model = BatchPlan if isinstance(payload, dict) and payload.get("format") == 2 else Plan
+    value = model.model_validate_json(_json(payload))
+    keys = [o.sha256 for o in value.objects]
+    if len(set(keys)) != len(keys):
         raise WorkbenchError("GC_INVALID_PLAN")
+    started = value.created_ns
+    if isinstance(value, BatchPlan):
+        if (
+            value.started_ns > value.created_ns
+            or keys != sorted(keys)
+            or (value.more and not keys)
+            or len(keys) + len({k[:2] for k in keys}) > MAX_FILES
+        ):
+            raise WorkbenchError("GC_INVALID_PLAN")
+        started = value.started_ns
     total = sum(o.size for o in value.objects)
     if (
         total > MAX_BYTES
-        or any(
-            value.created_ns - o.mtime_ns < value.minimum_age_seconds * 10**9 for o in value.objects
-        )
+        or any(started - o.mtime_ns < value.minimum_age_seconds * 10**9 for o in value.objects)
         or value.created_ns > time.time_ns()
     ):
         raise WorkbenchError("GC_INVALID_PLAN")
+    return value, total
+
+
+def apply(db, store: EvidenceStore, path: Path, expected_sha: str, journal: Path):
+    value, total = _read_plan(path, expected_sha)
     # A plan is data, never filesystem authority outside fixed digest/shard paths.
     with store.transaction(
         db, lifecycle_exclusive=True, exclusive=True, before=refuse_during_capture
     ) as conn:
         dataset, revision, refs = _state(conn)
-        if (dataset, revision, digest(_json(sorted(refs)))) != (
-            value.dataset_id,
-            value.policy_revision,
-            value.references_sha256,
-        ) or any(o.sha256 in refs for o in value.objects):
+        if any(o.sha256 in refs for o in value.objects):
             raise WorkbenchError("GC_STALE_PLAN")
         root = _open_root(store)
         directories = {}
         try:
-            info = os.fstat(root)
-            if (info.st_dev, info.st_ino) != (value.root_device, value.root_inode):
-                raise WorkbenchError("GC_STORE_CHANGED")
+            _check_binding(value, dataset, revision, digest(_json(sorted(refs))), os.fstat(root))
             # Open every shard once, then re-use anchored descriptors throughout deletion.
             for shard in sorted({o.sha256[:2] for o in value.objects}):
                 directories[shard] = os.open(

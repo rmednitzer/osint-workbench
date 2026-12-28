@@ -14,6 +14,7 @@ successor note. Add a row here with each new record.
 
 | Date | Record | Question it answers |
 | --- | --- | --- |
+| 2026-12-28 | [Evidence allocation](evidence-allocation-2026-12-28.md) | How long new writes took on a local overlay and what happened when two writers competed for the last slot |
 | 2026-12-25 | [Streamed checkpoint CodeQL alerts](checkpoint-codeql-triage-2026-12-25.md) | Why four path alerts of pull request 102 were dismissed |
 | 2026-12-25 | [Staging and capacity CodeQL alerts](staging-codeql-triage-2026-12-25.md) | Why nine path alerts of pull request 101 were dismissed |
 | 2026-12-24 | [Repository audit](repository-audit-2026-12-24.md) | Which defects, stale claims and open standards questions exist at `e9482111` |

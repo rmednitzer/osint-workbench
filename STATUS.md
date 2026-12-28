@@ -14,7 +14,7 @@ governs which question. Requirements, proposed ADRs and the
 ## Current contracts
 
 Core schema **17**, retrieval profile **5**, checkpoint format **3**.
-The programme contains 82 ADRs, 58 requirements and 51 full acceptance scenarios.
+The programme contains 83 ADRs, 58 requirements and 51 full acceptance scenarios.
 
 - Python: the package accepts `>=3.12,<3.15`. Required tests run on Ubuntu 24.04
   with Python 3.12 and on Ubuntu 26.04 with Python 3.14. See
@@ -65,11 +65,23 @@ A non-superuser owner preserves the original rows. The
 [text storage tests](tests/test_text_storage_limits.py) restore a checkpoint
 without those records using table and sequence grants.
 
+For EVD-2, [batched cleanup](docs/garbage-collection.md#plan-in-batches)
+checks inventory metadata up to the store object limit. Each plan keeps
+the candidate byte and entry limits. [Native tests](tests/test_gc_batches.py)
+exercise the CLI on a store with more than 10,000 entries, independent
+review and retry, and refusal after a new hold. Full scans still take the
+exclusive lock on every batch.
+
 For EVD-3, the [store tests](tests/test_store_admission.py) observe both
 directory syncs when another writer publishes the object before the allocation
 lock is taken. The [ingest tests](tests/test_integration.py) inject a failure
 at each sync during reuse at the byte limit. Neither failure commits a document
 or queues a job. These tests do not simulate power loss.
+
+For EVD-4, the [local overlay measurement](docs/testing/evidence-allocation-2026-12-28.md)
+exercised the 100,000-object limit on the named wheel and checked concurrent
+writes at both budgets. The allocation scan still grows with the store.
+There is no service-level latency guarantee.
 
 For JOB-2 and JOB-3, the [worker authority tests](tests/test_worker_authority.py)
 exercise the [registration check](docs/operational-profile.md#runtime-capabilities-and-evidence-allocation)

@@ -112,7 +112,7 @@ exits 0 if the reader is compatible, whatever the usage is.
 | `purge_rows`, `purge_metadata_bytes`, `purge_plan_bytes` | Limits of the rows that one purge deletes, not of the dataset; always unknown | `purge plan`, `purge apply` |
 | `checkpoint_rows`, `checkpoint_file_bytes` | Lower bounds | `checkpoint`, `restore` |
 | `policy_revision`, `policy_rows`, `policy_bytes` | The revision is exact, the rows are a lower bound | New items and policy changes, including purge events. Export, checkpoint and restore also check capacity |
-| `gc_store_entries`, `gc_candidate_bytes`, `gc_plan_bytes`, `gc_references` | Entries are exact; candidates are at most the whole store; the references are a lower bound | `gc plan`, `gc apply` |
+| `gc_store_entries`, `gc_candidate_bytes`, `gc_plan_bytes`, `gc_references` | Entries count the whole inventory. Candidate bytes are bounded by store size. References are a lower bound. | Default `gc plan` checks the entry count. [Batches](garbage-collection.md#plan-in-batches) limit selected entries and bytes per plan. All plans keep the envelope and reference limits. |
 | `evidence_objects`, `evidence_bytes` | Exact | New objects are refused once the count or the budget is reached |
 | `evidence_staging_files` | Exact, with limit 0 | New objects are refused while a staging file exists |
 
@@ -433,10 +433,15 @@ files cause the same code. Run
 [`staging quarantine`](garbage-collection.md#abandoned-staging-files) first: it clears
 what a killed writer left and reports other entries. If it reports none, count the
 objects before starting a custody or integrity investigation. Inspect retention and
-capacity; never delete referenced evidence merely to clear the alarm. Orphan collection cannot plan a store with more than
-10000 directory entries, so it does not help near the object limit. Each new object
-also lists the whole store under one lock. In a synthetic probe on four cores that
-took about 34 ms at 10000 objects and 160 ms at 50000. The private
+capacity. Keep referenced evidence even when the store is full. For more than
+10,000 entries, use [reviewed cleanup batches](garbage-collection.md#plan-in-batches)
+for eligible orphans.
+
+Every new object lists and checks the whole store under one lock. The
+[local overlay measurement](testing/evidence-allocation-2026-12-28.md)
+reached the 100,000-object limit. Median time for a new 1 KiB object was
+47.79 ms at 10,000 existing objects and 450.23 ms at 99,999. Measure your own
+filesystem and writer load before choosing an operating limit. The private
 `.allocation-lock` is part of the writer protocol; do not replace it while writers
 are active. External filesystem, database/WAL and backup quotas remain required.
 

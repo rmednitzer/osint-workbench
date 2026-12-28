@@ -1339,6 +1339,17 @@ purge event would still fit.
 | U154. CA8 adopts an oversized history or restores a stale capacity value | H4, H8. C154 checks combined keys, recounts the stored representation and refuses a failed upgrade without dropping history | [Restore two individually valid inputs](../../tests/test_lifecycle.py), check UTC normalization and test exact [core 16 adoption](../../tests/test_checkpoint_stream.py) |
 | U155. CA17 proceeds with deletion when a hold failed for lack of capacity | H1, H8. C155 never acknowledges a failed hold. Stop conflicting deletion work and escalate to the preservation owner | Verify no hold or event on refusal and that a failed release preserves the existing hold. The [operational stop](../lifecycle.md#policy-capacity) depends on the operator |
 
+## Orphan cleanup in batches (2026-12-28)
+
+[ADR-0083](../adr/0083-gc-batches.md) extends CA19 and C31 to C33. A batch
+receipt describes one scan under exclusive admission. Locks are released
+between commands. Another writer can commit a new reference between batches.
+
+| Unsafe action | Hazard and constraint | Scenario and test |
+| --- | --- | --- |
+| U156. CA19 reuses an earlier review for a new set of candidates | H4. C156 verifies each plan against its own digest and journal and rechecks every retained reference before unlink. | [Batch tests](../../tests/test_gc_batches.py) retry individual journals and refuse continuation and apply after a new hold. |
+| U157. CA19 skips candidates or exceeds a budget when directory order changes | H4, H6. C157 selects a bounded prefix in digest order with the first age cutoff. The next batch starts after the last selected object. | [Batch tests](../../tests/test_gc_batches.py) cover an item at the byte boundary, separate review and an unsafe object outside the selected prefix. |
+
 ## AI and MCP threat list mapping (2026-12-24)
 
 This note maps existing analysis to [published list identifiers](../references.md#s9).
