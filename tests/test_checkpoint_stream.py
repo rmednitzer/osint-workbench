@@ -283,6 +283,34 @@ def small(databases, tmp_path):
     }
 
 
+def test_core16_stream_needs_exact_history_and_rebuilds_capacity(small, destination):
+    path = small["path"]
+    first, rest = path.read_bytes().split(b"\n", 1)
+    header = json.loads(first)
+    history = header[1]["migrations"]
+    del history["17"]
+    valid = history["16"]
+    target = Database(destination["admin"])
+    root = small["tmp"] / "restored"
+
+    def restore(sha):
+        history["16"] = sha
+        data = recovery._json(header) + b"\n" + rest
+        path.write_bytes(data)
+        return recovery.restore(target, path, digest(data), root, **small["policy"])
+
+    with pytest.raises(WorkbenchError, match="^RECOVERY_SCHEMA_MISMATCH$"):
+        restore("0" * 64)
+    assert not root.exists() and empty(destination["admin"])
+    assert restore(valid)["adopted_core_v16"]
+    with target.connect() as conn:
+        usage = conn.execute("SELECT policy_rows,policy_bytes FROM ow_capacity.policy").fetchone()
+        assert usage == {
+            "policy_rows": 2,
+            "policy_bytes": small["policy"]["policy_path"].stat().st_size,
+        }
+
+
 def test_damaged_files_are_refused_before_any_row_or_object_root(small, destination):
     original = small["path"].read_bytes()
     target = Database(destination["admin"])

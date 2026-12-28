@@ -13,7 +13,7 @@ from osint_workbench.errors import WorkbenchError
 from osint_workbench.evidence import EvidenceStore
 from osint_workbench.service import ReadService
 from osint_workbench.vector_index import VectorIndex, migrate_retrieval
-from tests.test_recovery import isolated
+from tests.test_recovery import isolated, legacy_item
 
 pytestmark = pytest.mark.integration
 
@@ -314,7 +314,7 @@ def test_an_upgrade_adds_the_identifiers_of_stored_documents(
         pytest.skip("pgvector profile unavailable; not verified")
     with isolated(roles, retrieval=False) as target:
         with psycopg.connect(target["admin"]) as conn:
-            conn.execute("DROP SCHEMA ow CASCADE")
+            conn.execute("DROP SCHEMA ow_capacity, ow CASCADE")
         with monkeypatch.context() as old:
             old.setattr(database, "MIGRATIONS", MIGRATIONS[:15])
             migrate(target["admin"])
@@ -322,6 +322,7 @@ def test_an_upgrade_adds_the_identifiers_of_stored_documents(
                 migrate_retrieval(target["admin"])
         writer, reader = Database(target["writer"]), Database(target["reader"])
         store = EvidenceStore(tmp_path / "objects")
+        legacy_item(target, "late")
         document = ingest(writer, store, "late", f"{FILLER} {BEHIND}")
         state = (
             "SELECT max(version),to_regprocedure('ow.search_query(text)') IS NULL "
@@ -336,6 +337,6 @@ def test_an_upgrade_adds_the_identifiers_of_stored_documents(
             assert conn.execute(state).fetchone() == (15, True)
         migrate(target["admin"])
         with psycopg.connect(target["admin"]) as conn:
-            assert conn.execute(state).fetchone() == (16, False)
+            assert conn.execute(state).fetchone() == (database.SCHEMA_VERSION, False)
         reader.validate_reader()
         assert found(reader, BEHIND) == [document]

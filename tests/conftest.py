@@ -288,9 +288,10 @@ def roles(tmp_path_factory):
 def databases(roles):
     with psycopg.connect(roles["admin"]) as conn:
         conn.execute(
-            "TRUNCATE ow.worker_kinds,ow.lifecycle_events,ow.lifecycle_tombstones,"
-            "ow.lifecycle_holds,ow.lifecycle_items"
+            "TRUNCATE ow_capacity.policy,ow.worker_kinds,ow.lifecycle_events,"
+            "ow.lifecycle_tombstones,ow.lifecycle_holds,ow.lifecycle_items"
         )
+        conn.execute("INSERT INTO ow_capacity.policy SELECT * FROM ow_capacity.measure()")
         conn.execute("UPDATE ow.lifecycle_control SET revision=0,dataset_id=gen_random_uuid()")
         if os.environ.get("OW_TEST_RETRIEVAL") == "1":
             conn.execute(

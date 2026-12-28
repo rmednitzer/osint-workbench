@@ -15,7 +15,7 @@ from psycopg.types.json import Jsonb
 
 from osint_workbench import cloud, recovery
 from osint_workbench.contracts import DocumentInput
-from osint_workbench.database import MIGRATIONS, Database, migrate
+from osint_workbench.database import MIGRATIONS, SCHEMA_VERSION, Database, migrate
 from osint_workbench.errors import WorkbenchError
 from osint_workbench.evidence import EvidenceStore
 from osint_workbench.health import check
@@ -389,7 +389,7 @@ def test_cli_lists_acknowledges_and_requeues(failed):
 def test_upgrade_from_core15_records_stored_chunk_events(roles):
     with isolated(roles, retrieval=False) as target:
         with psycopg.connect(target["admin"]) as conn:
-            conn.execute("DROP SCHEMA ow CASCADE")
+            conn.execute("DROP SCHEMA ow_capacity, ow CASCADE")
             for version, name in enumerate(MIGRATIONS[:15], 1):
                 script = files("osint_workbench").joinpath(name).read_text()
                 conn.execute(script)
@@ -434,14 +434,14 @@ def test_upgrade_from_core15_records_stored_chunk_events(roles):
         Database(target["chunk"]).validate_worker("ow_chunk_worker")
 
 
-@pytest.mark.parametrize("core", [15, 16])
+@pytest.mark.parametrize("core", [15, 16, SCHEMA_VERSION])
 def test_restore_keeps_acknowledgements_and_records_old_chunk_events(databases, tmp_path, core):
     writer, _, roles = databases
     store = EvidenceStore(tmp_path / "objects")
     receipt = writer.ingest(item(), b"raw", store, describe=True)
     job_id = receipt["processing"]["job_id"]
     fail(writer, job_id, "EVIDENCE_UNAVAILABLE")
-    if core == 16:
+    if core >= 16:
         Jobs(writer).acknowledge(job_id, 1, "operator", "retained")
     event = writer.enqueue("document.chunked", "event", {"document_id": receipt["document_id"]})
     path = tmp_path / "checkpoint.owcp"
@@ -456,6 +456,8 @@ def test_restore_keeps_acknowledgements_and_records_old_chunk_events(databases, 
                     row["status"] = "ready"
 
         sha = _rewrite(path, older)
+    elif core == 16:
+        sha = _rewrite(path, lambda payload: published_pair(payload, 16))
     retrieval = os.environ.get("OW_TEST_RETRIEVAL") == "1"
     with isolated(roles, retrieval=retrieval) as target:
         result = recovery.restore(
@@ -466,9 +468,10 @@ def test_restore_keeps_acknowledgements_and_records_old_chunk_events(databases, 
             **policy_arguments(roles, path),
         )
         assert result["quarantined_jobs"] == 0
+        assert result["adopted_core_v16"] == (core == 16)
         jobs = Jobs(Database(target["writer"]))
         assert jobs.inspect(event)["status"] == "succeeded"
-        assert len(jobs.inspect(job_id)["acknowledgements"]) == (core == 16)
+        assert len(jobs.inspect(job_id)["acknowledgements"]) == (core >= 16)
         assert len(jobs.failed()["jobs"]) == (core == 15)
 
 

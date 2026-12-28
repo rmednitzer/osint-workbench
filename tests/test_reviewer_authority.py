@@ -19,6 +19,7 @@ from tests.test_recovery import (
     _fixture,
     _rewrite,
     isolated,
+    legacy_item,
     policy_arguments,
     published_pair,
 )
@@ -245,13 +246,14 @@ def test_actual_core11_upgrade_preserves_reviews_but_withdraws_legacy_acceptance
     with isolated(roles, retrieval=False) as target:
         # Start from the exact packaged old migration scripts in a fresh schema.
         with psycopg.connect(target["admin"]) as conn:
-            conn.execute("DROP SCHEMA ow CASCADE")
+            conn.execute("DROP SCHEMA ow_capacity, ow CASCADE")
             for version, name in enumerate(MIGRATIONS[:11], 1):
                 script = files("osint_workbench").joinpath(name).read_text()
                 conn.execute(script)
                 conn.execute(
                     "INSERT INTO ow.migrations VALUES (%s,%s)", (version, digest(script.encode()))
                 )
+        legacy_item(target)
         local = (Database(target["writer"]), Database(target["reader"]), target)
         writer, reader, _, store, doc, assertion = proposal(local, tmp_path)
         with writer.connect() as conn:

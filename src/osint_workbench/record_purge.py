@@ -150,7 +150,7 @@ class Plan(StrictModel):
     request: Request
     created_at: AwareDatetime
     dataset_id: str
-    policy_revision: int = Field(ge=0, le=100_000)
+    policy_revision: int = Field(ge=0, le=lifecycle.MAX_REVISION)
     migrations: dict[str, Digest]
     source_id: Identifier
     external_key: Digest
@@ -300,7 +300,9 @@ def _admit(conn):
     # Unknown deletion side effects cannot be inferred from the reference schema.
     # Reviewed exceptions cannot run on this purge's DELETE operations: the
     # ledger transition is BEFORE UPDATE (19), review authentication is BEFORE
-    # INSERT (7). Unexpected names or widened events remain refused.
+    # INSERT (7). The capacity guards are AFTER INSERT per statement (4)
+    # and AFTER UPDATE per row (17). Their installation was checked in
+    # _history. Unexpected names or widened events remain refused.
     if conn.execute("""SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
         JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='ow'
         AND NOT t.tgisinternal AND NOT ((c.relname='remote_operations'
@@ -313,6 +315,12 @@ def _admit(conn):
             AND t.tgtype=7)
           OR (c.relname='domain_acceptances' AND t.tgname='guard_domain_acceptance'
             AND t.tgtype=7)
+          OR (c.relname IN ('lifecycle_items','lifecycle_holds','lifecycle_tombstones',
+                            'lifecycle_events','lifecycle_control')
+              AND t.tgfoid='ow.guard_lifecycle_capacity()'::regprocedure
+              AND ((t.tgname='reserve_policy_rows' AND t.tgtype=4
+                    AND c.relname<>'lifecycle_control')
+                   OR (t.tgname='resize_policy_row' AND t.tgtype=17)))
           OR (c.relname='assertion_reviews' AND t.tgname='authenticate_review'
             AND t.tgtype=7)) UNION ALL
         SELECT 1 FROM pg_rewrite w JOIN pg_class c ON c.oid=w.ev_class
@@ -759,7 +767,7 @@ def receipt(db, path: Path, expected_sha: str):
 
 def apply(db, path: Path, expected_sha: str):
     value = _read_plan(path, expected_sha)
-    with db.connect(lifecycle_exclusive=True) as conn:
+    with db.connect(lifecycle_exclusive=True) as conn, lifecycle.capacity_errors():
         history = _admit(conn)
         policy = _policy(conn)
         prior = conn.execute(
@@ -782,8 +790,10 @@ def apply(db, path: Path, expected_sha: str):
         observed = observed.model_copy(
             update={"retained_collection_references": value.retained_collection_references}
         )
-        if observed != value or value.policy_revision >= 100_000:
+        if observed != value:
             raise WorkbenchError("PURGE_STALE_PLAN")
+        if value.policy_revision >= lifecycle.MAX_REVISION:
+            raise WorkbenchError("LIFECYCLE_LIMIT_EXCEEDED")
         counts = {key: 0 for key in lifecycle.PURGE_COUNT_KEYS}
         for name in DELETE_ORDER:
             if name not in value.rows:

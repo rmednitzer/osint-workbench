@@ -732,12 +732,18 @@ For an upgrade, continue in this order:
    longer. One rewrite of 3,000 documents of about 6,700 characters, 78 MB with their
    indexes, took 5 to 8 s on a 4-core VM. If the command is interrupted, the database
    stays at its previous version.
+   Core 17 locks the lifecycle tables, checks UTF-8 and policy ownership and
+   initializes [policy capacity](lifecycle.md#policy-capacity). The migration
+   owner must be able to create the private `ow_capacity` schema. Stop if
+   the current policy is oversized, the owner differs or default privileges
+   grant access to others. Keep the previous matching state and reconcile
+   before another attempt. Do not remove history to force an upgrade.
 4. Provision what the new schema requires. From before core 12, add a separate
    [reviewer login](reviewer-authority.md). From before core 13, replace
    `ow_writer` service credentials with the scoped worker logins and
    `ow.worker_kinds` rows described under
    [runtime capabilities](operational-profile.md#runtime-capabilities-and-evidence-allocation).
-   Core 14 to core 16 add no unit credential. Core 16 marks stored `document.chunked`
+   Core 14 through 17 add no unit credential. Core 16 marks stored `document.chunked`
    jobs as done. Health then reports
    [acknowledged failed jobs and uncollected sources](operational-profile.md#aggregate-health).
 5. Run each service once by hand, inspect the results, then enable its timer. A source

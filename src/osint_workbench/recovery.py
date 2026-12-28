@@ -22,7 +22,7 @@ import psycopg
 from psycopg import sql
 
 from . import lifecycle, observations
-from .database import CAPTURE_LOCK, LIFECYCLE_LOCK, Database
+from .database import CAPTURE_LOCK, LIFECYCLE_LOCK, MIGRATIONS, Database
 from .errors import WorkbenchError
 from .evidence import DEFAULT_MAX_BYTES, MAX_OBJECT, MAX_STORE_OBJECTS, EvidenceStore
 from .text import digest
@@ -96,27 +96,9 @@ def _json(value):
 
 
 def _history(conn):
-    scripts = [
-        "schema.sql",
-        "migrations/002_workflows.sql",
-        "migrations/003_intelligence.sql",
-        "migrations/004_lifecycle.sql",
-        "migrations/005_collection_schedule.sql",
-        "migrations/006_collector_role.sql",
-        "migrations/007_retired_record_purge.sql",
-        "migrations/008_collector_item_reuse.sql",
-        "migrations/009_cloud_ledger.sql",
-        "migrations/010_cloud_settlement.sql",
-        "migrations/011_api_collection_state.sql",
-        "migrations/012_reviewer_authority.sql",
-        "migrations/013_worker_authority.sql",
-        "migrations/014_domain_observations.sql",
-        "migrations/015_text_storage_limits.sql",
-        "migrations/016_job_repair_search_and_purge.sql",
-    ]
     expected = {
         str(i): digest(files("osint_workbench").joinpath(p).read_bytes())
-        for i, p in enumerate(scripts, 1)
+        for i, p in enumerate(MIGRATIONS, 1)
     }
     observed = {
         str(r["version"]): r["sha256"]
@@ -154,6 +136,7 @@ def _history(conn):
     }
     if observed_tables != names:
         raise WorkbenchError("RECOVERY_SCHEMA_MISMATCH")
+    lifecycle.require_capacity_guard(conn)
     return expected
 
 
@@ -780,6 +763,7 @@ PUBLISHED_PAIRS = {
     13: (5,),
     14: (5,),
     15: (5,),
+    16: (5,),
 }
 
 
@@ -839,9 +823,9 @@ def _adopt(payload, tables, history, names):
         for version in PUBLISHED_PAIRS
     }
     adopted_v4 = adopted[4]
-    # Core-only checkpoints shipped at 11 through 15 as well.
+    # Core-only checkpoints shipped at 11 through 16 as well.
     core_only_legacy = (
-        core in (11, 12, 13, 14, 15)
+        core in (11, 12, 13, 14, 15, 16)
         and profile == 0
         and "retrieval/1" not in history
         and payload["migrations"]
@@ -939,10 +923,15 @@ def restore(
                         history == header["migrations"] or any(adopted.values())
                     )
                 else:
-                    # A schema version after core 16 must adopt format 3 of core 16 here, as
-                    # `_adopt` does for format 2. Otherwise those checkpoints stop restoring.
+                    # Core 17 adds only derived capacity state. Match every core 16
+                    # digest and exactly the same optional retrieval profile.
                     adopted = dict.fromkeys(PUBLISHED_PAIRS, False)
-                    compatible = header["migrations"] == history and header["tables"] == list(names)
+                    adopted[16] = header["migrations"] == {
+                        k: v for k, v in history.items() if k != "17"
+                    }
+                    compatible = header["tables"] == list(names) and (
+                        header["migrations"] == history or adopted[16]
+                    )
                 if not compatible or _database_identity(conn, history) != header["database"]:
                     raise WorkbenchError("RECOVERY_SCHEMA_MISMATCH")
                 conn.execute(
@@ -953,7 +942,8 @@ def restore(
                 _require_empty(conn, names)
                 records = source.records()
                 try:
-                    count, pending = _load(conn, records, names, replaced, source.format)
+                    with lifecycle.capacity_errors():
+                        count, pending = _load(conn, records, names, replaced, source.format)
                     with _bundle_errors():
                         _verify_provenance(conn, names)
                 # A constraint refuses a broken reference or span before the checks above.

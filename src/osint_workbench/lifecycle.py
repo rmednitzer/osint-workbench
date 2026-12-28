@@ -1,9 +1,11 @@
 """Operator-only preservation and logical suppression; no physical-erasure claim."""
 
 import json
+from contextlib import contextmanager
 from typing import Annotated, Literal
 from uuid import UUID
 
+import psycopg
 from psycopg import sql
 from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, Field, field_validator
@@ -16,6 +18,50 @@ POLICY_TABLES = ("lifecycle_items", "lifecycle_holds", "lifecycle_tombstones", "
 MAX_POLICY = 32 * 1024 * 1024
 MAX_POLICY_ROWS = 100_000
 MAX_REVISION = 100_000
+
+
+def require_capacity_guard(conn):
+    """Reject an older or partially disabled installation without reading private history."""
+    row = conn.execute("""SELECT count(*) AS guards FROM pg_catalog.pg_trigger t
+      JOIN pg_catalog.pg_class c ON c.oid=t.tgrelid
+      JOIN pg_catalog.pg_proc p ON p.oid=t.tgfoid
+      WHERE c.relnamespace='ow'::regnamespace
+        AND p.oid=to_regprocedure('ow.guard_lifecycle_capacity()')
+        AND p.prosecdef AND p.proowner=c.relowner
+        AND p.proconfig @> ARRAY['search_path=pg_catalog, pg_temp','TimeZone=UTC']
+        AND NOT EXISTS (
+          SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+          WHERE a.grantee<>p.proowner)
+        AND t.tgenabled='O' AND NOT t.tgisinternal AND t.tgqual IS NULL
+        AND t.tgattr=''::int2vector AND t.tgnargs=0
+        AND current_setting('session_replication_role') <> 'replica'
+        AND c.relname IN ('lifecycle_items','lifecycle_holds','lifecycle_tombstones',
+                          'lifecycle_events','lifecycle_control')
+        AND ((t.tgname='reserve_policy_rows' AND t.tgtype=4
+              AND t.tgnewtable='inserted_policy_rows' AND c.relname<>'lifecycle_control')
+             OR (t.tgname='resize_policy_row' AND t.tgtype=17))""").fetchone()
+    if not row or row["guards"] != 9:
+        raise WorkbenchError("LIFECYCLE_CAPACITY_UNAVAILABLE")
+
+
+@contextmanager
+def capacity_errors():
+    """Only the named policy ceilings translate to a capacity refusal."""
+    try:
+        yield
+    except psycopg.Error as exc:
+        if exc.sqlstate == "OW004":
+            raise WorkbenchError("LIFECYCLE_CAPACITY_UNAVAILABLE") from None
+        if isinstance(exc, psycopg.errors.CheckViolation) and (
+            exc.diag.schema_name,
+            exc.diag.table_name,
+            exc.diag.constraint_name,
+        ) in {
+            ("ow_capacity", "policy", "lifecycle_export_limit"),
+            ("ow", "lifecycle_control", "lifecycle_revision_limit"),
+        }:
+            raise WorkbenchError("LIFECYCLE_LIMIT_EXCEEDED") from None
+        raise
 
 
 class Change(StrictModel):
@@ -239,7 +285,7 @@ def _validate_change(change):
 def apply(db, change: Change):
     _validate_change(change)
     request_sha = digest(change.model_dump_json().encode())
-    with db.connect(lifecycle_exclusive=True) as conn:
+    with db.connect(lifecycle_exclusive=True) as conn, capacity_errors():
         _authorize(conn)
         previous = conn.execute(
             "SELECT request_sha256,result FROM ow.lifecycle_events WHERE operation_id=%s",
@@ -249,6 +295,7 @@ def apply(db, change: Change):
             if previous["request_sha256"] != request_sha:
                 raise WorkbenchError("LIFECYCLE_OPERATION_CONFLICT")
             return {**previous["result"], "replayed": True}
+        require_capacity_guard(conn)
         source, external = _key(conn, change.document_id)
         retired = conn.execute(
             "SELECT 1 FROM ow.lifecycle_tombstones WHERE source_id=%s AND external_key=%s",
@@ -632,6 +679,14 @@ def reconcile_policy(backup_tables, payload, minimum_revision):
             raise WorkbenchError("LIFECYCLE_POLICY_HISTORY_MISMATCH")
     items = {(r["source_id"], r["external_key"]): r for r in backup_tables["lifecycle_items"]}
     items.update({(r["source_id"], r["external_key"]): r for r in policy["lifecycle_items"]})
+    # Two individually valid copies can have distinct manual items at the
+    # same revision. Refuse their union before opening the target. PostgreSQL
+    # checks the byte limit again as it renders timestamps in UTC.
+    if (
+        len(items) + sum(len(rows) for name, rows in policy.items() if name != "lifecycle_items")
+        > MAX_POLICY_ROWS
+    ):
+        raise WorkbenchError("LIFECYCLE_LIMIT_EXCEEDED")
     return {
         **backup_tables,
         **policy,

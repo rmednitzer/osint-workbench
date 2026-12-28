@@ -95,6 +95,14 @@ A capture that passes a ceiling, and a restore of a file that passes one, fail w
 `INVALID_RECOVERY_BUNDLE`. The policy is also checked by its own codes. A full disk
 is `RECOVERY_NO_SPACE`.
 
+The union of the checkpoint's logical items and the current policy must
+also fit. The control revision can be identical even when the keys differ.
+PostgreSQL renders timestamps in UTC, so the resulting policy can differ
+in size from the input file. A combined policy over a limit returns
+`LIFECYCLE_LIMIT_EXCEEDED` and leaves the target empty and the evidence
+directory absent. Follow [policy capacity](lifecycle.md#policy-capacity).
+Passing the policy checks leaves the other ceilings in force.
+
 One statement of a capture or restore may run for 600 s. A longer one fails with
 `RECOVERY_TIMEOUT`, also on a restore host that is slower than the capture host. A
 statement that an operator cancels gets the same code, and a lock timeout gives
@@ -268,8 +276,11 @@ checks; exact v4 normalization remains supported. Mixed, modified or incomplete
 histories are rejected. Restore does not provision an operational login or enable
 sources. Provision and validate the separate collector principal after recovery.
 
-A schema version after core 16 must add adoption of format 3 checkpoints of core 16 to
-`restore`, as `_adopt` does for format 2. Without it those checkpoints stop restoring.
+Core 17 restores format 3 from core 16 with the same optional retrieval
+profile, exact published migration digests, database identity and ordered table
+list. It rebuilds the private counter while loading the policy. No checkpoint
+contains that counter. Keep older binaries with the corresponding older
+database and evidence.
 
 The supported layout is the
 [current schema pair and checkpoint format](../STATUS.md#current-contracts).
@@ -285,7 +296,7 @@ exclusions and v5 narrows writer UPDATE grants. Exact published legacy pairs
 are admitted only when every recorded migration digest and expected column/table
 set matches:
 
-| Checkpoint core | Optional retrieval profile | Normalization into core 16/profile 5 |
+| Checkpoint core | Optional retrieval profile | Normalization into core 17/profile 5 |
 | --- | --- | --- |
 | 4 | 2 | Empty collection schedule, unknown historical HTTP status, empty ledger/exclusions |
 | 5–6 | 2 | Empty ledger/exclusions |
@@ -298,6 +309,7 @@ set matches:
 | 13 | 5 | Preserve job and remote-operation ownership fields |
 | 14 | 5 | Preserve domain observations and acceptances |
 | 15 | 5 | Preserve refused-item counts; add empty job acknowledgements |
+| 16 | 5 | Preserve acknowledgements and reconstruct policy capacity |
 
 Collection runs of the histories before core 15 get a refused-item count of 0. Before
 core 15 an item that could not be stored failed its run.
@@ -327,9 +339,10 @@ For admitted histories through core 12, `jobs.claimed_by` and
 [runtime authority](operational-profile.md#runtime-capabilities-and-evidence-allocation)
 independently before resuming processing.
 
-Exact core-only checkpoints from versions 11 through 15 can be adopted into a
-core-only target with their exact published core history. Earlier core-only pairs remain unsupported. These rules do not convert a core-only
-checkpoint into a retrieval-profile checkpoint or admit arbitrary mixed histories.
+Exact core-only checkpoints from versions 11 through 16 in format 2 and
+version 16 in format 3 can be adopted into a core-only target. Earlier
+core-only pairs remain unsupported. Restore rejects mixed histories and
+changes between core-only and retrieval installations.
 A checkpoint of the current history, in either format, takes the exact-history path
 without legacy normalization.
 All restored collection schedules clear API continuation, profile hash, page count

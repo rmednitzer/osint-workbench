@@ -20,7 +20,7 @@ from osint_workbench.text import digest
 from tests.test_record_purge import apply as purge
 from tests.test_record_purge import change
 from tests.test_record_purge import context as context
-from tests.test_recovery import _input, isolated, policy_arguments
+from tests.test_recovery import _input, isolated, legacy_item, policy_arguments
 from tests.test_recovery import destination as destination
 
 pytestmark = pytest.mark.integration
@@ -254,7 +254,7 @@ def test_command_previews_and_prunes_with_the_purge_credential(context, monkeypa
 def test_core15_upgrade_with_data_admits_purge_and_prune(context, tmp_path):
     with isolated(context["roles"], retrieval=False) as target:
         with psycopg.connect(target["admin"]) as conn:
-            conn.execute("DROP SCHEMA ow CASCADE")
+            conn.execute("DROP SCHEMA ow_capacity, ow CASCADE")
             for version, name in enumerate(MIGRATIONS[:15], 1):
                 script = files("osint_workbench").joinpath(name).read_text()
                 conn.execute(script)
@@ -262,6 +262,7 @@ def test_core15_upgrade_with_data_admits_purge_and_prune(context, tmp_path):
                     "INSERT INTO ow.migrations VALUES (%s,%s)", (version, digest(script.encode()))
                 )
         store = EvidenceStore(tmp_path / "upgrade-objects")
+        legacy_item(target)
         document = Database(target["writer"]).ingest(_input(), b"raw", store)
         upgraded = {**context, "admin": Database(target["admin"])}
         upgraded["operator"] = Database(target["lifecycle"])

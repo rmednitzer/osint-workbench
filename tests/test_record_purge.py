@@ -30,7 +30,7 @@ from osint_workbench import (
     record_purge,
     recovery,
 )
-from osint_workbench.database import Database
+from osint_workbench.database import SCHEMA_VERSION, Database
 from osint_workbench.errors import WorkbenchError
 from osint_workbench.evidence import EvidenceStore
 from osint_workbench.jobs import Jobs
@@ -1076,7 +1076,10 @@ def test_known_core_checkpoint_adopts_into_current_schema(
     with pytest.raises(WorkbenchError, match="DOCUMENT_NOT_FOUND"):
         service.document(document)
     with Database(destination["admin"]).connect() as conn:
-        assert conn.execute("SELECT max(version) AS v FROM ow.migrations").fetchone()["v"] == 16
+        assert (
+            conn.execute("SELECT max(version) AS v FROM ow.migrations").fetchone()["v"]
+            == SCHEMA_VERSION
+        )
         assert conn.execute("SELECT count(*) AS n FROM ow.remote_operations").fetchone()["n"] == 0
         assert (
             conn.execute("SELECT max(version) AS v FROM ow.retrieval_migrations").fetchone()["v"]

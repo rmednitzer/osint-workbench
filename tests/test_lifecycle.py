@@ -17,7 +17,7 @@ from psycopg import sql
 from osint_workbench import intelligence, lifecycle, recovery
 from osint_workbench.collection import collect
 from osint_workbench.contracts import Source
-from osint_workbench.database import Database
+from osint_workbench.database import SCHEMA_VERSION, Database
 from osint_workbench.errors import WorkbenchError
 from osint_workbench.evidence import EvidenceStore
 from osint_workbench.jobs import Jobs
@@ -89,7 +89,7 @@ def test_holds_expiry_idempotency_and_permanent_logical_key(databases, tmp_path)
         writer.enqueue("document.accepted", "new-operation", {"document_id": doc})
     receipt = lifecycle.export_policy(operator, tmp_path / "policy.owpolicy")
     assert receipt["revision"] == 6
-    assert reader.status()["schema_version"] == 16
+    assert reader.status()["schema_version"] == SCHEMA_VERSION
     assert reader.status()["lifecycle"]["retired_items"] == 1
 
 
@@ -281,6 +281,54 @@ def test_restore_refuses_untrusted_or_incomplete_policy(databases, destination, 
     assert not (tmp_path / "restored").exists()
     with Database(destination["admin"]).connect() as conn:
         assert conn.execute("SELECT count(*) AS n FROM ow.documents").fetchone()["n"] == 0
+
+
+@pytest.mark.integration
+def test_restore_charges_merged_items_and_the_database_rendering_of_timestamps(
+    databases, destination, tmp_path, monkeypatch
+):
+    writer, _, roles = databases
+    store = EvidenceStore(tmp_path / "objects")
+    writer.ingest(_input(), b"raw", store)
+    checkpoint = tmp_path / "one.owcp"
+    captured = recovery.checkpoint(Database(roles["admin"]), store, checkpoint)
+    doc = writer.ingest(_input("More.", "another"), b"more", store)
+    change(Database(roles["lifecycle"]), doc, "hold", hold_id="held")
+    policy = policy_arguments(roles, checkpoint)
+    path = policy["policy_path"]
+    exported_size = path.stat().st_size
+    bundle = json.loads(path.read_bytes())
+    # Model a second copy without the checkpoint's manual item. Its shorter
+    # timestamp represents the same instant, but the database exports +00:00.
+    tables = bundle["payload"]["tables"]
+    hold = tables["lifecycle_holds"][0]
+    hold["placed_at"] = hold["placed_at"].removesuffix("+00:00") + "Z"
+    tables["lifecycle_items"] = [
+        item for item in tables["lifecycle_items"] if item["external_key"] == hold["external_key"]
+    ]
+    policy["policy_sha"] = bundle["sha256"] = recovery.digest(recovery._json(bundle["payload"]))
+    path.write_bytes(recovery._json(bundle))
+    target = Database(destination["admin"])
+    root = tmp_path / "restored"
+    with monkeypatch.context() as cap:
+        # Each input fits. Their union has four rows, including the hold and event.
+        cap.setattr(lifecycle, "MAX_POLICY_ROWS", 3)
+        with pytest.raises(WorkbenchError, match="^LIFECYCLE_LIMIT_EXCEEDED$"):
+            recovery.restore(target, checkpoint, captured["sha256"], root, **policy)
+    assert not root.exists()
+    with target.connect() as conn:
+        assert not conn.execute("SELECT 1 FROM ow.lifecycle_items").fetchone()
+    recovery.restore(target, checkpoint, captured["sha256"], root, **policy)
+    after = tmp_path / "after.owpolicy"
+    lifecycle.export_policy(target, after)
+    assert after.stat().st_size == exported_size
+    with target.connect() as conn:
+        assert conn.execute(
+            "SELECT policy_rows,policy_bytes FROM ow_capacity.policy"
+        ).fetchone() == {
+            "policy_rows": 4,
+            "policy_bytes": exported_size,
+        }
 
 
 @pytest.mark.integration

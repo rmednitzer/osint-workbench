@@ -155,16 +155,52 @@ The policy receipt hashes the sorted-key JSON payload, excluding the outer
 envelope. A raw-file checksum is a separate value. A checkpoint receipt differs: it
 is the checksum of the file.
 
-Policy export is limited to 32 MiB, 100,000 policy rows and revision 100,000.
-Rows count every logical item, hold, tombstone and lifecycle event, so ingestion
-adds rows as well as lifecycle changes. Neither is refused at these limits and
-there is no compaction. Past any of them `export-policy` fails, so no policy
-covering the current state can be exported for a restore. Command receipts and
-`lifecycle inspect` report the revision, not the row count. `checkpoint --measure`
-reports the policy rows and bytes without writing a file. `checkpoint` stops at the
-same two policy limits and has its own [ceilings](recovery.md#ceilings). Purge planning
-has lower limits for one deletion; see
-[SQL purge](retired-record-purge.md#authority-and-upgrade).
+## Policy capacity
+
+Core 17 accepts a change up to and including 100,000 policy rows, revision
+100,000 and 32 MiB for the full encoded export. The row count includes logical
+items, holds, tombstones and events. A new item uses one row even at revision
+zero. A hold or retirement adds two rows. A release keeps the hold row and
+adds an event. Purging SQL records adds an event and frees no policy rows.
+Escaped text can use more bytes than its UTF-8 input. There is no compaction.
+
+Reserve headroom for preservation requests. With the recovery operator, use
+[`checkpoint --measure`](recovery.md#ceilings) to inspect exact usage. It
+measures a snapshot and reserves nothing. The revision alone cannot show
+remaining capacity. PostgreSQL [charges the changes](adr/0082-lifecycle-capacity.md)
+inside the writing transaction. Concurrent inserts may wait for each other.
+An existing key or replayed decision does not consume another slot.
+
+| Result | Operator response |
+| --- | --- |
+| `LIFECYCLE_LIMIT_EXCEEDED` | The policy change or new item did not fit. Stop new ingestion and purges. Preserve the last verified export, checkpoint and evidence, measure current use and escalate the capacity issue. |
+| A hold fails or its acknowledgement is uncertain | Immediately quiesce conflicting deletion work and contact the preservation owner. Keep the requested operation ID and verify the actual decision and active holds. Never report protection on a refused request. A smaller purge might still fit. |
+| `LIFECYCLE_CAPACITY_UNAVAILABLE` | Stop writes. Have the migration owner verify the installed schema, enabled triggers and private counter against the policy. Keep the database and evidence together. |
+
+An individual feed item commits separately. Earlier accepted items remain.
+An API page rolls back together with its cursor. A failed SQL transaction may
+leave unreferenced evidence bytes. Use the reviewed [garbage collection
+procedure](garbage-collection.md) after reconciliation. Never clear history,
+edit the counter or lower the trusted revision to make space.
+
+For an upgrade, stop all clients and follow the [deployment
+procedure](deployment.md#stop-upgrade-and-rollback). Core 17 requires a UTF-8
+database and the owner of the policy tables. It adds the private `ow_capacity`
+schema. Grant no application login access to that schema or execution of the
+trigger function. As the migration owner, compare the two results below in
+one statement with writers stopped. Values should agree with each other and
+the measured export. The recount reads at most 100,001 rows of each table.
+
+```sql
+SELECT policy_rows, policy_bytes FROM ow_capacity.policy
+UNION ALL
+SELECT policy_rows, policy_bytes FROM ow_capacity.measure();
+```
+
+An oversized earlier installation requires a separate recovery decision.
+The migration refuses it and retains the original history. Preserve a matching
+copy of the whole database and evidence if a current policy cannot be
+exported. An older export cannot stand in for later decisions.
 
 ## Prune collection run history
 
@@ -222,7 +258,7 @@ credentials and preserves legacy reviews as inactive history. Core v13 records j
 claim and remote-operation ownership; core v14 adds domain observations and
 reviewer acceptances; core v15 bounds the full-text index and counts refused items;
 core v16 adds identifiers to that index, adds indexes for purge and pruning and lets the
-purger prune collection runs.
+purger prune collection runs. Core v17 adds [policy capacity](#policy-capacity).
 Retrieval v3/v4 add scoped purge authority and explicit
 exclusions; v5 narrows writer UPDATE grants. Published earlier migration bytes
 remain unchanged. Provision the lifecycle login separately and

@@ -1327,6 +1327,18 @@ None in 150 shows a rate below 1.98% if documents are independent. It does not s
 | --- | --- | --- |
 | U152: CA13 releases a job after a possible send or exhausts attempts before dispatch | H3, H9. C152 requires a committed fence before writing and durable proof of no send before reporting a block | [ADR-0080](../adr/0080-remote-job-admission.md). The dispatcher test in `tests/test_cloud.py` observes the job from a second session. A late connection error retains exposure. An operator must resolve an indefinite block |
 
+## Lifecycle policy capacity (2026-12-28)
+
+[ADR-0082](../adr/0082-lifecycle-capacity.md) refines C134 and C147.
+A rejected preservation request requires an operational stop even if a smaller
+purge event would still fit.
+
+| Unsafe action | Hazard and constraint | Scenario and test |
+| --- | --- | --- |
+| U153. CA4 or CA17 accepts a change that the current policy cannot record within its export limits | H4, H8. C153 charges actual inserted rows and byte changes within the transaction. Preserve the prior state on failure | [Race the last slot](../../tests/test_lifecycle_capacity.py), roll back a multi-item page, try a hold and a purge, and compare the export to the counter |
+| U154. CA8 adopts an oversized history or restores a stale capacity value | H4, H8. C154 checks combined keys, recounts the stored representation and refuses a failed upgrade without dropping history | [Restore two individually valid inputs](../../tests/test_lifecycle.py), check UTC normalization and test exact [core 16 adoption](../../tests/test_checkpoint_stream.py) |
+| U155. CA17 proceeds with deletion when a hold failed for lack of capacity | H1, H8. C155 never acknowledges a failed hold. Stop conflicting deletion work and escalate to the preservation owner | Verify no hold or event on refusal and that a failed release preserves the existing hold. The [operational stop](../lifecycle.md#policy-capacity) depends on the operator |
+
 ## AI and MCP threat list mapping (2026-12-24)
 
 This note maps existing analysis to [published list identifiers](../references.md#s9).

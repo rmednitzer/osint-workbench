@@ -19,7 +19,7 @@ from psycopg.conninfo import make_conninfo
 
 from osint_workbench import intelligence, lifecycle, recovery
 from osint_workbench.contracts import DocumentInput
-from osint_workbench.database import Database, migrate
+from osint_workbench.database import SCHEMA_VERSION, Database, migrate
 from osint_workbench.errors import WorkbenchError
 from osint_workbench.evidence import EvidenceStore
 from osint_workbench.jobs import Jobs
@@ -59,6 +59,15 @@ def policy_arguments(roles, path):
         "policy_sha": receipt["sha256"],
         "minimum_revision": receipt["revision"],
     }
+
+
+def legacy_item(roles, external="one"):
+    """Seed the manual item as a pre-17 writer did, before adding a document version."""
+    with Database(roles["writer"]).connect() as conn:
+        conn.execute(
+            "INSERT INTO ow.lifecycle_items(source_id,external_key) VALUES ('fixture',%s)",
+            (digest(external.encode()),),
+        )
 
 
 def _input(text="Straße storage is unavailable.", external="one"):
@@ -483,7 +492,9 @@ def test_non_regular_objects_and_oversize_bundles_fail_without_blocking(tmp_path
     ],
 )
 def test_legacy_checkpoint_history_requires_complete_exact_known_pair(version, profile):
-    current = {str(i): digest(f"published migration {i}".encode()) for i in range(1, 17)}
+    current = {
+        str(i): digest(f"published migration {i}".encode()) for i in range(1, SCHEMA_VERSION + 1)
+    }
     current.update({f"retrieval/{i}": str(i) * 64 for i in range(1, 6)})
     known = {
         key: value
@@ -510,7 +521,7 @@ def test_legacy_checkpoint_history_requires_complete_exact_known_pair(version, p
     )
     assert not recovery._known_legacy_history(known, current, 3)
     # The current pair itself is not legacy; it takes the ordinary exact path.
-    assert not recovery._known_legacy_history(current, current, 16)
+    assert not recovery._known_legacy_history(current, current, SCHEMA_VERSION)
 
 
 @pytest.mark.integration
@@ -574,7 +585,10 @@ def test_known_v5_checkpoint_restores_retained_data_with_current_policy(
             conn.execute("SELECT hold_id FROM ow.lifecycle_holds").fetchone()["hold_id"]
             == "hold-v5"
         )
-        assert conn.execute("SELECT max(version) AS v FROM ow.migrations").fetchone()["v"] == 16
+        assert (
+            conn.execute("SELECT max(version) AS v FROM ow.migrations").fetchone()["v"]
+            == SCHEMA_VERSION
+        )
         jobs = conn.execute(
             "SELECT status FROM ow.jobs WHERE job_id=ANY(%s::uuid[])", ([pending, leased],)
         ).fetchall()

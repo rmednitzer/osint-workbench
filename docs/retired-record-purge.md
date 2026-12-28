@@ -38,12 +38,15 @@ briefing they cannot interpret. They validate the entire lifecycle policy and re
 JSON row text. Collection runs, other documents and their jobs do not count
 towards these limits.
 
-[Policy export](lifecycle.md) counts the whole encoded file, including JSON escapes
-and the envelope. A purge can succeed when export is already blocked, or its new
-event can put the policy over a limit. Check [`checkpoint --measure`](recovery.md#ceilings)
-with the maintenance operator and allow room for the event before applying a plan.
-If export or checkpointing fails, stop new purges and reconcile the policy and
-recovery history with that operator. You can still [read a receipt](#read-a-purge-receipt).
+Core 17 also checks the [encoded policy](lifecycle.md#policy-capacity),
+including the envelope, escapes and new purge event. A plan reserves no
+capacity. If the event would cross a limit, `purge apply` returns
+`LIFECYCLE_LIMIT_EXCEEDED`. The transaction rolls back the deletions,
+invalidation, revision change and event together. Check
+[`checkpoint --measure`](recovery.md#ceilings) with the recovery operator
+before maintenance. Stop conflicting deletion work if a preservation request
+cannot be confirmed. [Read a receipt](#read-a-purge-receipt) to reconcile
+an uncertain acknowledgement.
 
 Plan and apply hold the exclusive lifecycle lock. A hold waits at most 5 s for it and then
 returns `LIFECYCLE_BUSY`, so place it again. With 50,000 documents and 2,000 briefings of
@@ -87,9 +90,10 @@ Apply recomputes the plan under exclusive cooperative lifecycle admission. A new
 changed row of the target, a new briefing that names it, a newly shared snapshot or any
 lifecycle decision returns `PURGE_STALE_PLAN`: make a new plan. Ingestion of other items,
 their jobs, other briefings and collection runs leave the plan valid. The count of retained
-collection references in the plan is the count at plan time. A plan of a release before
-core 16 returns `PURGE_PLAN_FORMAT_UNSUPPORTED`, unless that release already recorded its
-purge; then the same plan and digest replay the result. Apply also
+collection references in the plan is the count at plan time. After migration,
+make a new plan for an unapplied request. An unexecuted format 1 plan returns
+`PURGE_PLAN_FORMAT_UNSUPPORTED`. Retain the old plan and digest to look up
+or replay a recorded purge. Apply also
 refuses active preservation holds, held collateral products,
 unknown/malformed briefing contracts, inconsistent cross-item references,
 unsupported schema dependencies or broadened operator authority.

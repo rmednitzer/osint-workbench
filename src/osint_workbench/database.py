@@ -11,9 +11,10 @@ from psycopg.sql import SQL
 from .contracts import DocumentInput
 from .errors import WorkbenchError
 from .evidence import EvidenceStore
+from .lifecycle import assert_key_visible, capacity_errors, require_capacity_guard
 from .search import LEXICAL_CANDIDATES, NO_FILTERS, SearchFilters, validate_query
 
-SCHEMA_VERSION = 16
+SCHEMA_VERSION = 17
 LIFECYCLE_LOCK = 418287408
 # Shared while a checkpoint reads its snapshot, after the lifecycle lock is released.
 # A migration that has work to do takes it exclusively and never waits for it.
@@ -35,6 +36,7 @@ MIGRATIONS = (
     "migrations/014_domain_observations.sql",
     "migrations/015_text_storage_limits.sql",
     "migrations/016_job_repair_search_and_purge.sql",
+    "migrations/017_lifecycle_capacity.sql",
 )
 
 
@@ -47,7 +49,7 @@ def refuse_during_checkpoint(conn):
 def migrate(dsn: str) -> None:
     package = files("osint_workbench")
     scripts = [package.joinpath(name) for name in MIGRATIONS]
-    with psycopg.connect(dsn, connect_timeout=5) as conn:
+    with psycopg.connect(dsn, connect_timeout=5) as conn, capacity_errors():
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (LIFECYCLE_LOCK,))
         conn.execute("SELECT pg_advisory_xact_lock(418287405)")
         relation = conn.execute("SELECT to_regclass('ow.migrations')").fetchone()
@@ -441,8 +443,6 @@ class Database:
         # Objects are durable before accepted metadata. DB failure may leave an
         # orphan; it must not create accepted records pointing at missing bytes.
         with store.transaction(self) as conn:
-            from .lifecycle import assert_key_visible
-
             assert_key_visible(
                 conn, doc.source_id, hashlib.sha256(doc.external_id.encode()).hexdigest()
             )
@@ -470,6 +470,7 @@ class Database:
         return snapshot, document
 
     @staticmethod
+    @capacity_errors()
     def ingest_stored(
         conn,
         doc,
@@ -490,14 +491,14 @@ class Database:
             "INSERT INTO ow.sources(source_id) VALUES (%s) ON CONFLICT DO NOTHING",
             (doc.source_id,),
         )
-        from .lifecycle import assert_key_visible
-
         assert_key_visible(conn, doc.source_id, external)
-        conn.execute(
+        item = conn.execute(
             "INSERT INTO ow.lifecycle_items(source_id,external_key) VALUES (%s,%s) "
             "ON CONFLICT DO NOTHING",
             (doc.source_id, external),
         )
+        if item.rowcount:
+            require_capacity_guard(conn)
         if observed_current:
             # A feed body is a container: one changed entry must not re-version
             # every unchanged item. Recompute this item's identity inside the

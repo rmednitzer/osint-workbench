@@ -25,7 +25,14 @@ from osint_workbench.service import ReadService
 from osint_workbench.text import digest
 from tests import test_api_transport, test_html_acquisition
 from tests.test_api_acquisition import make_due
-from tests.test_recovery import _input, _rewrite, isolated, policy_arguments, published_pair
+from tests.test_recovery import (
+    _input,
+    _rewrite,
+    isolated,
+    legacy_item,
+    policy_arguments,
+    published_pair,
+)
 from tests.test_scheduled_collection import ResponseWire, due, install, source
 
 # Random eight-letter words. One tsvector holds about 87,000 of them. With a title of three
@@ -245,7 +252,7 @@ def test_index_misses_no_word_without_the_mark_and_needs_bounded_time(databases)
 def test_core14_upgrade_keeps_vectors_and_restores_statistics(roles, tmp_path):
     with isolated(roles, retrieval=False) as target:
         with psycopg.connect(target["admin"]) as conn:
-            conn.execute("DROP SCHEMA ow CASCADE")
+            conn.execute("DROP SCHEMA ow_capacity, ow CASCADE")
             for version, name in enumerate(MIGRATIONS[:14], 1):
                 script = files("osint_workbench").joinpath(name).read_text()
                 conn.execute(script)
@@ -253,6 +260,7 @@ def test_core14_upgrade_keeps_vectors_and_restores_statistics(roles, tmp_path):
                     "INSERT INTO ow.migrations VALUES (%s,%s)", (version, digest(script.encode()))
                 )
         writer, store = Database(target["writer"]), EvidenceStore(tmp_path / "objects")
+        legacy_item(target)
         document = _input("Straße storage, 10.0.0.1 and first-class words.")
         document = document.model_copy(update={"title": "~/notes"})
         identifier = writer.ingest(document, b"raw", store)
@@ -295,7 +303,8 @@ def test_restore_rebuilds_the_partial_index_and_keeps_the_refusal_count(
     elif origin == "forged":
         # A core 14 history cannot carry the count that core 15 introduced.
         def forge(payload):
-            del payload["migrations"]["15"], payload["migrations"]["16"]
+            for version in ("15", "16", "17"):
+                del payload["migrations"][version]
             del payload["tables"]["job_acknowledgements"]
 
         sha = _rewrite(path, forge)

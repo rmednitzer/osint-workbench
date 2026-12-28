@@ -111,7 +111,7 @@ exits 0 if the reader is compatible, whatever the usage is.
 | --- | --- | --- |
 | `purge_rows`, `purge_metadata_bytes`, `purge_plan_bytes` | Limits of the rows that one purge deletes, not of the dataset; always unknown | `purge plan`, `purge apply` |
 | `checkpoint_rows`, `checkpoint_file_bytes` | Lower bounds | `checkpoint`, `restore` |
-| `policy_revision`, `policy_rows`, `policy_bytes` | The revision is exact, the rows are a lower bound | `lifecycle export-policy`, then `checkpoint` and `purge` |
+| `policy_revision`, `policy_rows`, `policy_bytes` | The revision is exact, the rows are a lower bound | New items and policy changes, including purge events. Export, checkpoint and restore also check capacity |
 | `gc_store_entries`, `gc_candidate_bytes`, `gc_plan_bytes`, `gc_references` | Entries are exact; candidates are at most the whole store; the references are a lower bound | `gc plan`, `gc apply` |
 | `evidence_objects`, `evidence_bytes` | Exact | New objects are refused once the count or the budget is reached |
 | `evidence_staging_files` | Exact, with limit 0 | New objects are refused while a staging file exists |
@@ -155,8 +155,9 @@ also gives lower bounds if a name disappears while it runs, as during a write or
 collection. A name that is neither an object nor a staging file, or a store that this
 account cannot read, leaves all store values `unknown`. The report contains no path or
 identifier. No threshold is recommended here: decide from the growth that you observe
-between two reports, but only if `missing_counts` is empty in both. Past a policy ceiling no
-supported command can remove records.
+between two reports, but only if `missing_counts` is empty in both. Allow room for
+[policy decisions](lifecycle.md#policy-capacity), especially holds. Purging a
+record consumes an additional policy row.
 
 ### Aggregate health
 
