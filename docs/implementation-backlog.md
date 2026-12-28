@@ -222,7 +222,6 @@ scenarios that a workstream owns.
 
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
-| SEC-3 | P2, S | The hashed build closure lags current releases, and the scheduled audit does not read it. The header of `build-constraints.txt` names uv 0.13.1, while the workflows pin 0.14.0 | A refresh by the [maintenance procedure](repository-maintenance.md) or a dated exception, an audit that includes `build-constraints.txt`, and a header that refers to the version pinned in the workflows |
 | SEC-5 | P2, M | Publisher SBOMs inside wheels are ignored. They can be partial. The projected SBOM also lacks elements from CISA's 2026 minimum list ([comparison](sbom.md#minimum-element-coverage)) | Their hashes are recorded as unverified evidence, a changed file fails a test, and each missing element is added or declined |
 | SEC-6 | P2, S | Immutable releases are disabled. No tag exists yet | The setting is on and read back before the first tag |
 | SEC-7 | P2, M | Nine ASVS 5.0.0 controls are assessed. OSPS Baseline v2026.08.28 is not | Before a first release: a level 1 self-assessment, dispositions for the level 2 controls BR-06.01, SA-03.01, VM-01.01 and VM-04.01, and stated applicability for the remaining ASVS controls |

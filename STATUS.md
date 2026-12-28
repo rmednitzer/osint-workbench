@@ -57,6 +57,15 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
+For SEC-3, the [dependency audit](docs/repository-maintenance.md#ci-and-advisory-auditing)
+checks the hashed build requirements separately from the locked runtime and
+retrieval dependencies. On 2026-12-28, pip-audit 2.10.1 on Python 3.12.14
+reported no known vulnerabilities or skips for six build packages and 46
+runtime packages. The [wheel comparison](docs/testing/sec-3-build-wheel-2026-12-28.json)
+found only a generator version change and its RECORD entry. With uv 0.14.0
+and a fresh cache, both a wrong tomlkit hash and an omitted tomlkit pin
+stopped the build.
+
 For OPS-1, the [systemd policy tests](tests/test_systemd_policy.py) cover all
 five service and timer pairs and both drop-ins. Live confinement still needs
 separate [service acceptance](docs/deployment.md). For SEC-4, the

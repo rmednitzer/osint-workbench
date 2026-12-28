@@ -1,0 +1,31 @@
+{
+  "format": "osint-workbench-sec-3-build-wheel-review-v1",
+  "date": "2026-12-28",
+  "baseline_commit": "a72ffe0588cbbca06d71231201f64cad342aa40c",
+  "baseline_run": 52229010094,
+  "baseline_wheel_sha256": "41847957571a712bf14dba9ed1831a1a371362c8e9802f93563de97bb81eeb10",
+  "candidate_wheel_sha256": "500982a61a07c35db0355801f18e37620e25a3061b1210f197e5b8248084df7e",
+  "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
+  "build_constraints_sha256": "c8e1aac9514d72c374cc1a7c7310cb3794109c6dc77fe6764d582aa926501d9b",
+  "uv": "0.14.0",
+  "baseline_archive_members": 73,
+  "archive_members": 73,
+  "added_members": [],
+  "removed_members": [],
+  "changed_members": [
+    "osint_workbench-0.1.0.dev1.dist-info/RECORD",
+    "osint_workbench-0.1.0.dev1.dist-info/WHEEL"
+  ],
+  "metadata_bytes": 13680,
+  "metadata_sha256": "984c4c2ac5af85bc638a53d739e52572f1992860db3492ee1a11bfcdc8d57d2e",
+  "licence_bytes": 11357,
+  "licence_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+  "elf_members": 0,
+  "record_inventories_verified": true,
+  "legal_approval": false,
+  "limits": [
+    "The local baseline matches both tested wheels from the named main run. The candidate uses the refreshed build constraints on CPython 3.12.",
+    "Only the generator in WHEEL and its entry in RECORD changed. Application code, METADATA and licence text are byte-identical.",
+    "This comparison does not establish native dependency closure or redistribution clearance."
+  ]
+}

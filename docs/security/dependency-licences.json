@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scope": "runtime-plus-retrieval; CPython3.12 Linux x86_64 installed wheel evidence and reviewed supported archive variants; no legal approval",
-  "review_date": "2026-12-25",
+  "review_date": "2026-12-28",
   "lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
   "distributions": [
     {
@@ -2170,6 +2170,11 @@
       "baseline_commit": "592b7ab31752df812b5f60086350c9cbac8cac6e",
       "receipt": "docs/testing/quoted-numbers-wheel-2026-12-25.json",
       "note": "Verified both application wheels and RECORD inventories. Two application modules and RECORD changed. METADATA is unchanged. Licence text, empty ELF set and third-party evidence are unchanged."
+    },
+    {
+      "baseline_commit": "a72ffe0588cbbca06d71231201f64cad342aa40c",
+      "receipt": "docs/testing/sec-3-build-wheel-2026-12-28.json",
+      "note": "Compared all 73 members and verified both RECORD inventories for SEC-3. Only the Hatchling generator version in WHEEL and its RECORD entry changed. METADATA, licence text, the empty ELF set and third-party evidence are unchanged."
     }
   ],
   "reviewed_archives": [
@@ -2361,7 +2366,7 @@
     {
       "name": "osint-workbench",
       "filename": "osint_workbench-0.1.0.dev1-py3-none-any.whl",
-      "sha256": "ce508e78627fd375a3649d9e5b6f9424bff045daa9ceaab577f28f6078faaef1"
+      "sha256": "500982a61a07c35db0355801f18e37620e25a3061b1210f197e5b8248084df7e"
     },
     {
       "name": "packaging",

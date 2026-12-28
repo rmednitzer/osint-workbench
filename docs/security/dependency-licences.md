@@ -1,7 +1,7 @@
 # Dependency licence evidence and outstanding dispositions
 
 This review accounts for the 47 installed Python distributions in the locked
-runtime plus retrieval profile on 2026-12-25. It includes the Apache-2.0
+runtime plus retrieval profile on 2026-12-28. It includes the Apache-2.0
 application. It is an engineering inventory of declarations, shipped texts and
 remaining work, **not legal approval or a redistribution clearance**.
 
@@ -15,6 +15,11 @@ now includes the Apache-2.0 text. Its SHA-256 matches the retained upstream copy
 Tokenizers 0.23.3 still requires the separate upstream notice.
 
 ## Evidence and verification
+
+The [SEC-3 wheel review](../testing/sec-3-build-wheel-2026-12-28.json)
+compares all 73 members with the wheel from main run `52229010094`.
+Only the Hatchling generator version in WHEEL and its RECORD entry changed.
+The installed METADATA and licence text retain their previous hashes.
 
 The [review for numbers in the quotation](../testing/quoted-numbers-wheel-2026-12-25.json)
 covers the application wheel of [ADR-0079](../adr/0079-numbers-in-the-quotation.md). It

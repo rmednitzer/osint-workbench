@@ -65,15 +65,10 @@ dependency dashboard is distinct from a mergeable update PR.
 - No private registry credentials, external source catalog, model inventory or
   custom post-upgrade execution is included in bot configuration.
 
-Recorded holds, observed 2026-12-24 (both tracked in the
-[backlog](implementation-backlog.md)):
-
-- `tokenizers>=0.21,<1` excludes 1.0.0, released 2026-12-15. The major waits for
-  evaluation of the pinned encoder, licence and native evidence and the notice
-  supplement, which pins 0.23.3. Do not approve it from the dashboard alone.
-- The hashed build closure has not been refreshed: Hatchling 1.32.4 (1.33.0
-  released 2026-10-28), packaging 26.3 (26.4, 2026-11-23) and tomlkit 0.15.2
-  (0.15.3, 2026-11-24).
+[SEC-11](implementation-backlog.md) tracks the hold observed on 2026-12-24.
+`tokenizers>=0.21,<1` excludes 1.0.0, released 2026-12-15. The major waits for
+evaluation of the pinned encoder, licence and native evidence and the notice
+supplement, which pins 0.23.3. Do not approve it from the dashboard alone.
 
 Use the built-in `docker:pinDigests` and `helpers:pinGitHubActionDigests` presets
 for container and action pinning; `:pinDigests` does not exist. The standalone
@@ -139,13 +134,24 @@ issue was open.
 The latter pins the complete isolated Hatchling build closure and approved wheel
 hashes. Updating only Hatchling's requirement or one constraint breaks that closure.
 
-For a build-tool update, review official release/artifact provenance; regenerate
-the complete build-only closure with hashes from approved metadata; update the
-exact build-system requirement and uv.lock consistently; then build wheel/sdist
-with `--build-constraints build-constraints.txt --require-hashes`. Verify positive
-builds and rejection of a wrong hash/missing transitive constraint. Run installed
+For a build-tool update, check the upstream releases and wheel provenance.
+Regenerate the full set of build pins with hashes from approved metadata.
+Update the exact build-system requirement and regenerate `uv.lock` with the
+workflow version of uv. Build the wheel and sdist with
+`uv build --no-cache --build-constraints build-constraints.txt --require-hashes`.
+Verify a successful build, then repeat with a wrong hash and with a missing
+transitive pin. Both changes must stop the build. Run installed
 core and full native acceptance. Do not replace hashes with unconstrained bounds
 or claim that arbitrary build frontends enforce the designated command's policy.
+
+On 2026-12-28, SEC-3 updated Hatchling 1.32.4 to 1.33.0, packaging 26.3 to
+26.4 and tomlkit 0.15.2 to 0.15.3. All six universal wheels matched the
+SHA-256 digests in their PyPI release metadata. The published PyPI provenance
+statements named the same digests for five wheels. For tomlkit, which had no
+such statement, the GitHub release asset digest also matched. These checks
+compared digests only. The [wheel review](testing/sec-3-build-wheel-2026-12-28.json)
+records the resulting archive change. The runtime and development lock stayed
+byte-identical.
 
 Runner/Python changes require native TLS, database, process/resource and model
 contract acceptance on the new profile. Model archives, native source revisions
@@ -179,17 +185,23 @@ dependency-only probe does not extend support. Public diagnostics remain
 explicit manual activities; concurrency queues them rather than terminating a
 running supervised fixture.
 
-The PR/main and weekly/manual dependency audit (Python 3.12, 3.13 and 3.14, all
-legs required through `acceptance` on PR and main runs) exports locked core and
-optional ML runtime packages and queries advisory data without resolving or
-fixing versions. It uses no private inventories or credentials. Findings and
-advisory-service/collection failure fail the audit; network failure is not a
-clean result. Reports are retained as public CI artifacts for 30 days.
-Development/build tooling and native/model components require separate review;
-this audit does not cover all supply chains or establish absence of
-vulnerabilities. The `acceptance` gate fails when advisory data cannot be
-collected; a network failure must be retried or investigated rather than
-reported as clean.
+The [dependency audit](../.github/workflows/dependency-audit.yml) runs on PRs,
+pushes to main, the weekly schedule and manual dispatch. Each Python 3.12,
+3.13 and 3.14 job queries PyPI separately for two sets of public package names
+and versions. The same package can have different pins in the two environments.
+
+| Input | Report |
+| --- | --- |
+| Locked core and retrieval runtime export | `dependency-audit.json` |
+| [Hashed build requirements](../build-constraints.txt) | `build-dependency-audit.json` |
+
+Both invocations use strict mode and require hashes without resolving,
+installing or changing the audited packages. Either a finding or a collection
+failure fails the job. The second audit runs even if the first fails.
+Each job retains available reports together for 30 days. All three jobs must
+pass for `acceptance` on PR and main runs. The audit uses no private inventories
+or credentials. Development tools outside these inputs, native libraries and
+models still need separate review.
 
 Do not attach untrusted public PR jobs to private/self-hosted fleet runners.
 Build, test, diagnostic and advisory jobs use read-only workflow tokens and no

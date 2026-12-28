@@ -1,5 +1,9 @@
 # Native ELF evidence boundary
 
+The [SEC-3 wheel review](../testing/sec-3-build-wheel-2026-12-28.json)
+updates the application archive digest after the Hatchling refresh. Neither
+wheel contains ELF files. All third-party variants remain unchanged.
+
 The [review for numbers in the quotation](../testing/quoted-numbers-wheel-2026-12-25.json)
 binds two changed modules to a new application wheel. All 73 members were checked in both
 wheels and none is an ELF file. Third-party variants and native dependency limits are
