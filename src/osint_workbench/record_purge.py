@@ -17,6 +17,8 @@ from .text import digest
 MAX_ROWS = 10_000
 MAX_METADATA = 16 * 1024 * 1024
 MAX_PLAN = 4 * 1024 * 1024
+# A receipt contains fixed identifiers and deletion counts, never the plan rows.
+MAX_RECEIPT_BYTES = 4096
 KEYS = {
     "sources": ("source_id",),
     "collection_state": ("source_id",),
@@ -163,6 +165,16 @@ class Plan(StrictModel):
         if type(value) is not int:
             raise ValueError("integer format required")
         return value
+
+    def request_sha(self, plan_sha):
+        return lifecycle.purge_request_sha(
+            self.request.operation_id,
+            self.source_id,
+            self.external_key,
+            self.request.actor,
+            self.request.rationale,
+            plan_sha,
+        )
 
 
 class LegacyPlan(Plan):
@@ -342,7 +354,7 @@ def _select(conn, table, budget, where="true", params=()):
 
 
 def _policy(conn):
-    """The whole lifecycle policy, under the ceilings of its own export."""
+    """Bound the policy by row count and PostgreSQL JSON text size."""
     control = _select(conn, "lifecycle_control", _Budget(2, MAX_METADATA))
     if len(control) != 1:
         raise WorkbenchError("PURGE_INVALID_POLICY")
@@ -679,27 +691,81 @@ def _delete_rows(conn, table, keys):
         return cursor.rowcount
 
 
-def apply(db, path: Path, expected_sha: str):
+def _read_plan(path, expected_sha):
     try:
         payload = recovery._read_envelope(path, expected_sha, limit=MAX_PLAN)
         model = LegacyPlan if payload.get("format") == 1 else Plan
-        value = model.model_validate_json(recovery._json(payload))
+        return model.model_validate_json(recovery._json(payload))
     except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
         raise WorkbenchError("INVALID_PURGE_PLAN") from None
+
+
+def receipt(db, path: Path, expected_sha: str):
+    """Read one historical decision without executing or replaying a deletion."""
+    plan = _read_plan(path, expected_sha)
+    request = plan.request
+    with db.connect() as conn:
+        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        _admit(conn)
+        # Bound both the stored value and its expanded representation before
+        # returning any JSON to the client. Never fetch the whole policy here.
+        event = conn.execute(
+            """SELECT e.action='purge' AND e.request_sha256=%s AND e.revision=%s
+                      AND e.source_id=%s AND e.external_key=%s AND e.actor=%s AND e.rationale=%s
+                      AND c.dataset_id::text=%s AND c.revision>=e.revision AS matches,
+                      CASE WHEN pg_column_size(e.result)>%s THEN NULL
+                           WHEN octet_length(e.result::text)<=%s THEN e.result::text END AS result
+               FROM ow.lifecycle_events e LEFT JOIN ow.lifecycle_control c ON c.singleton
+               WHERE e.operation_id=%s""",
+            (
+                plan.request_sha(expected_sha),
+                plan.policy_revision + 1,
+                plan.source_id,
+                plan.external_key,
+                request.actor,
+                request.rationale,
+                plan.dataset_id,
+                MAX_RECEIPT_BYTES,
+                MAX_RECEIPT_BYTES,
+                request.operation_id,
+            ),
+        ).fetchone()
+    if not event:
+        raise WorkbenchError("PURGE_RECEIPT_NOT_FOUND")
+    if not event["matches"]:
+        raise WorkbenchError("PURGE_OPERATION_CONFLICT")
+    if event["result"] is None:
+        raise WorkbenchError("INVALID_PURGE_RECEIPT")
+    try:
+        result = lifecycle.PurgeResult.model_validate_json(event["result"])
+    except ValueError:
+        raise WorkbenchError("INVALID_PURGE_RECEIPT") from None
+    if (
+        result.operation_id != request.operation_id
+        or result.plan_sha256 != expected_sha
+        or str(result.dataset_id) != plan.dataset_id
+        or result.source_id != plan.source_id
+        or result.external_key != plan.external_key
+        or result.policy_revision_before != plan.policy_revision
+        or result.revision != plan.policy_revision + 1
+        # A legacy receipt can omit newer tables, never a table in its own plan.
+        or not plan.rows.keys() <= result.counts.keys()
+        or result.counts["retrieval_generations_invalidated"] != len(plan.invalidated_generations)
+        or any(result.counts.get(name, 0) != len(plan.rows.get(name, ())) for name in DELETE_ORDER)
+    ):
+        raise WorkbenchError("INVALID_PURGE_RECEIPT")
+    return {"status": "recorded", "receipt": result.model_dump(mode="json")}
+
+
+def apply(db, path: Path, expected_sha: str):
+    value = _read_plan(path, expected_sha)
     with db.connect(lifecycle_exclusive=True) as conn:
         history = _admit(conn)
         policy = _policy(conn)
         prior = conn.execute(
             "SELECT * FROM ow.lifecycle_events WHERE operation_id=%s", (value.request.operation_id,)
         ).fetchone()
-        request_sha = lifecycle.purge_request_sha(
-            value.request.operation_id,
-            value.source_id,
-            value.external_key,
-            value.request.actor,
-            value.request.rationale,
-            expected_sha,
-        )
+        request_sha = value.request_sha(expected_sha)
         if prior:
             if prior["action"] != "purge" or prior["request_sha256"] != request_sha:
                 raise WorkbenchError("PURGE_OPERATION_CONFLICT")

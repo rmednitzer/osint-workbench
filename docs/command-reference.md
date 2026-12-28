@@ -51,7 +51,7 @@ overlapping, owner and administrator identities wherever the table says "only".
 | `OW_READER_DSN` | Only `ow_reader` | `search`, `status`, `health`, `mcp`, `briefing show`, `advisory`, `diagnose --check-reader`, `diagnose --check-capacity` |
 | `OW_LIFECYCLE_DSN` | `ow_lifecycle` | `lifecycle` (all actions) |
 | `OW_GC_DSN` | `ow_lifecycle` plus the SELECT grants listed in [garbage collection](garbage-collection.md#authority-and-assumptions) | `gc plan`, `gc apply` |
-| `OW_PURGE_DSN` | Only `ow_purger` | `purge plan`, `purge apply`, `runs plan`, `runs apply` |
+| `OW_PURGE_DSN` | Only `ow_purger` | `purge plan`, `purge apply`, `purge receipt`, `runs plan`, `runs apply` |
 | `OW_RECOVERY_DSN` | For `checkpoint`, an operator able to read every application table. For `restore`, a dedicated target login. [Review and domain records](recovery.md#operator-procedure) require ownership of the affected tables or a superuser | `checkpoint`, `restore` |
 | `OW_ACCOUNTING_DSN` | `ow_accounting`, never combined with `ow_writer` or a worker group | `cloud-ledger unsettled`, `cloud-ledger settle` |
 
@@ -113,6 +113,7 @@ source list.
 | `gc plan`, `gc apply` | Read and unlink | Remove [unreferenced objects](garbage-collection.md) from a reviewed plan |
 | `staging quarantine` | Unlink staging names | Clear [files left by killed writers](garbage-collection.md#abandoned-staging-files). Needs no database |
 | `purge plan`, `purge apply` | None | Delete [retired SQL records](retired-record-purge.md) from a reviewed plan |
+| `purge receipt --file PLAN --sha256 DIGEST` | None | [Read one recorded decision](retired-record-purge.md#read-a-purge-receipt) without applying the plan |
 | `runs plan`, `runs apply` | None | [Prune old collection runs](lifecycle.md#prune-collection-run-history) after a preview, in bounded steps (`--after`) |
 | `checkpoint` | Read | Write a [private checkpoint](recovery.md) with `--file`, or report the use of each [ceiling](recovery.md#ceilings) with `--measure` |
 | `restore` | Creates a new root | Restore into an [empty isolated target](recovery.md) |

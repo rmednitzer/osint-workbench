@@ -446,6 +446,13 @@ command acknowledgement. Keeping the durable decision in the same transaction
 removes the external-journal/SQL atomicity gap; it does not prove file custody or
 the freshness of jointly rolled-back trusted policy inputs.
 
+For C68, [receipt lookup](../adr/0081-purge-receipt-read.md) must use a
+read-only transaction even when the reviewed plan is still executable.
+An absent event or a failed lookup must leave the outcome unconfirmed.
+Exercise both an unapplied plan and a lost acknowledgement after commit.
+When the policy grows past the replay limit, verify that a matching receipt
+remains readable and a conflicting plan cannot obtain it.
+
 Old binaries, privileged direct writers and independent filesystem writers do
 not participate in the advisory-lock contract and require operational exclusion.
 Already disclosed text and historical backups are outside this actuation path.

@@ -319,7 +319,7 @@ def test_all_versions_and_sql_derivatives_purged_with_permanent_policy_and_real_
 
 
 @pytest.mark.parametrize("role", ["writer", "reader", "lifecycle", "collector", "admin"])
-def test_other_principals_cannot_plan_or_apply_purge(context, role):
+def test_other_principals_cannot_plan_apply_or_read_purge_receipts(context, role):
     document = retired_document(context)
     path, receipt = plan(context, document)
     before = state(context)
@@ -335,6 +335,8 @@ def test_other_principals_cannot_plan_or_apply_purge(context, role):
         )
     with pytest.raises(WorkbenchError):
         record_purge.apply(db, path, receipt["sha256"])
+    with pytest.raises(WorkbenchError, match="^PURGE_OPERATOR_REQUIRED$"):
+        record_purge.receipt(db, path, receipt["sha256"])
     assert state(context) == before and not (context["tmp"] / "forbidden.owpurge").exists()
 
 
@@ -672,8 +674,11 @@ def test_purge_refuses_incomplete_visibility_or_unknown_schema_before_deletion(
         before = state(context)
         with pytest.raises(WorkbenchError):
             plan(context, document, name="rejected.owpurge")
-        with pytest.raises(WorkbenchError):
+        with pytest.raises(WorkbenchError) as denied:
             record_purge.apply(context["purger"], path, receipt["sha256"])
+        with pytest.raises(WorkbenchError) as lookup:
+            record_purge.receipt(context["purger"], path, receipt["sha256"])
+        assert lookup.value.code == denied.value.code
         assert state(context) == before and not (context["tmp"] / "rejected.owpurge").exists()
     finally:
         with context["admin"].connect() as conn:
@@ -796,6 +801,70 @@ def test_same_plan_replays_durable_receipt_but_conflicting_plan_cannot_reuse_ope
     assert replay["replayed"] and {**replay, "replayed": False} == first
     with pytest.raises(WorkbenchError):
         record_purge.apply(context["purger"], conflict_path, conflict["sha256"])
+    with pytest.raises(WorkbenchError, match="^PURGE_OPERATION_CONFLICT$"):
+        record_purge.receipt(context["purger"], conflict_path, conflict["sha256"])
+    assert state(context) == before
+
+
+def test_receipt_available_when_policy_replay_exceeds_its_limit(context, monkeypatch):
+    path, reviewed = plan(context, retired_document(context))
+    args = context["purger"], path, reviewed["sha256"]
+    first = record_purge.apply(*args)
+    first.pop("replayed")
+    # A later decision can advance the revision without changing this receipt.
+    neighbour = context["writer"].ingest(_input("More.", "another"), b"more", context["store"])
+    change(context, neighbour, "retire")
+    before = state(context)
+    monkeypatch.setattr(lifecycle, "MAX_POLICY_ROWS", 6)
+    with pytest.raises(WorkbenchError, match="^PURGE_LIMIT_EXCEEDED$"):
+        record_purge.apply(*args)
+    assert record_purge.receipt(*args) == {"status": "recorded", "receipt": first}
+    assert state(context) == before
+
+
+def test_receipt_waits_for_an_in_progress_purge_before_taking_its_snapshot(context):
+    path, reviewed = plan(context, retired_document(context))
+    args = context["purger"], path, reviewed["sha256"]
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        with psycopg.connect(context["roles"]["admin"]) as conn:
+            conn.execute("LOCK TABLE ow.document_heads IN SHARE MODE")
+            applying = pool.submit(record_purge.apply, *args)
+            _waiting(context, "relation")
+            reading = pool.submit(record_purge.receipt, *args)
+            _waiting(context, "advisory")
+        committed = applying.result(timeout=10)
+        assert committed.pop("replayed") is False
+        assert reading.result(timeout=10) == {"status": "recorded", "receipt": committed}
+
+
+@pytest.mark.parametrize(
+    "fault", ["wrong-count", "missing-zero", "oversize", "wrong-dataset", "erasure-claim"]
+)
+def test_receipt_refuses_invalid_recorded_result(context, monkeypatch, fault):
+    path, reviewed = plan(context, retired_document(context))
+    args = context["purger"], path, reviewed["sha256"]
+    result = record_purge.apply(*args)
+    result.pop("replayed")
+    if fault == "wrong-count":
+        result["counts"]["documents"] += 1
+    elif fault == "missing-zero":
+        # This is a valid legacy count set, but the reviewed plan includes the table.
+        assert result["counts"].pop("job_acknowledgements") == 0
+    elif fault == "oversize":
+        # A valid result smaller than the normal cap must still obey this bound.
+        monkeypatch.setattr(record_purge, "MAX_RECEIPT_BYTES", 128)
+    elif fault == "wrong-dataset":
+        result["dataset_id"] = str(uuid.uuid4())
+    else:
+        result["physical_erasure"] = True
+    with context["admin"].connect() as conn:
+        conn.execute(
+            "UPDATE ow.lifecycle_events SET result=%s WHERE operation_id=%s",
+            (Jsonb(result), result["operation_id"]),
+        )
+    before = state(context)
+    with pytest.raises(WorkbenchError, match="^INVALID_PURGE_RECEIPT$"):
+        record_purge.receipt(*args)
     assert state(context) == before
 
 
@@ -1350,7 +1419,9 @@ def test_whole_dataset_plan_of_an_earlier_release_replays_but_never_deletes(cont
             "WHERE operation_id='lost-reply'",
             (request, Jsonb({**event["result"], "plan_sha256": sha})),
         )
-    assert record_purge.apply(context["purger"], path, sha)["replayed"]
+    replay = record_purge.apply(context["purger"], path, sha)
+    assert replay.pop("replayed") is True
+    assert record_purge.receipt(context["purger"], path, sha)["receipt"] == replay
 
 
 def test_citing_briefing_behind_the_first_batch_is_still_deleted(context):

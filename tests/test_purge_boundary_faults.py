@@ -114,8 +114,22 @@ def test_actual_commit_then_injected_acknowledgement_failure_reconciles_from_eve
             "SELECT 1 FROM ow.lifecycle_events WHERE operation_id=%s AND action='purge'",
             (receipt_operation(path),),
         ).fetchone()
+
+    class CheckReadOnly:
+        @contextmanager
+        def connect(self):
+            with context["purger"].connect() as conn:
+                yield conn
+                # The login can delete documents. The lookup transaction must refuse it.
+                with pytest.raises(psycopg.errors.ReadOnlySqlTransaction), conn.transaction():
+                    conn.execute("DELETE FROM ow.documents WHERE false")
+
+    before = state(context)
+    recorded = record_purge.receipt(CheckReadOnly(), path, receipt["sha256"])
+    assert recorded["status"] == "recorded" and recorded["receipt"]["sql_deleted"]
+    assert state(context) == before
     result = record_purge.apply(context["purger"], path, receipt["sha256"])
-    assert result["replayed"] and result["sql_deleted"]
+    assert result == {**recorded["receipt"], "replayed": True}
 
 
 def receipt_operation(path):
@@ -166,5 +180,7 @@ def test_core_only_dataset_purges_without_optional_retrieval(context):
         assert result["counts"]["documents"] == 1
         assert result["counts"]["retrieval_vectors"] == 0
         assert record_purge.apply(purger, path, planned["sha256"])["replayed"]
+        result.pop("replayed")
+        assert record_purge.receipt(purger, path, planned["sha256"])["receipt"] == result
         with writer.connect() as conn:
             assert not conn.execute("SELECT 1 FROM ow.documents").fetchone()

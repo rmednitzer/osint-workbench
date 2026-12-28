@@ -212,7 +212,7 @@ def main():
     recovered.add_argument("--policy-sha256", required=True)
     recovered.add_argument("--minimum-policy-revision", type=int, required=True)
     purge = sub.add_parser("purge")
-    purge.add_argument("action", choices=["plan", "apply"])
+    purge.add_argument("action", choices=["plan", "apply", "receipt"])
     purge.add_argument("--file", type=Path, required=True)
     purge.add_argument("--document-id")
     purge.add_argument("--operation-id")
@@ -484,10 +484,17 @@ def main():
                     actor=args.actor,
                     rationale=args.rationale,
                 )
-            else:
-                if args.sha256 is None:
-                    raise WorkbenchError("PURGE_PLAN_DIGEST_REQUIRED")
+            elif args.sha256 is None:
+                raise WorkbenchError("PURGE_PLAN_DIGEST_REQUIRED")
+            elif args.action == "apply":
                 value = record_purge.apply(db, args.file, args.sha256)
+            else:
+                if any(
+                    arg is not None
+                    for arg in (args.document_id, args.operation_id, args.actor, args.rationale)
+                ):
+                    raise WorkbenchError("INVALID_PURGE_REQUEST")
+                value = record_purge.receipt(db, args.file, args.sha256)
         elif args.command == "runs":
             db = Database(_dsn("OW_PURGE_DSN"))
             if args.action == "plan":

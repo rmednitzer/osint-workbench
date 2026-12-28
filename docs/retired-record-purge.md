@@ -32,11 +32,18 @@ and what refers to them. These limits apply to the rows that one purge deletes: 
 rows, 16 MiB of serialized metadata and 4 MiB of plan. An item with very many versions can
 pass them. With one chunk and no enrichment a version is about seven rows.
 
-Purge also reads every briefing of the dataset, to find those that name the target and to
-refuse one that it does not understand. It validates the whole lifecycle policy, which
-keeps the limits of its [export](lifecycle.md): 100,000 rows and 32 MiB. Past a limit, plan
-and apply return `PURGE_LIMIT_EXCEEDED`. Collection runs, other documents and their jobs
-count towards no purge limit.
+Plan and apply read every briefing to find those that name the target and refuse a
+briefing they cannot interpret. They validate the entire lifecycle policy and return
+`PURGE_LIMIT_EXCEEDED` if it already exceeds 100,000 rows or 32 MiB of PostgreSQL
+JSON row text. Collection runs, other documents and their jobs do not count
+towards these limits.
+
+[Policy export](lifecycle.md) counts the whole encoded file, including JSON escapes
+and the envelope. A purge can succeed when export is already blocked, or its new
+event can put the policy over a limit. Check [`checkpoint --measure`](recovery.md#ceilings)
+with the maintenance operator and allow room for the event before applying a plan.
+If export or checkpointing fails, stop new purges and reconcile the policy and
+recovery history with that operator. You can still [read a receipt](#read-a-purge-receipt).
 
 Plan and apply hold the exclusive lifecycle lock. A hold waits at most 5 s for it and then
 returns `LIFECYCLE_BUSY`, so place it again. With 50,000 documents and 2,000 briefings of
@@ -92,18 +99,40 @@ vetoes the operation.
 
 All deletions, generation invalidation, policy revision increment and the `purge`
 event commit in one database transaction. A failed delete rolls back the event
-and all preceding deletes. A lost commit acknowledgement is an uncertain command
-outcome; retry the exact plan and digest. A matching durable event returns its
-stored result with `replayed: true`. An operation/digest conflict is refused.
-A replay reports the recorded decision; it is not a new deletion. Keep the private
-plan and independently export/custody the latest lifecycle policy and its digest.
-Never infer completion from missing rows or a pre-commit external completion file.
+and all preceding deletes. If the commit acknowledgement is lost, read the
+receipt first. Retrying `purge apply` can still execute the deletion if the
+event is absent and the plan remains valid. A matching event returns its
+stored result with `replayed: true` only after all apply checks pass, including
+the current policy limits and absence of reintroduced purged content.
 
-Replay still requires the current supported authority, schema and policy, including
-absence of reintroduced purged content. A policy beyond its limits or changed admission
-can prevent the replay command from reaching the stored event. Preserve the uncertain outcome and reconcile the
-durable event with trusted maintenance authority; do not bypass those checks or
-infer rollback. A separate bounded historical-receipt query remains future work.
+## Read a purge receipt
+
+Use the original private plan and its independently retained digest with the
+same dedicated purge login. Keep the output private.
+
+```sh
+osint-workbench purge receipt --file "$PRIVATE_PLAN" --sha256 "$REVIEWED_DIGEST"
+```
+
+The command accepts both plan formats. It takes the shared lifecycle lock and
+checks the current authority, schema, visibility and supported dependencies in
+a read-only transaction. It looks up one operation ID from the plan, checks
+the event against the request, dataset, revision and deletion counts, and
+returns `status: recorded` with the stored decision in `receipt`. The usual
+4 MiB plan limit applies. The receipt is limited to 4 KiB in stored and JSON
+text form. The command can still read the event when the lifecycle policy
+exceeds the replay limit.
+
+| Result | Operator action |
+| --- | --- |
+| `recorded` | Preserve the decision. It describes the historical transaction. Current policy validity, absence of reintroduced content and erasure of other copies require separate evidence. |
+| `PURGE_RECEIPT_NOT_FOUND` | The snapshot contained no event for this operation. Check the target dataset and its recovery history. The outcome remains unconfirmed. |
+| `PURGE_OPERATION_CONFLICT` or `INVALID_PURGE_RECEIPT` | Stop and reconcile the plan, digest and durable event with trusted maintenance authority. |
+| Digest, admission or backend error | Keep the outcome unconfirmed. Check the reviewed inputs and target before retrying the read. |
+
+Never infer rollback from a failed lookup or completion from missing rows.
+Retain the latest lifecycle policy and its digest independently. A receipt
+cannot replace that policy during restore.
 
 ## Deletion closure and retained data
 

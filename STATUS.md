@@ -14,7 +14,7 @@ governs which question. Requirements, proposed ADRs and the
 ## Current contracts
 
 Core schema **16**, retrieval profile **5**, checkpoint format **3**.
-The programme contains 80 ADRs, 58 requirements and 51 full acceptance scenarios.
+The programme contains 81 ADRs, 58 requirements and 51 full acceptance scenarios.
 
 - Python: the package accepts `>=3.12,<3.15`. Required tests run on Ubuntu 24.04
   with Python 3.12 and on Ubuntu 26.04 with Python 3.14. See
@@ -77,6 +77,15 @@ on an empty dispatcher queue and with pending local work. A missing or mismatche
 assignment stops startup with `WORKER_REGISTRATION_MISSING`. PostgreSQL refuses
 a second login's renewal of a live lease and a worker's event for an unassigned
 kind. The second login can reclaim the job after expiry.
+
+For REC-5, [purge receipt](docs/retired-record-purge.md#read-a-purge-receipt)
+reads a recorded decision even when policy size prevents replay. The
+[purge tests](tests/test_record_purge.py) cover refusal of conflicting plans,
+invalid results and unauthorized logins. The [CLI test](tests/test_purge_cli.py)
+checks that querying an unapplied plan leaves its target intact. The
+[commit fault test](tests/test_purge_boundary_faults.py) reads the event after
+a lost acknowledgement. The [job repair tests](tests/test_job_repair.py)
+retain the requeue refusal for enrichment jobs failed by restore.
 
 For SEC-3, the [dependency audit](docs/repository-maintenance.md#ci-and-advisory-auditing)
 checks the hashed build requirements separately from the locked runtime and

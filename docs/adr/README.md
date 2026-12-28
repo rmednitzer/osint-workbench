@@ -44,7 +44,7 @@ the exact relation.
 | [0029](0029-bounded-retry-after-scheduling.md) | Persist bounded per-source `Retry-After` delays | ACCEPTED for the bounded acquisition profile |  |
 | [0030](0030-native-transport-trust-verification.md) | Verify transport trust boundaries with native synthetic peers | ACCEPTED for transport verification |  |
 | [0031](0031-offline-advisory-observations.md) | Keep attributed advisory observations separate from assessment | ACCEPTED for the bounded offline envelope |  |
-| [0032](0032-transactional-retired-record-purge.md) | Commit retired-record purge and its decision in one transaction | ACCEPTED and implemented within the bounded SQL profile | [0041](0041-explicit-retrieval-exclusions.md), [0042](0042-governed-compatible-cloud-route.md), [0043](0043-remote-attempt-settlement.md), [0044](0044-ledger-integration-boundaries.md) |
+| [0032](0032-transactional-retired-record-purge.md) | Commit retired-record purge and its decision in one transaction | ACCEPTED and implemented within the bounded SQL profile | [0041](0041-explicit-retrieval-exclusions.md), [0042](0042-governed-compatible-cloud-route.md), [0043](0043-remote-attempt-settlement.md), [0044](0044-ledger-integration-boundaries.md), [0081](0081-purge-receipt-read.md) |
 | [0033](0033-durable-store-admission.md) | Hold filesystem store admission through evidence-reference commits | ACCEPTED and implemented within the local Linux profile |  |
 | [0034](0034-bounded-query-coalescing.md) | Share only in-flight identical embedding queries | ACCEPTED and implemented |  |
 | [0035](0035-python-ubuntu-runtime-support.md) | Test the native Python versions of both Ubuntu LTS releases | ACCEPTED; runtime qualification partly superseded by ADR-0050 | [0039](0039-mcp-v2-dependency-refresh.md), [0050](0050-required-lts-and-optional-python-profiles.md) |
@@ -89,7 +89,8 @@ the exact relation.
 | [0074](0074-job-repair.md) | Repair failed jobs, and count only unfinished work | ACCEPTED | [0080](0080-remote-job-admission.md) |
 | [0075](0075-holds-after-retirement-and-capacity-report.md) | Hold retired records and report usage against the dataset ceilings | ACCEPTED for the reference lifecycle and diagnostics |  |
 | [0076](0076-quality-targets.md) | Numeric quality targets before candidate evaluation | ACCEPTED as targets; no candidate has been measured | [0079](0079-numbers-in-the-quotation.md) |
-| [0077](0077-closure-purge-and-run-history-pruning.md) | Purge reads only its target, and run history can be pruned | ACCEPTED for the reference maintenance commands |  |
+| [0077](0077-closure-purge-and-run-history-pruning.md) | Purge reads only its target, and run history can be pruned | ACCEPTED for the reference maintenance commands | [0081](0081-purge-receipt-read.md) |
 | [0078](0078-streamed-checkpoints.md) | Checkpoints are written and read as a stream | ACCEPTED for the reference recovery commands |  |
 | [0079](0079-numbers-in-the-quotation.md) | Refuse a claim whose number is not in its quotation | ACCEPTED for proposals of every generator route |  |
 | [0080](0080-remote-job-admission.md) | Commit a remote job claim before the first request write | PROPOSED for the governed compatible route |  |
+| [0081](0081-purge-receipt-read.md) | Read a recorded purge without applying a plan | PROPOSED for the reference maintenance commands |  |
