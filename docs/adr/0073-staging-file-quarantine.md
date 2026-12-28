@@ -74,3 +74,13 @@ foreign staging owner needs root; without it, the test uses a refused mode inste
 other owner cases change the caller's user ID in the test. Network
 filesystems are not covered. [STATUS](../../STATUS.md) names the hosted runs
 and the commit that they cover.
+
+## Successor note — 2026-12-28
+
+The EVD-3 fix makes reuse verify the existing object's bytes and synchronize both
+its shard and the store root before accepting it. [STATUS](../../STATUS.md) names
+the synchronization-order and injected-failure tests. These tests do not simulate
+power loss, and the fix does not repair historical missing objects. EVD-3 is closed.
+The earlier references above retain the context of this decision. Keep a staging
+journal until a checkpoint succeeds and preserve any missing-object case for
+[operator reconciliation](../garbage-collection.md#keep-the-journal-until-a-checkpoint-succeeds).

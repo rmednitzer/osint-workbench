@@ -192,10 +192,13 @@ anything: use a new journal directory.
 
 ### Keep the journal until a checkpoint succeeds
 
-A quarantined file can hold the only copy of bytes that the database references: a
-writer can accept an object before its directory entry is durable
-([EVD-3](implementation-backlog.md#evidence-store-and-recovery)), and a power loss
-can then keep the staging name and lose the object name. A successful
+A quarantined file can hold the only copy of bytes that the database references.
+Before the EVD-3 fix, reuse could accept an object before its directory entry was
+durable. A power loss could then keep the staging name and lose the object name.
+Current writers verify an existing object's bytes and synchronize both its shard
+and the store root before accepting reuse. The [store tests](../tests/test_store_admission.py)
+and [ingest tests](../tests/test_integration.py) cover synchronization order and
+injected failures. They do not simulate power loss or repair historical loss. A successful
 [checkpoint](recovery.md) reads every referenced object. Keep the journal until one
 succeeds, then remove it under your retention rules. It is private data.
 
@@ -217,8 +220,8 @@ For another store, use its two paths and leave out `sudo -u osint-workbench`.
 
 A digest in the output is not an object in the store. It is a loss only if the database
 references it. No supported command puts quarantined bytes back, and nobody may create
-or edit a 64-hex object by hand. Keep the journal and the store as they are and treat
-this as the open item EVD-3.
+or edit a 64-hex object by hand. Keep the journal and the store as they are for
+operator reconciliation. The EVD-3 fix does not recover an already missing object.
 
 | Code | Meaning |
 | --- | --- |
