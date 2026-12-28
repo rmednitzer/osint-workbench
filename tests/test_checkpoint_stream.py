@@ -311,6 +311,32 @@ def test_core16_stream_needs_exact_history_and_rebuilds_capacity(small, destinat
         }
 
 
+def test_rebuild_policy_capacity_across_full_and_partial_batches(small, destination):
+    with small["admin"].connect() as conn:
+        conn.execute(
+            "INSERT INTO ow.lifecycle_items(source_id,external_key) "
+            "SELECT 'padding',lpad(to_hex(n),64,'0') FROM generate_series(1,%s) n",
+            (recovery.BATCH_ROWS * 2 - 1,),
+        )
+    policy = policy_arguments(small["roles"], small["tmp"] / "larger")
+    target = Database(destination["admin"])
+    root = small["tmp"] / "restored"
+    recovery.restore(target, small["path"], small["sha"], root, **policy)
+    with target.connect() as conn:
+        usage = conn.execute("SELECT policy_rows,policy_bytes FROM ow_capacity.policy").fetchone()
+        assert usage == {
+            "policy_rows": recovery.BATCH_ROWS * 2 + 1,
+            "policy_bytes": policy["policy_path"].stat().st_size,
+        }
+        assert (
+            usage
+            == conn.execute("SELECT policy_rows,policy_bytes FROM ow_capacity.measure()").fetchone()
+        )
+    after = small["tmp"] / "after.owpolicy"
+    lifecycle.export_policy(target, after)
+    assert after.stat().st_size == usage["policy_bytes"]
+
+
 def test_damaged_files_are_refused_before_any_row_or_object_root(small, destination):
     original = small["path"].read_bytes()
     target = Database(destination["admin"])

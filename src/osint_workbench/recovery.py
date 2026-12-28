@@ -998,6 +998,16 @@ def _require_empty(conn, names):
             raise WorkbenchError("RECOVERY_TARGET_NOT_EMPTY")
 
 
+def _insert_batch(conn, query, batch, policy):
+    if policy:
+        # The policy trigger accounts for all inserted rows in one statement.
+        # Repeated singleton updates otherwise accumulate a long version chain
+        # inside the restore transaction. Bind one array of validated records.
+        conn.execute(query, ("[" + ",".join(text for (text,) in batch) + "]",))
+    else:
+        conn.cursor().executemany(query, batch)
+
+
 def _load(conn, records, names, replaced, form):
     """Insert the rows with fixed table names and bound values.
 
@@ -1009,12 +1019,20 @@ def _load(conn, records, names, replaced, form):
     for name in names:
         columns = _columns(conn, name)
         identifiers = sql.SQL(",").join(map(sql.Identifier, columns))
+        policy = name in lifecycle.POLICY_TABLES
+        populate = "jsonb_populate_recordset" if policy else "jsonb_populate_record"
         query = sql.SQL(
             "INSERT INTO ow.{} ({}) OVERRIDING SYSTEM VALUE "
-            "SELECT {} FROM jsonb_populate_record(NULL::ow.{},%s::jsonb)"
-        ).format(sql.Identifier(name), identifiers, identifiers, sql.Identifier(name))
+            "SELECT {} FROM {}(NULL::ow.{},%s::jsonb)"
+        ).format(
+            sql.Identifier(name),
+            identifiers,
+            identifiers,
+            sql.Identifier("pg_catalog", populate),
+            sql.Identifier(name),
+        )
         batch, size = [], 0
-        rows = iter([(row, json.dumps(row)) for row in replaced.get(name, [])])
+        rows = ((row, json.dumps(row)) for row in replaced.get(name, []))
         while True:
             if (item := next(rows, None)) is not None:
                 row, text = item
@@ -1041,10 +1059,10 @@ def _load(conn, records, names, replaced, form):
             batch.append((text,))
             size += len(text)
             if len(batch) >= BATCH_ROWS or size >= BATCH_BYTES:
-                conn.cursor().executemany(query, batch)
+                _insert_batch(conn, query, batch, policy)
                 batch, size = [], 0
         if batch:
-            conn.cursor().executemany(query, batch)
+            _insert_batch(conn, query, batch, policy)
     return count, pending
 
 
