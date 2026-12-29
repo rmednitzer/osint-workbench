@@ -498,11 +498,8 @@ def _has_surrogate(value: object) -> bool:
     return False
 
 
-def parse_advisory_record(payload: bytes) -> AdvisoryRecord:
-    """Parse one bounded UTF-8 JSON object. Failures raise ``AdvisoryFormatError``.
-
-    Errors are raised outside exception handlers so no cause/context chains leak.
-    """
+def _decode_payload(payload: bytes) -> dict:
+    """Shared wire admission; version/model validation remains with each explicit API."""
     if type(payload) is not bytes:
         raise AdvisoryFormatError(PAYLOAD_NOT_BYTES)
     if len(payload) > MAX_INPUT_BYTES:
@@ -542,9 +539,16 @@ def parse_advisory_record(payload: bytes) -> AdvisoryRecord:
         raise AdvisoryFormatError(PAYLOAD_NOT_OBJECT)
     if _has_surrogate(value):
         raise AdvisoryFormatError(PAYLOAD_INVALID_UNICODE)
+    return value
+
+
+def parse_advisory_record(payload: bytes) -> AdvisoryRecord:
+    """Parse one bounded v1 UTF-8 JSON object; errors have no private context chain."""
+    value = _decode_payload(payload)
     version = value.get("schema_version")
     if type(version) is not int or version != SCHEMA_VERSION:
         raise AdvisoryFormatError(SCHEMA_VERSION_UNSUPPORTED)
+    code = None
     record = None
     try:
         record = AdvisoryRecord.model_validate_json(payload, strict=True)

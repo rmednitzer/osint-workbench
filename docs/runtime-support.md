@@ -38,7 +38,19 @@ artifacts and acceptance; creating a venv does not install the complete stack.
 
 ## PostgreSQL and pgvector minimum versions
 
-The application does not check either version. Check them yourself.
+Run `osint-workbench diagnose --check-reader` with the reader credential to
+compare reported versions with these minimums. After reader authority and the
+core schema match, the command reads the PostgreSQL protocol version and the
+installed pgvector catalogue version on the same connection. It accepts only the
+supported PostgreSQL 18 series, starting at 18.7. An installed pgvector must be at
+least 0.8.2. A missing optional extension is `not_installed`, not a core failure;
+this does not establish that the retrieval profile is ready.
+
+The fixed `reader.versions` fields show the minimum, bounded observed version and
+state for each component. An unsupported major, a version below its minimum or an
+invalid version yields `reader.state: runtime_mismatch` and exit 1. An unrecognized
+extension value is not echoed. `--check-capacity` uses the same gate before its
+database counts. The offline default leaves version states `not_checked`.
 
 | Component | Minimum | Reason |
 | --- | --- | --- |
@@ -62,8 +74,12 @@ SHOW server_version;
 SELECT extversion FROM pg_extension WHERE extname = 'vector';
 ```
 
-`extversion` is the version recorded in the database catalogue, not the installed
-binary. Check the installed package or build version as well.
+`extversion` is the version recorded in the database catalogue, not the loaded
+binary. A protocol or catalogue version is not verification of patches, backports
+or a rebuilt extension. Check the installed package or build version as well.
+Diagnostics neither upgrades components nor prevents other application commands
+from running against an unsupported server. The manual upgrade order below still
+applies.
 
 ### Upgrade order
 

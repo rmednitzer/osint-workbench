@@ -128,4 +128,7 @@ values refuse startup with `MCP_CONFIGURATION_INVALID`. See the
 | `cloud-exposure` | None | Show reserved and settled exposure per [route](cloud-routes.md) |
 | `cloud-ledger unsettled`, `cloud-ledger settle` | None | List and [settle](cloud-routes.md#settlement) remote attempts |
 
-Run `osint-workbench COMMAND --help` for the options of an installed version.
+Run `osint-workbench --help` for command summaries, then
+`osint-workbench COMMAND --help` for its options and nested action summaries.
+Every registered subcommand has a one-line description. All help paths exit
+without connecting, opening configured application files or running inference.

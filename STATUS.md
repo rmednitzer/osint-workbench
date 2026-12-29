@@ -14,7 +14,7 @@ governs which question. Requirements, proposed ADRs and the
 ## Current contracts
 
 Core schema **17**, retrieval profile **5**, checkpoint format **3**.
-The programme contains 85 ADRs, 58 requirements and 51 full acceptance scenarios.
+The programme contains 86 ADRs, 58 requirements and 51 full acceptance scenarios.
 
 - Python: the package accepts `>=3.12,<3.15`. Required tests run on Ubuntu 24.04
   with Python 3.12 and on Ubuntu 26.04 with Python 3.14. See
@@ -68,6 +68,29 @@ targeted API acquisition, parser, transport, OAuth and continuation suite passed
 [API upgrade order and rollback limits](docs/api-acquisition.md#upgrade-an-existing-api-schedule)
 remain material: an unmatched legacy hash or an older binary still resets the
 cycle and reserved due time.
+
+For VUL-1, the [v2 advisory tests](tests/test_advisory_v2.py) exercise the explicit
+[offline v2 API](docs/advisory-records.md#explicit-version-2-envelope), namespaced
+and CVE-less identity, GCVE bounds, literal multiline descriptions, mandatory
+EPSS model identity and retained distinct observations. The existing
+[advisory tests](tests/test_advisory.py) and [KEV tests](tests/test_kev_projection.py)
+remain v1 compatibility oracles. No live source, generic upstream adapter,
+exposure assessment or vulnerability-profile acceptance follows.
+
+For OPS-3, the [diagnostic tests](tests/test_diagnostics.py) exercise the ordinary
+CLI's exit status and sanitized version fields at the PostgreSQL 18.7 and pgvector
+0.8.2 boundaries, unsupported PostgreSQL majors and invalid catalogue values.
+Those negative cases control reported metadata. The native installed-entry test
+checks a real supported server and its extension catalogue. Reader authority and
+schema checks still precede the probe on one session. This reports the
+[runtime policy](docs/runtime-support.md#postgresql-and-pgvector-minimum-versions);
+it does not inspect binaries or qualify backports, and a core-only installation
+does not need pgvector.
+
+For OPS-11, the [help tests](tests/test_cli_help.py) inspect the actual parser tree,
+detect missing nested or alias-group descriptions, and exercise every help path
+with an invalid synthetic DSN and FIFO configuration paths. Help exits without
+opening those backends. Command arguments and dispatch remain unchanged.
 
 The [acceptance coverage review of 2026-12-29](docs/testing/acceptance-coverage-2026-12-29.md)
 maps each pass condition of E02, E04 to E09, E11 and E12 at `fecfebe` to named
