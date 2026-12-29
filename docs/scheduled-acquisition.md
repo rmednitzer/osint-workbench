@@ -333,3 +333,23 @@ parser and scoped collector state without changing system trust or claiming live
 public DNS/CA compatibility, revocation or deployed TLS acceptance. The separate
 supervised service fixture uses synthetic HTTP; it must not be relabelled as a
 TLS deployment. See [ADR-0030](adr/0030-native-transport-trust-verification.md).
+
+## Bounded local network and configuration checks
+
+The candidate [ACQ-23 matrix](../tests/test_network_privacy.py) keeps URL admission,
+spawned resolver IPC, whole-answer public-address policy, numeric lower-backend
+pins, redirect checks and native TLS intact. Authored OS/NSS answers and routing
+of already validated numeric pins to owned loopback peers are fixture substitutions,
+not real DNS/provider or public-PKI qualification. Proxy variables point only to
+an owned trap; a successful explicit proxy request is its positive control.
+
+For a valid empty `SourceConfig`, both normal and due-only commands return
+`{"status":"unconfigured","sources":0}` before opening a database. The test's
+separate configured collection control must establish real collector/store
+usability. The CLI helper installs a CPython audit hook around the unchanged
+module entry, observing or refusing one exact authored regular-file path. Selecting
+that same file must read and dispatch it; it has no special application meaning
+when unselected. This does not establish OS confinement or exclude every possible
+inventory-discovery path. [Trial evidence and remaining gates](testing/network-privacy-2026-12-29.md)
+are explicit: uncommitted source/installed trials do not replace exact committed
+and hosted checks. Full E09 and ACQ-11 remain separate.

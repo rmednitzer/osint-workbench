@@ -72,6 +72,7 @@ core schema version.
 
 | Record | Scope |
 | --- | --- |
+| [Local network/privacy matrix](network-privacy-2026-12-29.md) | ACQ-23 uncommitted candidate: source 5, leakage group 79 and retained-installed 5 cases per LTS profile; positive proxy/TLS/changed-answer and normal CLI/file-selection controls. Exact committed/hosted gates remain; full E09, ACQ-11 and SEC-22 stay open |
 | [Combined evidence state](combined-evidence-state-2026-12-29.md) | Installed application `8941965d` and exact new test bytes: four short authored documents through native reader and real MCP, independent integrity/review/source-time states, pending exclusion and unassessed diversity. Bounded RET-14 evidence, not full E11 or semantic-quality acceptance |
 | [Foundation receipt](verification-evidence.json) | `064be8bb`: 630 installed-wheel tests, core schema 7, with the validation history before it |
 | [Signed main build](streamed-checkpoints-main-2026-12-25.json) | `e147ea5e`: signing, download check, 2,288 tests per platform and CodeQL on `main` with checkpoint format 3 |
