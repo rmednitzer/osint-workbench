@@ -13,7 +13,9 @@ No operational deployment or provider subscription is implied.
 
 An operator supplies one private `ApiSource` JSON object outside Git. The endpoint
 must use HTTPS, contain no configured query string or credentials, and pass the
-existing public-destination validation. The worker pins validated addresses while
+existing [public-destination and numeric-host validation](scheduled-acquisition.md#transport-trust-and-resolver-limits).
+Ambiguous numeric endpoint spellings are refused before dispatch, without a DNS
+classification or silent URI conversion. The worker pins validated addresses while
 preserving TLS identity. Data acquisition makes GET requests and refuses every redirect. The optional
 [OAuth client-credentials mode](oauth-acquisition.md) makes one explicit bounded
 token POST before the resource GET; it cannot select a provider search POST.

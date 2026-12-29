@@ -10,7 +10,11 @@ still apply. OAuth authentication does not establish downstream content rights.
 Set `auth.kind` to `oauth-client-credentials`, retain a non-`public` authentication
 context and use the existing `credential` reference for the **client secret**.
 The `oauth` object supplies the privately configured token endpoint, client ID
-and explicit nonempty scopes. For example, using a deliberately inert endpoint:
+and explicit nonempty scopes. Token endpoints use the shared
+[numeric-host URL policy](scheduled-acquisition.md#transport-trust-and-resolver-limits);
+ambiguous spellings fail declaration validation before token dispatch.
+
+For example, using a deliberately inert endpoint:
 
 ```json
 {

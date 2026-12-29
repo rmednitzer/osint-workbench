@@ -140,6 +140,14 @@ def validate_url(url: str) -> tuple[str, int]:
         ):
             raise ValueError
         host = part.hostname.encode("idna").decode("ascii")
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            # Reserve all-number-shaped names rather than asking DNS/libc which
+            # historical IPv4 spelling it accepts. A final dot does not qualify
+            # a numeric name; ordinary named DNS authorities are not rewritten.
+            if re.fullmatch(r"(?:[0-9]+|0x[0-9a-f]*)(?:\.(?:[0-9]+|0x[0-9a-f]*))*\.?", host):
+                raise ValueError from None
     except (ValueError, UnicodeError):
         raise WorkbenchError("INVALID_SOURCE_URL") from None
     return host, port

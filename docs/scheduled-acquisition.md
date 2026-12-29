@@ -239,6 +239,37 @@ a validated numeric DNS answer. Certificate verification remains enabled. Reques
 ask for identity encoding; a compressed response is refused
 (`UNSUPPORTED_CONTENT_ENCODING`).
 
+URL admission refuses ambiguous numeric host spellings with `INVALID_SOURCE_URL`
+before resolution or request dispatch, including on redirect targets. Standard
+IPv4 and bracketed IPv6 literals remain subject to the same resolved-address
+exclusions. Other hosts made entirely of decimal or `0x`-prefixed hexadecimal
+labels are reserved: integer, short, octal, mixed-base and leading-zero IPv4 forms
+are refused. This includes zero-digit `0x` labels, numeric names with a trailing
+dot, out-of-range components and more than four numeric labels. Bare `0x` forms
+are an explicit conservative reservation, irrespective of local parser acceptance.
+A DNS name
+consisting entirely of these labels is therefore refused without asking DNS or
+libc how to interpret it. This is a conservative naming rule, not evidence that
+the earlier accepted spellings bypassed destination filtering.
+
+Named DNS authorities such as `123.fixture.invalid`, `0x.fixture.invalid` and
+`named.123`, including their trailing-dot forms, retain existing IDNA handling.
+The validator does not rewrite a host or URI; original HTTP authority and TLS
+verification remain separate from the validated numeric TCP pin. The same URL
+policy applies to API and OAuth endpoint declarations. No private-address or
+numeric-spelling override is offered.
+
+Existing private configurations using a refused spelling must explicitly select
+a reviewed canonical literal or DNS name. They fail closed before dispatch; no
+URI is silently converted. Changing a resource/endpoint follows the existing
+[identity and continuation reset contract](api-acquisition.md#upgrade-an-existing-api-schedule).
+Reconcile progress and any outstanding server delay before enabling a corrected
+endpoint: its identity change can clear stored due time, so respect the publisher's
+wait operationally. Accepted history is preserved without an evidence rewrite.
+A code revert reallows the old syntax but does not remove recorded failed runs or
+backoff, and resolved-address checks still apply. No text
+extractor label or schema changes with this URL-admission correction.
+
 Resolver IPC uses bounded JSON rather than received pickle data. A result may
 contain at most 64 addresses, 64 ASCII characters per address and 4096 packet
 bytes. The entire answer must be valid/public; excessive sets fail rather than

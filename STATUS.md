@@ -57,6 +57,16 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
+For ACQ-14, the [numeric-host tests](tests/test_numeric_hosts.py) distinguish
+ambiguous numeric spellings from standard literals and named DNS authorities,
+including the explicit numeric/trailing-dot naming rule. Resolver and request
+traps cover initial refusal, redirects and API/OAuth endpoint declarations.
+Existing DNS/address/TLS regressions retain whole-answer exclusions, numeric TCP
+pinning and original authority/SNI checks. On 2026-12-29, 260 affected no-database
+tests passed from source without skips. The unchanged-code syntax control showed
+a policy mismatch, not a proved destination-filter bypass. See the [shared URL
+policy and upgrade/rollback effects](docs/scheduled-acquisition.md#transport-trust-and-resolver-limits).
+
 For INF-5, the [native reconciliation CLI tests](tests/test_native_reconcile.py)
 exercise a missing socket and dead Unix listener with a controlled uncertain
 receipt. Both report `INFERENCE_UNAVAILABLE` on stderr, leave stdout empty,

@@ -48,6 +48,8 @@ links, base/canonical metadata and dates do not alter it. No embedded resource,
 link or model is fetched by the parser. The transport may follow only its existing
 bounded, validated HTTP redirects; redirected representations cannot seed the
 configured URL's conditional cache.
+The shared [numeric-host policy](scheduled-acquisition.md#transport-trust-and-resolver-limits)
+also refuses ambiguous source/redirect spellings before resolution or dispatch.
 
 ## Extraction and evidence
 
