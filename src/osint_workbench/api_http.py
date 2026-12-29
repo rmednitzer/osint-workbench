@@ -40,6 +40,8 @@ def request_json(url, headers, deadline, *, method="GET", content=None, maximum=
                         fetch.parse_retry_after(hint) if hint is not None else (None, None)
                     )
                     raise SourceHTTPError(retry_after_seconds=seconds, retry_after_at=when)
+                if 500 <= response.status <= 599:
+                    raise WorkbenchError("API_UNAVAILABLE")
                 if response.status != 200:
                     raise WorkbenchError("API_HTTP_ERROR")
                 mime = fetch._single_header(

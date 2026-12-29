@@ -47,11 +47,9 @@ immediately. Old data is not deleted.
 ## Configuration and command
 
 The configuration file is limited to 64 KiB and must be a regular file without a
-final symlink. File refusals reuse the model configuration codes, so they do not
-indicate a model problem: `MODEL_CONFIGURATION_UNAVAILABLE` (missing, unreadable or
-symlink), `MODEL_CONFIGURATION_TOO_LARGE` and `MODEL_CONFIGURATION_INVALID` (not a
-regular file). A file that fails validation reports
-`INVALID_CONFIGURATION_OR_INPUT`.
+final symlink. File refusals report `API_CONFIGURATION_UNAVAILABLE` (missing,
+unreadable or symlink), `API_CONFIGURATION_TOO_LARGE` and
+`API_CONFIGURATION_INVALID` (not a regular file or invalid content).
 
 The following endpoint is deliberately non-operational. Replace it only in private
 operator configuration with an authorized contract-compatible endpoint.
@@ -135,8 +133,10 @@ The parser runs in a subprocess with an environment stripped of caller secrets,
 CPU/address-space/output/file-descriptor limits, an eight-second-or-remaining
 wall timeout and a 16 MiB output bound. This is resource containment, not a
 filesystem/network sandbox against a compromised process with the same UID. A
-parser timeout reports `API_PARSE_TIMEOUT`. Every other parser failure (invalid
-page, result limit, crash or resource kill) reports `API_PARSE_FAILED`.
+parser timeout reports `API_PARSE_TIMEOUT`. An expected child refusal preserves
+`API_INVALID_PAGE`, `API_RESULT_LIMIT` or `SOURCE_TOO_LARGE`, only from its exact
+fixed error envelope and failure exit. A crash, resource kill, unexpected exit or
+unknown, malformed or oversized output reports `API_PARSE_FAILED`.
 
 ## Progress, failure and recovery
 
@@ -164,7 +164,8 @@ provider account or authorization scope changes.
 
 Failures retain committed progress and fixed diagnostic codes. Authentication,
 entitlement, redirect, media/schema, size, cursor and transport failures remain
-explicit. HTTP 429/503 can extend the reserved due time using the same
+explicit. HTTP 5xx other than 503 reports `API_UNAVAILABLE`. HTTP 429/503 can
+extend the reserved due time using the same
 [bounded retry policy](scheduled-acquisition.md#server-requested-retry-delays)
 as feed collection. If a valid delay or HTTP date exceeds seven days from the
 database clock at failure handling, the collector caps it at seven days and

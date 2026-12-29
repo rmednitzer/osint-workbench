@@ -92,9 +92,9 @@ an older record representation, following existing collector replay semantics.
 Changing the adapter changes the configuration identity and clears private
 continuation/freshness before fetching. Unknown fields, malformed entries,
 count mismatch or duplicate identities reject the whole catalogue; no partial record
-list is accepted. All of these report `API_PARSE_FAILED`, as do parser crashes and
-resource kills. The rejected response is not retained, so compare a copy from the
-publisher with its schema to tell them apart. Reconcile drift against the
+list is accepted. These report `API_INVALID_PAGE`; parser crashes and resource
+kills report `API_PARSE_FAILED`. The rejected response is not retained, so compare
+a copy from the publisher with its schema to tell them apart. Reconcile drift against the
 publisher contract, preserve accepted history, and change/version the adapter
 through review. Do not drop unknown fields to obtain a successful tick.
 

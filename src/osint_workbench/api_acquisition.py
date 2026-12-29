@@ -23,6 +23,11 @@ from .lifecycle import assert_key_visible
 from .oauth import OAuthClient, obtain_token
 from .text import digest
 
+_PARSER_ERRORS = {
+    json.dumps({"error": code}).encode(): code
+    for code in ("API_INVALID_PAGE", "API_RESULT_LIMIT", "SOURCE_TOO_LARGE")
+}
+
 
 class ApiAuth(StrictModel):
     kind: Literal["none", "bearer", "api-key", "oauth-client-credentials"] = "none"
@@ -103,8 +108,13 @@ def _documents(raw, source_id, deadline, adapter="bounded-json-pages/1"):
         output.seek(0)
         data = output.read(16 * 1024 * 1024 + 1)
     fetch._remaining(deadline)
-    if result.returncode or len(data) > 16 * 1024 * 1024:
+    if len(data) > 16 * 1024 * 1024:
         raise WorkbenchError("API_PARSE_FAILED")
+    if result.returncode:
+        # Only the parser's exact fixed envelope and expected failure exit may
+        # cross this boundary. Never relay arbitrary child output or codes.
+        code = _PARSER_ERRORS.get(data) if result.returncode == 1 else None
+        raise WorkbenchError(code or "API_PARSE_FAILED")
     try:
         decoded = json.loads(data)
         if set(decoded) != {"documents", "next_cursor"} or len(decoded["documents"]) > limit:
@@ -127,7 +137,7 @@ def _documents(raw, source_id, deadline, adapter="bounded-json-pages/1"):
         ):
             raise ValueError
         return documents, cursor
-    except (ValueError, TypeError, KeyError):
+    except (ValueError, TypeError, KeyError, RecursionError):
         raise WorkbenchError("API_PARSE_FAILED") from None
 
 

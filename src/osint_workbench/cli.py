@@ -66,13 +66,13 @@ def _evidence_budget():
     return int(budget) if budget is not None else DEFAULT_MAX_BYTES
 
 
-def _manifest(path, model):
-    data = _operator_bytes(path)
+def _manifest(path, model, *, profile="model"):
+    data = _operator_bytes(path, profile=profile)
     try:
         return model.model_validate_json(data)
     except (ValidationError, ValueError):
-        # Retain the CLI's existing malformed-configuration error contract.
-        raise WorkbenchError("INVALID_CONFIGURATION_OR_INPUT") from None
+        code = "API_CONFIGURATION_INVALID" if profile == "api" else "INVALID_CONFIGURATION_OR_INPUT"
+        raise WorkbenchError(code) from None
 
 
 def _operator_bytes(path, *, profile="model"):
@@ -83,6 +83,18 @@ def _operator_bytes(path, *, profile="model"):
             "MODEL_CONFIGURATION_INVALID",
             "MODEL_CONFIGURATION_TOO_LARGE",
             "MODEL_CONFIGURATION_UNAVAILABLE",
+        ),
+        "api": (
+            65536,
+            "API_CONFIGURATION_INVALID",
+            "API_CONFIGURATION_TOO_LARGE",
+            "API_CONFIGURATION_UNAVAILABLE",
+        ),
+        "cloud": (
+            65536,
+            "CLOUD_POLICY_INVALID",
+            "CLOUD_POLICY_TOO_LARGE",
+            "CLOUD_POLICY_UNAVAILABLE",
         ),
         "sources": (
             8 * 1024 * 1024,
@@ -140,7 +152,7 @@ def _generator(args, db=None):
         return LocalGenerator(_manifest(args.manifest, GeneratorManifest))
     if args.cloud_policy is None or db is None:
         raise WorkbenchError("CLOUD_POLICY_REQUIRED")
-    policy, policy_sha = cloud.load_policy(_operator_bytes(args.cloud_policy))
+    policy, policy_sha = cloud.load_policy(_operator_bytes(args.cloud_policy, profile="cloud"))
     return cloud.GovernedGenerator(db, policy, policy_sha, args.route)
 
 
@@ -659,7 +671,9 @@ def main():
                     )
         elif args.command == "cloud-exposure":
             # Read-only aggregate: per route and currency, never summed across them.
-            policy, policy_sha = cloud.load_policy(_operator_bytes(args.cloud_policy))
+            policy, policy_sha = cloud.load_policy(
+                _operator_bytes(args.cloud_policy, profile="cloud")
+            )
             db = Database(_dsn("OW_WRITER_DSN"))
             value = {
                 "policy_sha256": policy_sha,
@@ -778,7 +792,7 @@ def main():
             store = _writable_store()
             value = Database(_dsn("OW_WRITER_DSN")).ingest(document, raw, store, describe=True)
         elif args.command == "collect-api":
-            source = _manifest(args.config, ApiSource)
+            source = _manifest(args.config, ApiSource, profile="api")
             db = Database(_dsn("OW_COLLECTOR_DSN"))
             db.validate_collector()
             value = collect_api(

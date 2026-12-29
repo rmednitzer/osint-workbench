@@ -203,7 +203,7 @@ def test_cloud_policy_symlink_and_float_money_are_refused(tmp_path):
     link = tmp_path / "link.json"
     link.symlink_to(policy)
     code, _, err = _cli("cloud-exposure", "--cloud-policy", str(link))
-    assert code == 1 and json.loads(err) == {"error": "MODEL_CONFIGURATION_UNAVAILABLE"}
+    assert code == 1 and json.loads(err) == {"error": "CLOUD_POLICY_UNAVAILABLE"}
     code, _, err = _cli("cloud-exposure", "--cloud-policy", str(policy))
     assert code == 1 and json.loads(err) == {"error": "CLOUD_POLICY_INVALID"}
 

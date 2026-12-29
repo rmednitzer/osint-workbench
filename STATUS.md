@@ -191,6 +191,15 @@ run error and source error for numeric and absolute retry advice. For ACQ-5,
 `tests/test_dns_policy.py` checks special-use prefixes and a redirect that must
 stop before a second connection.
 
+For ACQ-12, the [API error tests](tests/test_api_errors.py) exercise actual parser
+subprocess refusals and CLI configuration errors, and refuse untrusted child
+diagnostics. API source files use `API_CONFIGURATION_` codes and cloud policy
+files use `CLOUD_POLICY_` codes. The [TLS transport tests](tests/test_api_transport.py)
+and [OAuth tests](tests/test_oauth.py) distinguish provider 5xx unavailability
+from rejection, preserving the existing 429/503 retry policy. The
+[collector tests](tests/test_api_acquisition.py) check stored failure codes and
+refusal without admitting content.
+
 On 2026-12-27 the local Python 3.12.14 wheel passed 580 targeted tests with
 disposable PostgreSQL 18, synthetic inputs and loopback peers. Its SHA-256 was
 `41847957571a712bf14dba9ed1831a1a371362c8e9802f93563de97bb81eeb10`.

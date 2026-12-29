@@ -79,9 +79,9 @@ Token rejection, invalid/expired grants, scope changes, redirects and transport
 failures use fixed sanitized errors. Token-endpoint 429/503 carries a validated
 `Retry-After` into source backoff. A delay beyond seven days produces
 `SOURCE_RETRY_AFTER_CAPPED` under the [API retry policy](api-acquisition.md).
-Any other non-200, non-redirect token-endpoint status, including 500 and 502,
-is reported as `OAUTH_TOKEN_REJECTED`. Check the provider's status before
-rotating the client secret. Resource rejection does not trigger
+Other token-endpoint 5xx statuses, including 500 and 502, report
+`OAUTH_UNAVAILABLE`. Other non-200, non-redirect statuses report
+`OAUTH_TOKEN_REJECTED`. Resource rejection does not trigger
 reauthentication or replay. There is one grant POST and at most one resource GET
 per tick, no internal retry, refresh loop, fallback authentication or ambiguous
 grant replay. A later due tick may obtain a new grant; request billing must still
