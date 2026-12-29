@@ -25,7 +25,9 @@ authority: change this page together with any command, credential or default.
 | --- | --- |
 | `DATABASE_CONFIGURATION_REQUIRED` | The credential variable for this command is unset |
 | `INVALID_CONFIGURATION_OR_INPUT` | An argument or file failed validation, or `OW_EVIDENCE_ROOT` is unset |
-| `MODEL_CONFIGURATION_UNAVAILABLE`, `MODEL_CONFIGURATION_INVALID`, `MODEL_CONFIGURATION_TOO_LARGE` | A model manifest, `collect-api` source file or cloud policy file cannot be opened, is not a regular file, or exceeds 64 KiB. The error does not name the file |
+| `MODEL_CONFIGURATION_UNAVAILABLE`, `MODEL_CONFIGURATION_INVALID`, `MODEL_CONFIGURATION_TOO_LARGE` | A model manifest cannot be opened, is not a regular file, or exceeds 64 KiB. The error does not name the file |
+| `API_CONFIGURATION_UNAVAILABLE`, `API_CONFIGURATION_INVALID`, `API_CONFIGURATION_TOO_LARGE` | The `collect-api` source file is unavailable, not regular or invalid, or exceeds 64 KiB |
+| `CLOUD_POLICY_UNAVAILABLE`, `CLOUD_POLICY_INVALID`, `CLOUD_POLICY_TOO_LARGE` | A cloud policy file is unavailable, not regular or invalid, or exceeds 64 KiB |
 | `UNSAFE_READER_IDENTITY`, `UNSAFE_COLLECTOR_IDENTITY`, `UNSAFE_WORKER_IDENTITY`, `UNSAFE_REVIEWER_IDENTITY` | The login has the wrong group, an extra group or a broadened grant |
 | `WORKER_REGISTRATION_MISSING` | Check the enrichment login, generator kind and execution class in [`ow.worker_kinds`](operational-profile.md#runtime-capabilities-and-evidence-allocation) |
 | `LIFECYCLE_BUSY` | A migration, lifecycle change, purge or garbage collection holds the database admission lock |

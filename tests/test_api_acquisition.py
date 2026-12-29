@@ -306,14 +306,14 @@ def test_actual_kev_tls_replay_revision_absence_and_atomic_rejection(
     before = {p.name for p in store.root.rglob("*") if p.is_file()}
     bad = kev_raw(catalogue([dict(RECORD, shortDescription="Must not be admitted")], count=2))
     with tls_peer(monkeypatch, collection_certificates, wire=response(bad)):
-        with pytest.raises(WorkbenchError, match="^API_PARSE_FAILED$"):
+        with pytest.raises(WorkbenchError, match="^API_INVALID_PAGE$"):
             collect_api(configuration, collector, store)
     assert {p.name for p in store.root.rglob("*") if p.is_file()} == before
     progress, source_state, heads = state(roles)
     assert heads == 2 and progress["api_cursor"] is None
     assert (
         source_state["last_success"] is not None
-        and source_state["last_error"] == "API_PARSE_FAILED"
+        and source_state["last_error"] == "API_INVALID_PAGE"
     )
 
 
@@ -397,7 +397,7 @@ def test_actual_tls_partial_acceptance_and_escaped_resume(
             response(TOKEN.encode(), b"302 Found", b"Location: https://other.fixture.invalid/\r\n"),
             "API_REDIRECT_REFUSED",
         ),
-        (response(b'{"items":[],"next_cursor":null,"extra":true}'), "API_PARSE_FAILED"),
+        (response(b'{"items":[],"next_cursor":null,"extra":true}'), "API_INVALID_PAGE"),
         (response(body("reflected", text=TOKEN)), "API_CREDENTIAL_REFLECTED"),
         # JSON-decoded reflection must be rejected even when raw substring scanning misses it.
         (

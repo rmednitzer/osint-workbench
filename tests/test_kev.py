@@ -154,7 +154,7 @@ def test_adapter_selection_is_explicit_and_not_content_sniffed():
         parse(raw(), "kev-fixture")
     with pytest.raises(WorkbenchError, match="^API_INVALID_PAGE$"):
         parse(raw(), "kev-fixture", "unreviewed/1")
-    with pytest.raises(WorkbenchError, match="^API_PARSE_FAILED$"):
+    with pytest.raises(WorkbenchError, match="^API_INVALID_PAGE$"):
         _documents(raw(catalogue(count=0)), "kev-fixture", time.monotonic() + 8, "cisa-kev/1")
     with pytest.raises(WorkbenchError, match="^API_CURSOR_INVALID$"):
         _page(source(adapter="cisa-kev/1"), "unexpected", "", time.monotonic() + 8)

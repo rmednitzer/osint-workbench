@@ -31,15 +31,14 @@ Bounds: at most 32 routes, each with a unique `route_id` of 1 to 64 characters
 `cap` must be positive. `enabled` defaults to true.
 
 A policy that cannot be loaded reports one of these codes. The output names no
-file. Native and local API manifests use the same three `MODEL_CONFIGURATION_`
-codes.
+file. Native and local API manifests retain their `MODEL_CONFIGURATION_` codes;
+cloud policy failures use the separate `CLOUD_POLICY_` codes.
 
 | Error | Cause |
 | --- | --- |
-| `MODEL_CONFIGURATION_UNAVAILABLE` | The policy file is missing, unreadable or a symlink |
-| `MODEL_CONFIGURATION_INVALID` | The path is not a regular file |
-| `MODEL_CONFIGURATION_TOO_LARGE` | The file exceeds 64 KiB |
-| `CLOUD_POLICY_INVALID` | The content fails validation |
+| `CLOUD_POLICY_UNAVAILABLE` | The policy file is missing, unreadable or a symlink |
+| `CLOUD_POLICY_INVALID` | The path is not a regular file or the content fails validation |
+| `CLOUD_POLICY_TOO_LARGE` | The file exceeds 64 KiB |
 | `CLOUD_POLICY_REQUIRED` | `--route` was given without `--cloud-policy` |
 | `ROUTE_UNKNOWN` | The policy has no route with that ID |
 

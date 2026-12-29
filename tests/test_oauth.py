@@ -168,6 +168,11 @@ def test_missing_fields_duplicate_keys_bounds_and_inert_extensions():
     [
         (b"400 Bad Request", b"", "OAUTH_TOKEN_REJECTED"),
         (b"401 Unauthorized", b"", "OAUTH_TOKEN_REJECTED"),
+        (b"403 Forbidden", b"", "OAUTH_TOKEN_REJECTED"),
+        (b"500 Internal Server Error", b"", "OAUTH_UNAVAILABLE"),
+        (b"502 Bad Gateway", b"", "OAUTH_UNAVAILABLE"),
+        (b"504 Gateway Timeout", b"", "OAUTH_UNAVAILABLE"),
+        (b"599 Provider Unavailable", b"", "OAUTH_UNAVAILABLE"),
         (
             b"302 Found",
             b"Location: https://other.fixture.invalid/token\r\n",
