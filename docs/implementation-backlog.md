@@ -157,8 +157,7 @@ scenarios that a workstream owns.
 
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
-| VUL-1 | P2, M | The `advisory` envelope requires a CVE ID and refuses a multi-line description. EPSS observations have no model version | A second envelope version keeps CVE-less and GCVE identifiers under namespaced IDs, has a defined mapping for multi-line descriptions, refuses rather than rewrites what it cannot hold, records the EPSS model version and never compares scores across models |
-| VUL-2 | P3, L | Only KEV has an adapter and a read-only projection. Needs VUL-1 | E31, E40: CVE, vendor, OSV, EPSS and KEV observations persist with source, time, revision and retraction. Do not rely on NVD enrichment for every CVE |
+| VUL-2 | P3, L | Only KEV has an adapter and a read-only projection. The offline v2 envelope supplies no upstream mappings or domain persistence | E31, E40: CVE, vendor, OSV, EPSS and KEV observations persist with source, time, revision and retraction. Do not rely on NVD enrichment for every CVE |
 | VUL-3 | P3, L | No mapping to installed software | E32: known affected, unaffected and unknown cases per ecosystem, using PURL, VERS, OSV ranges, CPE and VEX. Presence in a catalogue never means exposure |
 | VUL-4 | P3, M | No prioritization policy | R37: urgency comes from explicit configuration with a rationale, never from catalogue presence or a score alone |
 | VUL-5 | P3, M | A reviewer gets digests and a removal count for a [domain observation](domain-observations.md), not its content | A reviewer-only command prints verified differences and removals |

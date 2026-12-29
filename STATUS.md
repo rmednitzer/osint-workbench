@@ -14,7 +14,7 @@ governs which question. Requirements, proposed ADRs and the
 ## Current contracts
 
 Core schema **17**, retrieval profile **5**, checkpoint format **3**.
-The programme contains 85 ADRs, 58 requirements and 51 full acceptance scenarios.
+The programme contains 86 ADRs, 58 requirements and 51 full acceptance scenarios.
 
 - Python: the package accepts `>=3.12,<3.15`. Required tests run on Ubuntu 24.04
   with Python 3.12 and on Ubuntu 26.04 with Python 3.14. See
@@ -56,6 +56,14 @@ its exactly selected generator identity. A `document.chunked` row records commit
 chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
+
+For VUL-1, the [v2 advisory tests](tests/test_advisory_v2.py) exercise the explicit
+[offline v2 API](docs/advisory-records.md#explicit-version-2-envelope), namespaced
+and CVE-less identity, GCVE bounds, literal multiline descriptions, mandatory
+EPSS model identity and retained distinct observations. The existing
+[advisory tests](tests/test_advisory.py) and [KEV tests](tests/test_kev_projection.py)
+remain v1 compatibility oracles. No live source, generic upstream adapter,
+exposure assessment or vulnerability-profile acceptance follows.
 
 The [acceptance coverage review of 2026-12-29](docs/testing/acceptance-coverage-2026-12-29.md)
 maps each pass condition of E02, E04 to E09, E11 and E12 at `fecfebe` to named
