@@ -38,11 +38,41 @@ Use distinct source IDs for unrelated collections. A source ID shares the existi
 feed/API schedule, acquisition exclusion lock and history. Do not use feed and API
 commands concurrently as competing configurations for one source ID.
 
-The profile covers the whole validated source object, including `poll_seconds` and
-`freshness_seconds`. Changing any field, other than disabling and re-enabling an
-otherwise unchanged source, discards the continuation, cycle history, freshness
-and stored due time (including a server `Retry-After`). The source is then due
-immediately. Old data is not deleted.
+The continuation identity covers the validated source object except
+`poll_seconds` and `freshness_seconds`. Changing these two scheduling controls
+preserves the cursor, cycle history, validators, failure count and stored due time,
+including a server `Retry-After`. The freshness threshold takes effect on the next
+enabled tick; the poll interval is used when reserving subsequent attempts. An
+interval edit does not bring an already reserved attempt forward.
+
+Changing another field, other than disabling and re-enabling an otherwise
+unchanged source, discards continuation, cycle history, freshness and stored due
+time. The source is then due immediately. Endpoint, adapter, credential reference,
+authentication context and policy declarations remain part of the identity.
+Accepted historical data is not deleted.
+
+### Upgrade an existing API schedule
+
+Older code stored a hash of the entire serialized source. Deploy this change with
+the private configuration unchanged, then run one normal tick for each enabled
+API source **before editing either interval**. If both stored hash columns match
+that exact legacy serialization, the tick replaces only those hashes with the new
+continuation identity. An unchanged `not_due` tick also performs this qualification
+without credential resolution or HTTP dispatch. A due tick can collect normally.
+Disabled ticks leave private continuation state untouched; qualify an unchanged
+source after re-enabling it and before editing its intervals.
+
+An old digest cannot recover the earlier configuration. If either stored hash is
+missing, mixed, unrecognized or differs from the current legacy serialization,
+the collector conservatively resets the cycle and due time. Changing an interval
+before the first upgraded tick therefore cannot preserve an old cycle safely.
+`--restart` deliberately takes the reset path even for an exact legacy match.
+No schema migration, credential rotation or serialization change is involved.
+
+An older binary does not recognize the new continuation identity and will reset
+it on its next enabled tick, potentially overriding retained backoff. Stop the
+timer/service and reconcile progress and server delay before rolling back; do not
+rewrite private hashes to manufacture compatibility. Accepted history remains.
 
 ## Configuration and command
 
@@ -79,7 +109,8 @@ the operator's authentication scope/version; it is not a secret. For `api-key`, 
 `auth.header` to `X-API-Key` (default) or `apiKey`. Arbitrary destinations, header
 names, query credentials, other OAuth flows and interactive sign-in are unsupported.
 OAuth additionally requires the private `auth.oauth` object; existing static modes
-refuse that object and omit it from serialization, preserving their profile hashes.
+refuse that object and omit it from serialization. This preserves the exact legacy
+encoding used by the upgrade qualification above.
 
 With privately configured `OW_COLLECTOR_DSN` and `OW_EVIDENCE_ROOT`, run:
 
@@ -155,7 +186,7 @@ existing run-state vocabulary while preserving the distinct CLI partial outcome.
 Normal polling schedules the next page; partial progress is not an automatic
 in-process retry. Only an accepted
 terminal page updates `last_success`. Private SQL state holds the current cursor,
-canonical configuration hash, page count and SHA-256 history of continuation
+canonical continuation identity, page count and SHA-256 history of continuation
 values. A repeated continuation across ticks fails `API_CURSOR_LOOP`; a cycle is
 limited to 128 pages. Terminal acceptance resets page/cursor history for the next
 poll. The profile hash includes references/context and policy declarations, never

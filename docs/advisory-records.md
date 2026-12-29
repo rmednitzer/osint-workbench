@@ -12,6 +12,12 @@ Module: `osint_workbench.advisory`. Public API:
 - `parse_advisory_record(payload: bytes) -> AdvisoryRecord`
 - `serialize_advisory_record(record: AdvisoryRecord) -> bytes`
 
+The opt-in `osint_workbench.advisory_v2` module adds `AdvisoryIdentifier`,
+`AdvisoryRecordV2`, `CvssObservationV2`, `EpssObservationV2`,
+`ExploitationObservationV2`, `parse_advisory_record_v2` and
+`serialize_advisory_record_v2`. The v1 functions retain their v1-only contract;
+neither API upgrades or downcasts a record implicitly.
+
 The envelope module remains independent of CLI/database access. The separate
 [KEV operator projection](kev-advisory-projection.md) verifies stored evidence and
 produces this envelope through a reader-only CLI; it adds no domain persistence or
@@ -19,10 +25,13 @@ MCP tool and requires no migration. Pydantic is shared with the application.
 
 ## What is implemented
 
-A strict, versioned (`schema_version: 1`) normalized envelope for one publisher's
+A strict v1 (`schema_version: 1`) normalized envelope for one publisher's
 vulnerability record, together with independently attributed CVSS, EPSS and
 exploitation observations. All models are frozen Pydantic v2 models with
 `extra="forbid"` and `strict=True`; collections are tuples.
+The v1 tables and example below retain that contract. The separate
+[v2 contract](#explicit-version-2-envelope) adds representational scope without
+changing the KEV projection's default.
 
 It is **not** a CVE JSON 5, OSV, CSAF or vendor parser, an inventory/SBOM matcher,
 an exposure or applicability detector, a prioritizer, a CVSS calculator or a STIX
@@ -200,6 +209,87 @@ duplicate-key, depth and size checks; use `parse_advisory_record` for untrusted 
 Direct construction accepts model instances and tuples (lists are rejected in strict
 mode) and enforces the same type, range, count and cross-field rules.
 
+## Explicit version 2 envelope
+
+[ADR-0086](adr/0086-advisory-envelope-v2.md) defines the opt-in v2 API in
+`osint_workbench.advisory_v2`. Import `parse_advisory_record_v2` and
+`serialize_advisory_record_v2` explicitly. A v1 parser refuses a v2 payload and
+vice versa; neither serializer downcasts another version's model. Existing KEV
+projection receipts still contain v1 records and retain their v1 refusal rules.
+
+V2 retains the same frozen/strict/unknown-key rules, UTC timestamps, numeric
+precision checks, evidence shapes and public fixed error codes. Its input and
+canonical output stay within 262144 UTF-8 bytes and eight nesting levels. Evidence
+references still establish only shape: the module opens no file or connection.
+Both parser APIs raise `osint_workbench.advisory.AdvisoryFormatError`; direct
+Pydantic construction remains outside the fixed-error logging interface.
+
+| V2 field | Contract |
+| --- | --- |
+| `schema_version` | Exact integer `2`; no coercion from bool, string or float |
+| `record_id` | Required `AdvisoryIdentifier` with `namespace` and `value` |
+| `aliases` | 0–64 additional identifiers, preserving order; duplicate pairs and a repeated primary ID are refused |
+| `description` | Optional 1–4096 code points; LF and CRLF remain exact, with no flattening or normalization. Lone CR, other `Cc` controls and surrogates are refused |
+| `cvss`, `exploitation` | Each observation has a namespaced `subject`, which must equal the primary ID or a declared alias; other score/status/evidence bounds match v1 |
+| `epss` | CVE subject via `cve_id`, bound to a declared `cve` identifier; additionally requires an explicit `model_version` of 1–128 printable ASCII non-space characters |
+
+The unchanged `publisher_id`, `revision`, status, dates and main evidence fields
+retain the v1 bounds. The three observation lists each allow at most 64 items;
+each observation cites 1–8 spans, and the main record cites 1–64 spans.
+
+### Identifier scope and preservation
+
+A namespace is `[a-z][a-z0-9._-]{0,63}`. A value has 1–255 printable ASCII
+non-space characters. Both are retained exactly, with no case folding, Unicode
+normalization, whitespace stripping, punctuation replacement or truncation.
+V2 identity is the tuple `(publisher_id, namespace, value)`. Equal values in
+different namespaces remain different identifiers; aliases do not merge records
+or authenticate a shared real-world vulnerability.
+
+The reserved `cve` namespace uses the existing exact uppercase CVE syntax and
+length. The `gcve` namespace uses the GCVE-BCP-04 recommended regex profile:
+`GCVE-[0-9]+-[\x22-\x7e]+`, with a separate 255-character **total** cap.
+The GNA value need not begin with a year and may contain supported punctuation.
+Unsupported values are refused, not rewritten. This is syntax admission, not
+GNA registration, registry existence, publisher authority or complete upstream
+format qualification. Other namespaces are opaque configured data.
+
+The primary ID can be CVE-less; no placeholder CVE is invented. For example,
+`{"namespace":"vendor.example","value":"ADV/2099:one"}` is a valid identity.
+CVSS and exploitation observations can name that declared subject. EPSS remains
+CVE-subject data, so a CVE-less record cannot silently acquire a CVE score.
+
+### EPSS model boundary
+
+V2 requires the provider-declared model version, not an API version or a version
+guessed from `score_date`. Different models, dates and publishers remain separate
+observations in input order. The API does not compare, trend, rank, merge or choose
+between their scores. A legacy v1 EPSS observation has unknown model identity;
+there is no automatic v2 conversion or inferred current model. If the required
+version is unavailable, the requested v2 representation is refused rather than
+dropping the observation or manufacturing its identity.
+
+Primary sources checked on 2026-12-29: GCVE initiative, **GCVE-BCP-04:
+Recommendations and Best Practices for ID Allocation**, “GCVE Identifier Format”;
+FIRST, **EPSS Data**, “Historical data”. GCVE-BCP-04 gives the alternate GNA-value
+format and recommended regex/255-character limit. FIRST distinguishes the API
+version from the EPSS model and explains that cross-model score shifts reflect
+methodology. These source facts do not adopt a source, model or live provider.
+
+### Verification and rollback limits
+
+`tests/test_advisory_v2.py` covers CVE-less and GCVE syntax boundaries, namespaced
+identity/subject binding, exact multiline preservation/refusal, explicit retained
+model identities, canonical round trips, immutable nested values and fixed errors.
+The existing advisory and KEV tests remain the v1 compatibility oracle. The
+shared decoder retains v1 admission/error precedence; v2 has its own explicit
+model validation and encoding entry points.
+
+There is no database migration or persisted application state change. A caller
+may retain v2 bytes outside the application. Older code/v1 APIs cannot read those
+as v1: keep the original bytes and a compatible v2 reader before rollback.
+Do not silently remove aliases, multiline content or model identity to downcast.
+
 ## Remaining work (not implemented here)
 
 - Wider upstream observation adapters (CVE records, vendor/OS advisories, EPSS,
@@ -210,17 +300,10 @@ mode) and enforces the same type, range, count and cross-field rules.
   the bounded KEV operator projection.
 - Broader verification that imported evidence spans exist and decode correctly;
   the KEV projection verifies its complete normalized-record UTF-8 byte span.
-- Schema version 1 cannot represent an advisory without a CVE ID (`cve_ids` needs
-  at least one) or keep a multi-line description (control characters are refused).
-  `record_id` allows only `[A-Za-z0-9._:+-]` and 128 characters, which does not fit
-  every upstream scheme: GCVE-BCP-04 permits other printable ASCII and up to 255
-  characters. A generic adapter needs a new schema version with namespaced
-  identifiers and aliases and a defined description mapping. It must keep an
-  identifier or refuse it, never rewrite it.
-- The EPSS observation does not carry the producing model version. FIRST's EPSS data
-  page states that each model version shifted scores, so do not trend or compare
-  scores across versions. Adding the field needs a schema version decision because
-  unknown fields are refused.
+- V1 retains its CVE, identifier, single-line and unknown-EPSS-model limits.
+  V2 does not qualify a generic upstream adapter or alter the KEV default.
+  Any future adapter must map source fields explicitly, retain unsupported raw
+  evidence and refuse representations it cannot hold without loss.
 - Affected product/range/configuration expressions, ecosystem-specific version
   ordering, operator inventory/SBOM matching with uncertainty, and the separation of
   presence, applicability, exposure, exploitation evidence and remediation policy.

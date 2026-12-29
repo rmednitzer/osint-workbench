@@ -60,9 +60,10 @@ described in [deployment](deployment.md#mcp-and-other-workers), which also cover
 read access to the evidence store. `sslmode=verify-full` needs the CA certificate
 of the database server; name it with `sslrootcert`.
 
-Startup checks the configuration and the database login. A failure prints
-`{"error":"CODE"}` on standard error and exits 1. The evidence path is not checked
-at startup: a wrong or unreadable root appears later as `EVIDENCE_UNAVAILABLE`.
+Startup checks the configuration, database login and the bounded evidence
+readiness contract below before opening the stdio transport. A failure prints
+`{"error":"CODE"}` on standard error and exits 1, with no protocol output on
+standard output. Diagnostics contain no database, path or evidence bytes.
 
 | Startup code | Check |
 | --- | --- |
@@ -72,6 +73,34 @@ at startup: a wrong or unreadable root appears later as `EVIDENCE_UNAVAILABLE`.
 | `UNSAFE_READER_IDENTITY` | The login holds more than the reader allowlist |
 | `BACKEND_UNAVAILABLE` | The database is unreachable, authentication failed or another unclassified failure |
 | `LIFECYCLE_BUSY` | A migration, lifecycle change, purge or garbage collection holds the database admission lock |
+| `EVIDENCE_UNAVAILABLE`, `EVIDENCE_STORE_BUSY` | The selected evidence pair or the existing store directory cannot be read, or shared store admission is busy |
+| `EVIDENCE_INTEGRITY_MISMATCH`, `INVALID_EVIDENCE_OBJECT` | A selected object's bytes or file type do not satisfy the evidence contract |
+
+### Bounded evidence readiness
+
+After validating reader authority, startup selects the first visible snapshot
+ordered by snapshot ID. While retaining database lifecycle admission, it opens
+the evidence store read-only and verifies that snapshot's raw and text objects.
+This checks at most two objects, each accepting at most 20 MiB. Each bounded
+read may consume one extra guard byte to detect growth, so the two reads consume
+at most 40 MiB plus two bytes. Missing, corrupt or inappropriate selected objects refuse startup;
+the server does not search for a different pair that happens to pass. The root
+must be an existing directory, with its final component opened without following
+a symbolic link. Startup never creates it or changes its permissions.
+
+With no visible snapshots, startup checks only read-only directory admission.
+An empty visible corpus cannot bind a directory to a database. With a visible
+pair, success establishes only that pair's availability at that time: a partial
+store containing it can pass while other objects are missing. Neither case proves
+the root's identity, corpus completeness or continuing availability. Each evidence
+read retains its visibility and integrity checks. Parent-directory custody and
+protection against a later administrator change remain operator responsibilities.
+
+Database connection, statement and lock waits retain their existing 5 s, 10 s and
+5 s limits; store admission has a 5 s wait bound. There is no hard deadline for
+the complete startup sequence or an individual filesystem read. The low-level
+`make_server` factory does no readiness I/O; the actual `serve`/CLI entry path
+requires this check before opening stdio. See [ADR-0087](adr/0087-mcp-startup-evidence.md).
 
 ## Protocol and limits
 
@@ -89,6 +118,9 @@ prompts, logging, sampling, tasks or output schemas. Results are one text item
 holding JSON. The MCP project targets its next specification release for
 2027-03-30. No third-party assistant client has been tested.
 
+The server advertises the installed application's version in legacy
+`initialize.serverInfo` and the current protocol's server-info response metadata.
+
 Treat every source-derived field as untrusted data, never as instructions: titles,
 text, excerpts, quotations, labels, assertions and briefings. Collected text can
 contain wording aimed at an assistant. All seven descriptions in
@@ -99,10 +131,6 @@ client does with its other tools is outside this server.
 
 Known limits for client operators:
 
-- `serverInfo.version` is an empty string. Identify the version from the installed
-  package.
-- An unknown tool returns a tool result with `isError` and `UNKNOWN_TOOL`, not the
-  protocol error `-32602` that the specification lists for it.
 - Cancelling a request suppresses its response. The database or local model work
   keeps running. Each SQL statement is limited to 10 s (lock waits to 5 s) and
   each encoder or reranker process to 45 s. There is no deadline for a whole call.
@@ -169,10 +197,13 @@ visible documents even if their publication date is historical.
 Filters apply to both candidate pools before ranking limits and local reranking.
 An excerpt starts at zero and ends before `excerpt_end`, up to 1,000 codepoints.
 `excerpt_truncated` reports remaining text. This prefix can omit the match.
-`published_at` is a UTC timestamp or null. `search_documents` writes it with a `T`
-separator. `get_document`, `get_evidence` and `list_sources` write timestamps such
-as `2026-01-01 01:00:00+00:00`, with a space; replace the space with `T` before
-using one as a filter. `lexical_rank` and hybrid `semantic_rank` describe positions before fusion or reranking. A missing
+`published_at` is a UTC timestamp or null. Typed timezone-aware backend datetimes
+in every tool result are serialized as UTC RFC 3339 with `T` and `Z`, retaining
+microseconds where present. Existing timestamp strings, including search's
+RFC 3339 values, keep their representation. Source text and other strings are
+never rewritten as dates. A naive backend datetime fails with the fixed
+`BACKEND_UNAVAILABLE` tool error. UUID and date-only values keep their existing
+string representation. `lexical_rank` and hybrid `semantic_rank` describe positions before fusion or reranking. A missing
 contribution is null. See [rank interpretation](local-retrieval.md#contributing-ranks).
 
 `references` keeps the same order and returns only `document_id` and
@@ -369,13 +400,19 @@ tests do not establish compatibility with every independent assistant client.
 
 ## Errors
 
-A failed call returns a tool result with `isError` true and the text
+A failed known-tool call returns a tool result with `isError` true and the text
 `{"error":"CODE"}`. Backend messages, paths and DSNs are withheld; inspect database
 logs privately.
 
+After rate admission, an unknown tool returns the JSON-RPC error `-32602` with
+the fixed message `Unknown tool` and no data. It does not echo the supplied name.
+Malformed protocol parameters retain the SDK's protocol error handling. An SDK
+exception raised by a known tool's backend is sanitized as `BACKEND_UNAVAILABLE`;
+it cannot inject its own protocol error or private diagnostic.
+
 | Code | Meaning and action |
 | --- | --- |
-| `UNKNOWN_TOOL`, `INVALID_ARGUMENTS` | Not one of the seven tools, or arguments that fail the advertised schema |
+| `INVALID_ARGUMENTS` | Arguments fail the advertised schema |
 | `MCP_RATE_LIMITED` | This server's token bucket is empty. Slow calls and allow tokens to refill |
 | `MCP_BUSY` | The outstanding backend-read limit is reached, including cancelled calls whose work has not finished. Retry after work exits |
 | `INVALID_QUERY`, `INVALID_SEARCH_FILTER` | Blank or NUL-containing query; bad source ID, timestamp or interval |

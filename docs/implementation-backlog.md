@@ -78,7 +78,6 @@ scenarios that a workstream owns.
 | ACQ-9 | P2, M | Compressed responses are refused | E10: decoded size, ratio and time are bounded for supported encodings, or an ADR makes refusal final |
 | ACQ-10 | P2, S | Rate limits are per source and due times have no jitter. Two sources on one host do not share a limit. `Retry-After` on a redirect is ignored by documented choice | A per-host policy and redirect advice apply across sources, with tests |
 | ACQ-11 | P2, M | Acceptance uses loopback fixtures. Internet DNS, public PKI, operational TLS and real provider contracts are unverified | An operator-run procedure and a sanitized receipt format exist, and one dated receipt covers internet DNS, public PKI and one real provider contract. CI still contacts no source |
-| ACQ-13 | P3, S | The API cursor profile hashes every source field. Changing an interval drops the cursor and a server's `Retry-After` | Interval changes keep continuation and due time, and existing profiles stay compatible or their reset is documented |
 | ACQ-14 | P3, S | The secure development rules ask to reject numeric host encodings. The code resolves them and checks the address | Either the refusal or a revised rule, with tests |
 | ACQ-15 | P3, L | No JSON-LD, XML, ZIP or PDF extraction | E20: one format per increment, with resource bounds and hostile fixtures |
 | ACQ-16 | P3, L | HTML collection takes one static page. There is no article selection and no JavaScript rendering | Selection keeps original coordinates. Rendering runs only in an explicit isolated profile |
@@ -156,8 +155,7 @@ scenarios that a workstream owns.
 
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
-| VUL-1 | P2, M | The `advisory` envelope requires a CVE ID and refuses a multi-line description. EPSS observations have no model version | A second envelope version keeps CVE-less and GCVE identifiers under namespaced IDs, has a defined mapping for multi-line descriptions, refuses rather than rewrites what it cannot hold, records the EPSS model version and never compares scores across models |
-| VUL-2 | P3, L | Only KEV has an adapter and a read-only projection. Needs VUL-1 | E31, E40: CVE, vendor, OSV, EPSS and KEV observations persist with source, time, revision and retraction. Do not rely on NVD enrichment for every CVE |
+| VUL-2 | P3, L | Only KEV has an adapter and a read-only projection. The offline v2 envelope supplies no upstream mappings or domain persistence | E31, E40: CVE, vendor, OSV, EPSS and KEV observations persist with source, time, revision and retraction. Do not rely on NVD enrichment for every CVE |
 | VUL-3 | P3, L | No mapping to installed software | E32: known affected, unaffected and unknown cases per ecosystem, using PURL, VERS, OSV ranges, CPE and VEX. Presence in a catalogue never means exposure |
 | VUL-4 | P3, M | No prioritization policy | R37: urgency comes from explicit configuration with a rationale, never from catalogue presence or a score alone |
 | VUL-5 | P3, M | A reviewer gets digests and a removal count for a [domain observation](domain-observations.md), not its content | A reviewer-only command prints verified differences and removals |
@@ -186,7 +184,6 @@ scenarios that a workstream owns.
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
 | MCP-4 | P2, M | Tests use one SDK client. Assistant clients and their token limits are unverified | E51: a dated matrix of client, protocol revision and version, including pagination and refusal cases |
-| MCP-3 | P3, S | `make_server` reports no version, an unknown tool is a tool error instead of JSON-RPC -32602, only search emits RFC 3339 timestamps, and a wrong evidence root is not detected at startup | All four are corrected with protocol tests, or recorded as accepted |
 | MCP-5 | P3, L | No remote transport. The [target design](adr/0017-remote-mcp.md) follows MCP 2026-07-28, which has no protocol sessions | E49 to E51: TLS, RFC 9728 metadata, issuer, audience, expiry, scope and origin checks on every request, no token passthrough, handles bound to principal and workspace, refusal tests across principals and workspaces, the same application semantics over stdio and HTTP with independent clients, a limit per principal and an off switch that leaves stdio working. Never an unauthenticated default listener |
 | MCP-6 | P3, M | Each page is filtered for visibility when it is read. There is no snapshot across calls and no revocation at response time | A cursor contract with expiry and revocation tests. A retirement during a call is refused at response time or recorded as accepted |
 | MCP-7 | P3, L | The seven reads do not cover vulnerability, regulatory or workspace records | Each of the three record families has a read with a bounded schema, a grant and a scope test, or a recorded decision not to expose it |

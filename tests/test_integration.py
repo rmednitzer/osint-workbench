@@ -8,6 +8,7 @@ import uuid
 import psycopg
 import pytest
 from mcp import Client, StdioServerParameters
+from mcp.shared.exceptions import MCPError
 
 from osint_workbench.contracts import DocumentInput
 from osint_workbench.database import migrate
@@ -239,9 +240,9 @@ def test_mcp_real_client_roundtrip(databases, tmp_path, mode):
             ]:
                 result = await session.call_tool(name, arguments)
                 assert not result.is_error
-            unknown = await session.call_tool("shell", {"command": "forbidden"})
-            assert unknown.is_error and json.loads(unknown.content[0].text) == {
-                "error": "UNKNOWN_TOOL"
-            }
+            with pytest.raises(MCPError) as unknown:
+                await session.call_tool("shell", {"command": "forbidden"})
+            assert unknown.value.code == -32602 and unknown.value.message == "Unknown tool"
+            assert unknown.value.data is None
 
     asyncio.run(run())

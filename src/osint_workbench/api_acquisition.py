@@ -49,7 +49,7 @@ class ApiAuth(StrictModel):
     @model_serializer(mode="wrap")
     def serialize(self, handler):
         result = handler(self)
-        # Preserve legacy profile hashes and pending cursors for unchanged sources.
+        # Preserve the legacy serialization used to qualify unchanged old profiles.
         if self.oauth is None:
             result.pop("oauth", None)
         return result
@@ -75,6 +75,14 @@ class ApiSource(StrictModel):
         if part.scheme != "https" or "?" in self.endpoint or "#" in self.endpoint:
             raise ValueError("API_ENDPOINT_INVALID")
         return self
+
+
+def _continuation_identity(source: ApiSource) -> str:
+    # Scheduling controls do not select a representation or an authentication scope.
+    # Keep every other serialized field, including the existing credential reference
+    # and OAuth compatibility encoding; never resolve a credential to compute identity.
+    encoded = source.model_dump_json(exclude={"poll_seconds", "freshness_seconds"}).encode()
+    return digest(b"api-continuation/1\0" + encoded)
 
 
 def _page(source, cursor, secret, deadline):
@@ -175,7 +183,8 @@ def collect_api(source: ApiSource, db, store, *, max_pages=1, timeout=60, restar
         source = ApiSource.model_validate_json(source.model_dump_json())
     except ValueError:
         raise WorkbenchError("API_CONFIGURATION_INVALID") from None
-    profile = digest(source.model_dump_json().encode())
+    legacy_profile = digest(source.model_dump_json().encode())
+    profile = _continuation_identity(source)
     deadline = time.monotonic() + timeout
     with _collection_connection(db, store if source.enabled else None) as conn:
         if not conn.execute(
@@ -212,6 +221,20 @@ def collect_api(source: ApiSource, db, store, *, max_pages=1, timeout=60, restar
             "source_id=%s",
             (source.source_id,),
         ).fetchone()
+        # A legacy digest cannot reveal the old configuration. Requalify only an
+        # exact unchanged pair, even on a not-due tick; edited/mixed/unknown pairs
+        # retain the conservative reset. Disabled sources returned before this step.
+        if (
+            not restart
+            and state["api_profile_sha256"] == legacy_profile
+            and state["resource_sha256"] == legacy_profile
+        ):
+            conn.execute(
+                "UPDATE ow.collection_state SET resource_sha256=%s,api_profile_sha256=%s "
+                "WHERE source_id=%s",
+                (profile, profile, source.source_id),
+            )
+            state.update(resource_sha256=profile, api_profile_sha256=profile)
         if restart or state["api_profile_sha256"] != profile or state["resource_sha256"] != profile:
             conn.execute(
                 "UPDATE ow.collection_state SET "

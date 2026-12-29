@@ -43,7 +43,7 @@ the exact relation.
 | [0028](0028-isolated-enabled-source-service-fixture.md) | Test enabled acquisition through an isolated real service fixture | ACCEPTED for explicit disposable-runner acceptance |  |
 | [0029](0029-bounded-retry-after-scheduling.md) | Persist bounded per-source `Retry-After` delays | ACCEPTED for the bounded acquisition profile |  |
 | [0030](0030-native-transport-trust-verification.md) | Verify transport trust boundaries with native synthetic peers | ACCEPTED for transport verification |  |
-| [0031](0031-offline-advisory-observations.md) | Keep attributed advisory observations separate from assessment | ACCEPTED for the bounded offline envelope |  |
+| [0031](0031-offline-advisory-observations.md) | Keep attributed advisory observations separate from assessment | ACCEPTED for the bounded offline envelope | [0086](0086-advisory-envelope-v2.md) |
 | [0032](0032-transactional-retired-record-purge.md) | Commit retired-record purge and its decision in one transaction | ACCEPTED and implemented within the bounded SQL profile | [0041](0041-explicit-retrieval-exclusions.md), [0042](0042-governed-compatible-cloud-route.md), [0043](0043-remote-attempt-settlement.md), [0044](0044-ledger-integration-boundaries.md), [0081](0081-purge-receipt-read.md), [0082](0082-lifecycle-capacity.md) |
 | [0033](0033-durable-store-admission.md) | Hold filesystem store admission through evidence-reference commits | ACCEPTED and implemented within the local Linux profile | [0083](0083-gc-batches.md) |
 | [0034](0034-bounded-query-coalescing.md) | Share only in-flight identical embedding queries | ACCEPTED and implemented |  |
@@ -98,3 +98,5 @@ the exact relation.
 | [0083](0083-gc-batches.md) | Review orphan objects in bounded batches | PROPOSED for the reference maintenance commands |  |
 | [0084](0084-retain-run-references.md) | Keep the first run for each source and raw body | ACCEPTED for the reference maintenance commands |  |
 | [0085](0085-bounded-mcp-admission.md) | Bound stdio tool-call rate and actual outstanding backend work | ACCEPTED for the bounded stdio server |  |
+| [0086](0086-advisory-envelope-v2.md) | Preserve legacy advisory bytes while adding an explicit namespaced v2 envelope | ACCEPTED for the opt-in offline v2 envelope |  |
+| [0087](0087-mcp-startup-evidence.md) | Check one visible evidence pair before stdio and align protocol metadata, errors and timestamps | ACCEPTED for the bounded stdio server |  |

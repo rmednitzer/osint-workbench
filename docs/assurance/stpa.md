@@ -1396,3 +1396,20 @@ the backend continues using resources.
 No model or client decision can bypass this admission within one server. Other
 processes, tool fairness, a whole-call deadline and actual cancellation of backend
 work remain outside this control. This closes MCP-2, not MCP-8 or full E07/E08.
+
+## MCP startup and protocol consistency (2026-12-29)
+
+[ADR-0087](../adr/0087-mcp-startup-evidence.md) adds bounded evidence readiness to
+CA6 before its stdio transport opens. It succeeds the startup and protocol gaps
+recorded before MCP-3 without enlarging the reader's authority.
+
+| Unsafe action | Constraint | Evidence |
+| --- | --- | --- |
+| U160. CA6 opens stdio with a missing or unusable selected evidence pair, or checks the store before reader/lifecycle admission | C160 validates reader authority, retains database admission, then verifies one deterministic visible raw/text pair; no visible pair permits only existing-directory admission | Real CLI wrong-root/corruption refusals, empty-visible-corpus case and unit ordering assertions in the startup tests |
+| U161. CA6 presents sampled readiness as corpus identity/completeness, rewrites source strings as timestamps, or discloses backend protocol diagnostics | C161 states the one-pair limit, retains per-read checks, converts only typed aware datetimes and uses fixed local errors | Partial-store success followed by a missing-object read, unchanged quotation/UUID tests, protocol-only stdout and private SDK-error canaries |
+
+The selected pair bounds object bytes, not total startup duration. A populated
+partial store can pass while other objects remain missing; an empty visible
+corpus proves only directory readiness. Parent-path custody, later administrator
+changes, whole-call cancellation, remaining E07/E08 and independent-client
+acceptance remain open. No model or client response substitutes for these checks.

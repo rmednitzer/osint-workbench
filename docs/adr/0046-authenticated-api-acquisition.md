@@ -98,3 +98,29 @@ code rollback.
 unpaired surrogate or a value over its length limit is refused alone and counted. The
 other items of its page are accepted, and the cursor advances. Every other defect still
 refuses the whole page.
+
+## Successor context (2026-12-29): scheduling-independent continuation
+
+ACQ-13 separates continuation identity from the full source serialization. The
+tagged identity excludes only `poll_seconds` and `freshness_seconds`; endpoint,
+source, adapter, authentication reference/context and policy remain bound. This
+preserves private progress and reserved backoff across interval edits without a
+schema or permission change. Full serialization and credential resolution remain
+unchanged.
+
+An unchanged legacy row qualifies only when both stored hash columns equal the
+current full serialization digest. Under the existing collector lock, replace
+only those hashes, also on a not-due tick. Disabled ticks do not qualify state.
+An unmatched or mixed legacy pair, or explicit restart, retains the conservative
+reset: a digest cannot reconstruct the old configuration. The alternative of
+accepting arbitrary old hashes would silently preserve progress across changed
+authority or representation. Resetting every old row would unnecessarily discard
+recoverable progress and server backoff. Do not retain private source objects just
+to infer configuration differences.
+
+The [API runbook](../api-acquisition.md#upgrade-an-existing-api-schedule) requires
+an unchanged first upgraded tick before interval edits and records rollback:
+older code resets the tagged identity and can override retained backoff. Native
+SQL/CAS tests cover partial progress, retained retry delay, exact legacy
+qualification, disabled sources, mismatched pairs, real configuration changes and
+explicit restart. Transport and credential tests remain separate evidence.
