@@ -78,7 +78,6 @@ scenarios that a workstream owns.
 | ACQ-9 | P2, M | Compressed responses are refused | E10: decoded size, ratio and time are bounded for supported encodings, or an ADR makes refusal final |
 | ACQ-10 | P2, S | Rate limits are per source and due times have no jitter. Two sources on one host do not share a limit. `Retry-After` on a redirect is ignored by documented choice | A per-host policy and redirect advice apply across sources, with tests |
 | ACQ-11 | P2, M | Acceptance uses loopback fixtures. Internet DNS, public PKI, operational TLS and real provider contracts are unverified | An operator-run procedure and a sanitized receipt format exist, and one dated receipt covers internet DNS, public PKI and one real provider contract. CI still contacts no source |
-| ACQ-13 | P3, S | The API cursor profile hashes every source field. Changing an interval drops the cursor and a server's `Retry-After` | Interval changes keep continuation and due time, and existing profiles stay compatible or their reset is documented |
 | ACQ-14 | P3, S | The secure development rules ask to reject numeric host encodings. The code resolves them and checks the address | Either the refusal or a revised rule, with tests |
 | ACQ-15 | P3, L | No JSON-LD, XML, ZIP or PDF extraction | E20: one format per increment, with resource bounds and hostile fixtures |
 | ACQ-16 | P3, L | HTML collection takes one static page. There is no article selection and no JavaScript rendering | Selection keeps original coordinates. Rendering runs only in an explicit isolated profile |

@@ -57,6 +57,18 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
+For ACQ-13, the [continuation tests](tests/test_api_continuation.py) check interval
+edits after partial progress and retained server backoff without credential
+resolution or dispatch when not due. Native SQL/CAS cases distinguish exact
+legacy qualification, due and disabled ticks, mixed or unknown hashes, real
+endpoint/authentication-context changes and explicit restart. On 2026-12-29, the
+targeted API acquisition, parser, transport, OAuth and continuation suite passed
+184 tests with no skips from source on Python 3.12.14, PostgreSQL 18.7 and pgvector
+1.0.0. This is separate from installed two-LTS and service evidence. The
+[API upgrade order and rollback limits](docs/api-acquisition.md#upgrade-an-existing-api-schedule)
+remain material: an unmatched legacy hash or an older binary still resets the
+cycle and reserved due time.
+
 The [acceptance coverage review of 2026-12-29](docs/testing/acceptance-coverage-2026-12-29.md)
 maps each pass condition of E02, E04 to E09, E11 and E12 at `fecfebe` to named
 test assertions and remaining backlog work. This completes SEC-20's inventory;

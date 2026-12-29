@@ -72,3 +72,14 @@ timer/service, verify its control group has settled, then disable or deliberatel
 restore compatible private authentication before reverting binaries. Accepted
 schema-11 evidence remains readable; there is no reverse migration. Preserve a
 matching checkpoint and revoke provider credentials separately if required.
+
+## Successor context (2026-12-29): continuation identity
+
+The [ADR-0046 successor note](0046-authenticated-api-acquisition.md#successor-context-2026-12-29-scheduling-independent-continuation)
+separates scheduling controls from continuation identity. OAuth parameters and
+credential reference/context remain bound; resolved credentials never enter the
+identity. The exact absent-OAuth serialization stays unchanged for conservative
+legacy qualification. Run one unchanged upgraded tick before interval edits;
+otherwise an old hash cannot establish that only scheduling changed. This does
+not alter grant dispatch, credential custody, token errors, SQL privileges or
+the restart/rollback limits in the [API runbook](../api-acquisition.md).
