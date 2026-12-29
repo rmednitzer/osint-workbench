@@ -33,8 +33,9 @@ def test_aware_metadata_is_rfc3339_without_rewriting_content_or_other_scalar_typ
 
 
 def test_naive_timestamp_is_not_given_an_invented_timezone():
-    with pytest.raises(ValueError, match="^naive backend timestamp$"):
+    with pytest.raises(ValueError) as caught:
         mcp_server._encoded({"when": datetime(2099, 1, 2)})
+    assert str(caught.value) == "naive backend timestamp"
 
 
 def test_timestamp_byte_fitting_keeps_complete_records_and_continuation():
