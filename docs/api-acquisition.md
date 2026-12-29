@@ -11,7 +11,7 @@ No operational deployment or provider subscription is implied.
 
 ## Admission and authority
 
-The candidate [local network/privacy matrix](../tests/test_network_privacy.py)
+The qualified [local network/privacy matrix](../tests/test_network_privacy.py)
 checks the shared JSON pool with one authored successful HTTPS GET while a
 positively observed proxy trap is armed. It preserves native origin/SNI/Host and
 numeric pinning; API redirects remain refused rather than following feed hops.
@@ -19,9 +19,10 @@ A separate instrumented normal `collect-api` control uses a valid disabled
 `ApiSource` with auth `none`, real collector validation and its source lock. It
 must perform no source dispatch, named sentinel read or new run/document/CAS
 admission. The expected disable SQL is allowed. `{}` is invalid API configuration,
-not an empty source-list contract. The [candidate receipt](testing/network-privacy-2026-12-29.md)
-records bounded source and retained-installed trials with explicit final-commit
-and hosted gaps. It establishes no new OAuth/provider qualification.
+not an empty source-list contract. The [committed receipt](testing/network-privacy-2026-12-29.md#committed-qualification-successor-2026-12-29)
+binds `9408ba7f` and 79 selected matrix/DNS/TLS/API passes on each installed LTS
+profile. It preserves the four source-only systemd host failures and separate
+hosted gates; no new OAuth/provider qualification follows.
 
 An operator supplies one private `ApiSource` JSON object outside Git. The endpoint
 must use HTTPS, contain no configured query string or credentials, and pass the

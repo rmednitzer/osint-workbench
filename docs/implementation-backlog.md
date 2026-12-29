@@ -83,7 +83,6 @@ scenarios that a workstream owns.
 | ACQ-17 | P3, L | No mTLS or private-key client authentication, OAuth grant other than client credentials, POST search, paid-query accounting, query-disclosure policy, isolation of restricted content, webhooks, streaming, or provider-specific cursors and watermarks | Each listed contract has its own row, closed by synthetic fixtures and an ADR, or a recorded decision not to build it |
 | ACQ-18 | P3, L | The only specialist adapter is the `cisa-kev/1` format mapping. No other schema can be mapped without new code | R52: a second schema uses the same schema-bound mechanics with external source mappings and no personal, employer or watchlist defaults |
 | ACQ-22 | P2, M | E06 has staged-write, transaction-failure and failed-generation regressions, but no collector/index interruption matrix with run-identity reconciliation | An installed-artifact receipt kills owned disposable processes or injects file/transaction faults before object promotion, before DB commit, after DB commit and during index refresh. Replay reconciles run identity, accepted references all resolve, the prior corpus remains usable, orphans are explicit, and database outage is unavailable rather than an empty success |
-| ACQ-23 | P2, M | Uncommitted source (5), leakage (79) and retained-installed (5 per LTS) candidate trials cover the authored matrix and named-file controls; exact final-commit receipt and hosted gates remain | A bounded installed-profile receipt uses authored DNS/TCP/TLS fixtures, a positively observed proxy trap and one named authored configuration-file sentinel to observe no forbidden connection or unselected sentinel read, exact allowed TLS origin, changed-answer revalidation at every hop and no source request with valid empty feeds or a disabled API. Selection and armed-denial controls must be non-vacuous. Full E09, ACQ-11 Internet/provider and SEC-22 OS/client obligations stay open |
 
 ### Evidence store and recovery
 
@@ -285,8 +284,10 @@ installed artifacts, for one named revision. Removing its last row does not clos
 
 No item closes E02, E04 to E09, E11 or E12 yet. The
 [acceptance coverage review of 2026-12-29](testing/acceptance-coverage-2026-12-29.md)
-records their exercised subsets and assigns each remaining obligation to an open
-row. This completes SEC-20's inventory, not those scenarios. The
+records exercised subsets and ownership at its reviewed revision. Current rows
+and the [later bounded network/privacy receipt](testing/network-privacy-2026-12-29.md#committed-qualification-successor-2026-12-29)
+reflect subsequent qualification; full E09, ACQ-11 and SEC-22 remain open. This
+completes SEC-20's inventory, not those scenarios. The
 [dated alignment review](testing/roadmap-alignment-2026-10-19.md) names code and
 test anchors as of 2026-10-19.
 

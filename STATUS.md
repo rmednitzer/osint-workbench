@@ -60,14 +60,14 @@ chunks and is stored as done. Every other kind stays queued.
 For ACQ-23, the [local matrix](tests/test_network_privacy.py) exercises positive
 proxy traps, real spawned changed-answer/multi-hop TLS and instrumented normal
 CLI controls for empty feeds, a disabled API and one named configuration sentinel.
-The [candidate receipt](docs/testing/network-privacy-2026-12-29.md) records five
-source cases, a 79-case leakage group and five cases on each retained installed
-Python 3.12.14/3.14.4 profile, without skips or reported warnings. These are
-uncommitted test/hash-bound trials against unchanged application bytes, not
-final-commit or hosted acceptance. The source-only canary repeat also checks
-restored TLS environment inputs after a separately expected injected failure.
-Full E09, ACQ-11 Internet/provider qualification and SEC-22 OS/client confinement
-remain open; ACQ-23 still needs its exact committed-profile gates.
+The [committed qualification](docs/testing/network-privacy-2026-12-29.md#committed-qualification-successor-2026-12-29)
+at `9408ba7f` passed all 79 selected matrix/DNS/TLS/API cases on each installed
+Python 3.12.14/3.14.4 profile, without failures, skips or warnings. Exact builds,
+locked inventories, normal/isolated origins and unchanged application bytes were
+checked. Full source nonintegration had 1,864 passes and the same four systemd
+host-permission failures, with exit 1 retained. The earlier uncommitted trials
+remain historical. Hosted gates stay separate before integration; full E09,
+ACQ-11 Internet/provider qualification and SEC-22 OS/client confinement remain open.
 
 For RET-14, the [combined-state fixture](tests/test_combined_evidence_state.py)
 checks four short authored documents through the installed native reader and
