@@ -1429,3 +1429,13 @@ The version row does not independently attest migration effects or all writer
 ACLs. Owner ledger custody, full digest checks and direct permission tests remain
 separate evidence. No operational rollout or full target acceptance follows from
 source controls alone.
+
+## Feed region extraction and requalification (2026-12-29)
+
+[ADR-0089](../adr/0089-feed-hidden-regions.md) refines CA4's bounded extraction
+and immutable-version controls without adding acquisition or model authority.
+
+| Unsafe action | Constraint | Required evidence |
+| --- | --- | --- |
+| U165. CA4 retains a balanced excluded region, suppresses the rest of an unclosed field, or changes ordinary reference decoding | C165 removes only paired target spans under explicit crossed/unclosed recovery, retains untouched original spans and normalizes once | Actual isolated children on both LTS interpreters, visible/hidden identifiers, malformed/nested controls and ordinary-field comparison |
+| U166. CA4 assigns changed extracted text to an old version or treats a cached 304 as re-extraction after a label upgrade | C166 versions the feed label/resource, requires a full response after reset and retains unchanged heads and immutable history | Native full-response/304, state reset and changed-versus-unchanged head controls; documented publisher-delay and rollback effects |

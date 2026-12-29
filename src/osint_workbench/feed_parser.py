@@ -8,6 +8,7 @@ import calendar
 import json
 import sys
 from datetime import UTC, datetime
+from html.parser import HTMLParser
 from io import BytesIO
 
 from .contracts import DocumentInput, admit_document
@@ -21,14 +22,79 @@ NO_TITLE = "[no title]"
 # Block elements that feedparser's sanitizer is left to remove. Behind these obsolete tags
 # the Python parser reads text, so comments and attribute values would be stored.
 RAW_TEXT_ELEMENTS = frozenset({"plaintext", "xmp"})
+HIDDEN_REGIONS = frozenset({"template", "iframe", "object"})
+
+
+class _FeedRegions(HTMLParser):
+    """Remove matched target spans without reserializing any retained markup."""
+
+    # Recent stdlib parsers treat iframe as raw text. This feed-only pairing
+    # policy must tokenize its nested targets, not pass them back to html_text.
+    CDATA_CONTENT_ELEMENTS = tuple(
+        tag for tag in HTMLParser.CDATA_CONTENT_ELEMENTS if tag not in HIDDEN_REGIONS
+    )
+
+    def __init__(self, value):
+        super().__init__(convert_charrefs=False)
+        self.value = value
+        self.spans = []
+        self.open = []
+        self.line = 1
+        self.line_start = 0
+
+    def _position(self):
+        line, column = self.getpos()
+        while self.line < line:
+            self.line_start = self.value.index("\n", self.line_start) + 1
+            self.line += 1
+        return self.line_start + column
+
+    def handle_starttag(self, tag, attrs):
+        if tag in HIDDEN_REGIONS:
+            start = self._position()
+            self.open.append((tag, len(self.spans), start))
+            self.spans.append((start, start + len(self.get_starttag_text())))
+
+    def handle_startendtag(self, tag, attrs):
+        if tag in HIDDEN_REGIONS:
+            start = self._position()
+            self.spans.append((start, start + len(self.get_starttag_text())))
+
+    def handle_endtag(self, tag):
+        if tag not in HIDDEN_REGIONS:
+            return
+        end = self.value.index(">", self._position()) + 1
+        self.spans.append((self._position(), end))
+        if self.open and self.open[-1][0] == tag:
+            _, first, start = self.open.pop()
+            # Completed nested spans compact into their outer region. Every
+            # discarded span is removed once; no sorting or repeated text copy.
+            self.spans[first:] = [(start, end)]
+        else:
+            # Crossed target tags invalidate the open candidates, not later text.
+            # Already completed inner regions remain excluded.
+            self.open.clear()
+
+
+def _feed_text(value):
+    value = str(value)
+    parser = _FeedRegions(value)
+    parser.feed(value)
+    parser.close()
+    parts, end = [], 0
+    for start, stop in parser.spans:
+        parts.append(value[end:start])
+        end = stop
+    parts.append(value[end:])
+    return html_text("".join(parts))
 
 
 def _fields(entry) -> tuple[str, str, str]:
     """Identity, title and text of one entry. An empty string is a missing field."""
-    title = html_text(str(entry.get("title", "")))
+    title = _feed_text(entry.get("title", ""))
     content = entry.get("content") or []
-    text = html_text(str(content[0].get("value", ""))) if content else ""
-    text = text or html_text(str(entry.get("summary", "")))
+    text = _feed_text(content[0].get("value", "")) if content else ""
+    text = text or _feed_text(entry.get("summary", ""))
     return str(entry.get("id") or entry.get("link") or ""), title, text
 
 
@@ -37,9 +103,10 @@ def parse(raw: bytes, source_id: str) -> list[DocumentInput | None]:
     from feedparser.sanitizer import _HTMLSanitizer
 
     # The sanitizer removes the tags that it does not know and joins the words around
-    # them. It has to keep the block elements until html_text has seen them.
+    # them. Keep block elements for html_text and target regions for balanced
+    # feed-only removal. Shared/static HTML extraction is unchanged.
     _HTMLSanitizer.acceptable_elements = _HTMLSanitizer.acceptable_elements | (
-        BLOCK_ELEMENTS - RAW_TEXT_ELEMENTS
+        (BLOCK_ELEMENTS - RAW_TEXT_ELEMENTS) | HIDDEN_REGIONS
     )
     if not isinstance(raw, bytes):
         raise WorkbenchError("FEED_PARSE_FAILED")

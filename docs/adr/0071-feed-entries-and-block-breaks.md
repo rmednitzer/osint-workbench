@@ -149,3 +149,11 @@ direction removes existing versions or jobs. The two-collection regression in
 `tests/test_feed_extraction.py` changes the channel title and checks both failed
 runs and the absence of new snapshots, documents and jobs. A corrected response
 then succeeds on the next due tick.
+
+## Matched-region successor (2026-12-29)
+
+[ADR-0089](0089-feed-hidden-regions.md) advances the feed label to
+`feedparser-html/4` and excludes matched template/iframe/object regions with
+explicit unclosed/crossed recovery. The block, identity and unchanged-head rules
+above remain; static extraction stays `static-html/2`. Earlier evidence retains
+its original labels and source identity.

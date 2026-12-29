@@ -14,7 +14,7 @@ governs which question. Requirements, proposed ADRs and the
 ## Current contracts
 
 Core schema **17**, retrieval profile **6**, checkpoint format **3**.
-The programme contains 88 ADRs, 58 requirements and 51 full acceptance scenarios.
+The programme contains 89 ADRs, 58 requirements and 51 full acceptance scenarios.
 
 - Python: the package accepts `>=3.12,<3.15`. Required tests run on Ubuntu 24.04
   with Python 3.12 and on Ubuntu 26.04 with Python 3.14. See
@@ -56,6 +56,19 @@ its exactly selected generator identity. A `document.chunked` row records commit
 chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
+
+For ACQ-20, the [feed-region tests](tests/test_feed_regions.py) exercise the real
+sanitizer and isolated child: matched/nested exclusion, crossed/unclosed recovery,
+self-closed tags, comments/attributes, literal references, field fallback and
+visible identifiers. Original-span removal preserves ordinary decoding and
+Unicode/line positions. On 2026-12-29, the same 44 affected no-database tests
+passed on CPython 3.12.14 and 3.14.4; ten ordinary-field controls matched the prior
+extraction on both. The affected source acquisition suite passed 93 tests with
+no skips or warnings on PostgreSQL 18.7 and pgvector 1.0.0, including label/state
+reset, changed-only versions and full-response/304 behavior. These overlapping
+runs are not additive or installed/live-provider evidence. The feed label is
+`feedparser-html/4`; static extraction remains `static-html/2`. Follow the
+[upgrade and rollback procedure](docs/scheduled-acquisition.md#upgrade-to-new-extractor-labels).
 
 For RET-11, retrieval profile 6 publishes the recorded installed version through
 an owner-held one-row view with only a reader application column grant. The

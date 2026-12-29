@@ -48,11 +48,11 @@ def source(**changes):
     )
 
 
-def test_static_config_opt_in_and_exact_legacy_resource_identity():
+def test_static_config_opt_in_and_exact_current_feed_resource_identity():
     rss = Source(source_id="rss", url=URL)
     assert rss.adapter == "rss-atom/1"
     assert resource_identity(rss) == digest(
-        json.dumps([URL, "feedparser-html/3", "identity", "osint-workbench/0.1"]).encode()
+        json.dumps([URL, "feedparser-html/4", "identity", "osint-workbench/0.1"]).encode()
     )
     assert resource_identity(source()) != resource_identity(rss)
     for change in ({"rights": None}, {"request_billing": None}, {"adapter": "javascript"}):
@@ -239,7 +239,7 @@ def test_native_tls_html_to_actual_mcp(databases, tmp_path, monkeypatch):
 
 
 @pytest.mark.integration
-def test_native_adapter_switch_resets_validators_and_restores_legacy_identity(
+def test_native_adapter_switch_resets_validators_and_restores_current_feed_identity(
     databases, tmp_path, monkeypatch
 ):
     writer, reader, roles = databases
@@ -248,7 +248,7 @@ def test_native_adapter_switch_resets_validators_and_restores_legacy_identity(
     rss = Source(source_id="switch-fixture", url="http://example.invalid/feed", poll_seconds=60)
     static = source(source_id=rss.source_id, url=rss.url)
     original_hash = digest(
-        json.dumps([rss.url, "feedparser-html/3", "identity", "osint-workbench/0.1"]).encode()
+        json.dumps([rss.url, "feedparser-html/4", "identity", "osint-workbench/0.1"]).encode()
     )
     first = ResponseWire(200, FEED, [(b"etag", b'"rss"')])
     install(monkeypatch, first)

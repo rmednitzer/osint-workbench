@@ -311,9 +311,9 @@ def test_new_label_reversions_only_the_changed_items(databases, tmp_path, monkey
     )
     assert rows(roles, DOCUMENTS) == [(3,)]
     # The next label. The unchanged item still has a head from two labels ago.
-    monkeypatch.setattr(collection, "extractor", lambda _: "feedparser-html/4")
-    earlier = ("feedparser-html/3", *collection.PREVIOUS_EXTRACTORS["feedparser-html/3"])
-    monkeypatch.setitem(collection.PREVIOUS_EXTRACTORS, "feedparser-html/4", earlier)
+    monkeypatch.setattr(collection, "extractor", lambda _: "feedparser-html/5")
+    earlier = ("feedparser-html/4", *collection.PREVIOUS_EXTRACTORS["feedparser-html/4"])
+    monkeypatch.setitem(collection.PREVIOUS_EXTRACTORS, "feedparser-html/5", earlier)
     install(monkeypatch, ResponseWire(body=raw))
     assert collect(source(), collector, store)["document_ids"] == after["document_ids"]
     assert rows(roles, DOCUMENTS) == [(3,)]

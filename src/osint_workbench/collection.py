@@ -95,7 +95,7 @@ def _validated_source(source):
 
 
 def extractor(source):
-    return "feedparser-html/3" if source.adapter == "rss-atom/1" else "static-html/2"
+    return "feedparser-html/4" if source.adapter == "rss-atom/1" else "static-html/2"
 
 
 # The earlier labels whose heads stay current while text, title and date are the same, so
@@ -103,13 +103,13 @@ def extractor(source):
 # label, so the next label adds to the tuple and does not replace it. Leave out a label
 # whose extraction of an unchanged text had another meaning than the current one.
 PREVIOUS_EXTRACTORS = {
-    "feedparser-html/3": ("feedparser-html/2",),
+    "feedparser-html/4": ("feedparser-html/3", "feedparser-html/2"),
     "static-html/2": ("static-html/1",),
 }
 
 
 def resource_identity(source):
-    # Preserve the published RSS resource tuple and its JSON encoding exactly.
+    # Preserve the published RSS tuple shape and encoding; extraction labels version it.
     return digest(
         json.dumps([source.url, extractor(source), "identity", "osint-workbench/0.1"]).encode()
     )

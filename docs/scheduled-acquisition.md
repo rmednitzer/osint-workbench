@@ -172,20 +172,37 @@ Feed text extraction ends a line at `br` and at the start and end of every block
 element of the HTML standard, including table rows and cells. Inline and unknown
 elements do not split a word. The obsolete `xmp` and `plaintext` are the exception:
 their tags are removed and the words around them stay joined. Extracted text is stored under the label
-`feedparser-html/3`.
+`feedparser-html/4`.
+
+Feed title, first content and summary fallback omit properly nested, matched
+`template`, `iframe` and `object` regions. Self-closed targets are empty. Complete
+unmatched target tags are stripped while their contents remain: an unclosed
+opener cannot suppress the field's visible tail. A crossed target end cancels
+the currently open candidates; already completed inner regions remain omitted.
+Comments and attribute values do not create regions; escaped markup remains
+literal. Retained original spans go through the ordinary normalizer once, so
+reference spellings, inline joining and block breaks stay unchanged. This is a
+bounded fragment rule, not browser rendering or a trust assessment; incomplete
+tokens retain the existing normalizer behavior. See [ADR-0089](adr/0089-feed-hidden-regions.md).
 
 ## Upgrade to new extractor labels
 
-The labels `feedparser-html/3` and `static-html/2` replace `feedparser-html/2` and
-`static-html/1`. No migration and no configuration change is needed.
+The feed label `feedparser-html/4` replaces `/3` and can reuse unchanged heads
+from `/3` and `/2`. The static label remains `static-html/2`, with its existing
+`static-html/1` compatibility. No migration or source configuration change is
+needed. This feed-only upgrade does not reset a source already using the current
+static profile.
 
 1. Stop the collector timer and install the new version.
-2. Expect every enabled source to be due at once. Its next run sends no validators,
-   and `health` and the source status show no last success until that run succeeds.
+2. Expect every enabled feed source whose label changes to be due at once. Its
+   resource reset clears validators, the raw pointer and any continuation fields;
+   the next run requires a full response. `health` and source status show no last
+   success until that run succeeds. A 304 after this reset is unsolicited and fails.
 3. Run `collect --config private/sources.json --due-only`, with `--max-sources` to
    spread the requests over several ticks. A stored `Retry-After` time is dropped by
    the reset, so wait first if a source asked for a long pause.
-4. Items whose text and title are unchanged keep their document, assertions and jobs.
+4. Items whose text, title and publication date are unchanged keep their document,
+   assertions and jobs.
    Items that change get a new version that becomes the head, and one new job each.
    Plan worker time, and remote budget if enrichment is remote. A job that was queued
    for an old version stays queued.
@@ -196,6 +213,15 @@ The labels `feedparser-html/3` and `static-html/2` replace `feedparser-html/2` a
 6. Start the collector timer again.
 
 Items that a source no longer publishes are not extracted again.
+
+A later valid 304 verifies and references the raw representation already admitted
+under the current resource; it does not reparse cached bytes or create new
+versions. Changed text, title or publication date creates a version once, while
+unchanged heads keep their old evidence labels. Rolling back the binary selects
+the old feed label and resets resource state again; changed items may be
+re-versioned back to the older extraction. It cannot remove retained raw objects,
+snapshots, runs, jobs, assertions or later effects. Respect outstanding publisher
+waits on either transition and reconcile derived work explicitly.
 
 Missing local cached evidence causes an unconditional fetch. Corrupt immutable files require explicit investigation;
 network re-fetch does not silently overwrite them. A missing prior object must
