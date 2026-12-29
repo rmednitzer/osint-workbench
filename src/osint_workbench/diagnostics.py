@@ -33,6 +33,62 @@ _SAMPLE = recovery.MAX_ROWS + 1  # Enough to show that the largest row ceiling i
 # Snapshots whose object names are read. The view costs seconds for 100,000 of them.
 _SNAPSHOT_SAMPLE = 10_001
 _STAGING_NAME = re.compile(r"\.staging-[0-9a-f]{32}")
+_EXTENSION_VERSION = re.compile(r"(?:0|[1-9][0-9]{0,2})(?:\.(?:0|[1-9][0-9]{0,2})){2}")
+
+
+def _unchecked_versions():
+    return {
+        "postgresql": {
+            "state": "not_checked",
+            "version": None,
+            "minimum": "18.7",
+            "supported_major": 18,
+        },
+        "pgvector": {"state": "not_checked", "version": None, "minimum": "0.8.2"},
+    }
+
+
+def _reader_versions(conn):
+    """Project bounded version values after reader validation; never echo catalogue text.
+
+    The protocol reports PostgreSQL's version. The extension version is catalogue
+    metadata, not evidence that the loaded binary or a backport was inspected.
+    """
+    versions = _unchecked_versions()
+    postgres = versions["postgresql"]
+    number = conn.info.server_version
+    if type(number) is not int or not 1 <= number <= 999999:
+        postgres["state"] = "invalid_status"
+    else:
+        major = number // 10000
+        postgres["version"] = (
+            f"{major}.{number % 10000}"
+            if major >= 10
+            else f"{major}.{number // 100 % 100}.{number % 100}"
+        )
+        postgres["state"] = (
+            "unsupported_major"
+            if major != 18
+            else "below_minimum"
+            if number < 180007
+            else "compatible"
+        )
+    vector = versions["pgvector"]
+    row = conn.execute("SELECT extversion FROM pg_extension WHERE extname='vector'").fetchone()
+    if row is None:
+        vector["state"] = "not_installed"
+    else:
+        value = row["extversion"]
+        if type(value) is not str or _EXTENSION_VERSION.fullmatch(value) is None:
+            vector["state"] = "invalid_status"
+        else:
+            vector["version"] = value
+            vector["state"] = (
+                "compatible"
+                if tuple(int(part) for part in value.split(".")) >= (0, 8, 2)
+                else "below_minimum"
+            )
+    return versions
 
 
 def _limited(relation):
@@ -253,7 +309,7 @@ def _capacity(database, store):
 
 
 def diagnose(*, check_reader=False, check_capacity=False):
-    """Inspect this process; optionally validate reader authority and schema only.
+    """Inspect this process; optionally validate reader authority, schema and versions.
 
     Never return environment values, paths, role names or exception messages.
     The default does not open application files, connect or execute inference.
@@ -293,6 +349,7 @@ def diagnose(*, check_reader=False, check_capacity=False):
             "state": "not_checked",
             "expected_schema_version": SCHEMA_VERSION,
             "observed_schema_version": None,
+            "versions": _unchecked_versions(),
         },
     }
     if not (check_reader or check_capacity):
@@ -311,12 +368,18 @@ def diagnose(*, check_reader=False, check_capacity=False):
         with db.connect() as conn:
             db.validate_reader(connection=conn)
             row = conn.execute("SELECT version FROM ow.schema_status").fetchone()
-        version = row["version"]
-        if type(version) is not int or not 0 <= version <= 2**31 - 1:
-            reader["state"] = "invalid_status"
-        else:
-            reader["observed_schema_version"] = version
-            reader["state"] = "compatible" if version == SCHEMA_VERSION else "schema_mismatch"
+            version = row["version"]
+            if type(version) is not int or not 0 <= version <= 2**31 - 1:
+                reader["state"] = "invalid_status"
+            else:
+                reader["observed_schema_version"] = version
+                reader["state"] = "compatible" if version == SCHEMA_VERSION else "schema_mismatch"
+            if reader["state"] == "compatible":
+                reader["versions"] = _reader_versions(conn)
+                if reader["versions"]["postgresql"]["state"] != "compatible" or reader["versions"][
+                    "pgvector"
+                ]["state"] not in ("compatible", "not_installed"):
+                    reader["state"] = "runtime_mismatch"
         if check_capacity and reader["state"] == "compatible":
             counts = _reader_counts(db)
             result["capacity"] = _capacity(counts, store)

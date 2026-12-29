@@ -57,6 +57,21 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
+For OPS-3, the [diagnostic tests](tests/test_diagnostics.py) exercise the ordinary
+CLI's exit status and sanitized version fields at the PostgreSQL 18.7 and pgvector
+0.8.2 boundaries, unsupported PostgreSQL majors and invalid catalogue values.
+Those negative cases control reported metadata. The native installed-entry test
+checks a real supported server and its extension catalogue. Reader authority and
+schema checks still precede the probe on one session. This reports the
+[runtime policy](docs/runtime-support.md#postgresql-and-pgvector-minimum-versions);
+it does not inspect binaries or qualify backports, and a core-only installation
+does not need pgvector.
+
+For OPS-11, the [help tests](tests/test_cli_help.py) inspect the actual parser tree,
+detect missing nested or alias-group descriptions, and exercise every help path
+with an invalid synthetic DSN and FIFO configuration paths. Help exits without
+opening those backends. Command arguments and dispatch remain unchanged.
+
 The [acceptance coverage review of 2026-12-29](docs/testing/acceptance-coverage-2026-12-29.md)
 maps each pass condition of E02, E04 to E09, E11 and E12 at `fecfebe` to named
 test assertions and remaining backlog work. This completes SEC-20's inventory;
