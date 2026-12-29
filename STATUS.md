@@ -57,6 +57,18 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
+For RET-14, the [combined-state fixture](tests/test_combined_evidence_state.py)
+checks four short authored documents through the installed native reader and
+real stdio MCP: intact stale evidence, a usable pending proposal, opposing
+accepted statements, copied text under another source and null publisher dates.
+Exact evidence/citation IDs and existing public states remain distinct; pending
+material stays out of briefing items and diversity remains `not_assessed`.
+The [dated receipt](docs/testing/combined-evidence-state-2026-12-29.md) binds the
+application wheel, test bytes and four passing native tests on Python 3.12.14,
+PostgreSQL 18.7 and pgvector 1.0.0. Authored proposals do not establish model
+understanding, source independence or full E11 acceptance. No document freshness
+field, contradiction detector or new authority was added.
+
 For ACQ-20, the [feed-region tests](tests/test_feed_regions.py) exercise the real
 sanitizer and isolated child: matched/nested exclusion, crossed/unclosed recovery,
 self-closed tags, comments/attributes, literal references, field fallback and

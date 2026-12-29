@@ -301,6 +301,17 @@ from MCP/products. Old source evidence and review history remain retained.
 No outbound publication is enabled. Full topic selection, MMR/family independence,
 semantic entailment evaluation and context retention remain open.
 
+The [bounded combined-state receipt](testing/combined-evidence-state-2026-12-29.md)
+uses authored proposals to check these existing states through a native reader
+and real MCP client. An intact stale source can have an accepted assertion;
+its snapshot still reports `review=unreviewed`. A usable pending proposal is
+readable but not a briefing fallback. Opposing accepted statements remain
+separately attributed, and copied text does not establish source independence.
+Publisher time can be null independently of source freshness; correlate
+`list_sources` rather than inferring a document freshness field. This is a
+workflow/projection fixture, not model understanding, contradiction resolution
+or semantic quality. ENR-2, BRF-2/3/6 and INF-4 remain open.
+
 ## Briefing coverage
 
 `briefing show` and `get_briefing` derive `selection_coverage` after verifying

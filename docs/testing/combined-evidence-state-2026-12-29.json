@@ -1,0 +1,294 @@
+{
+  "application_source": "8941965d9af4ccd26644694dd997c0a49af9983b",
+  "application_tree": "8f077977cab5558f97dc6c9cc5bfd9732887bd11",
+  "backlog": "RET-14",
+  "boundaries": {
+    "counts": "Three cited source IDs and two normalized text hashes still report diversity=not_assessed.",
+    "freshness": "Existing source_status timestamps/freshness are correlated separately; no per-document freshness field is introduced.",
+    "ids": "Existing assertion and quotation-context label-binding IDs are checked; they are not resolved entities or factual verification.",
+    "proposals": "Existing FixtureGenerator supplies authored workflow proposals only; no model understanding, contradiction detection or semantic-quality claim.",
+    "receipt": "Only the bounded synthetic oracle property is published; raw JUnit/environment/private command logs remain outside the repository.",
+    "review": "Acceptance used the separate native reviewer fixture credential."
+  },
+  "checked_independent_oracles": {
+    "actual_model_or_provider_calls": 0,
+    "actual_stdio_tool_calls": [
+      "get_document",
+      "get_evidence",
+      "get_document",
+      "get_evidence",
+      "get_document",
+      "get_evidence",
+      "get_document",
+      "get_evidence",
+      "list_sources",
+      "list_assertions",
+      "search_documents",
+      "get_briefing",
+      "get_briefing"
+    ],
+    "assertions": [
+      {
+        "assertion_id": "0057d7dfb96097e4482af1d5145a9bbd3aa6878042829b8672f386a8b9b5b35d",
+        "document_id": "32d40120c086e2ea51911a91df40166dbe6471ee147405d952f2b72014ec8018",
+        "end_offset": 23,
+        "object": "availability",
+        "object_label_binding_id": "875fe6e6f3e27ab1d918453d7c95473276f42c6306793d982e536af7c9873d5c",
+        "polarity": "negated",
+        "predicate": "affects",
+        "quote": "Storage is unavailable.",
+        "review_state": "accept",
+        "start_offset": 0,
+        "statement": "Storage is unavailable.",
+        "subject": "Storage",
+        "subject_label_binding_id": "49e4656f7db1ea77396eac1a368edac3fdd0a833eefa381e2dd7c2a424f9955c"
+      },
+      {
+        "assertion_id": "266f9e88fb0e534d479f45e190d14c30ee96244230b4248302588fefbb82b178",
+        "document_id": "d367ee02c7114ead06b7121715c8b03af61f23412c9dee1da091a433287f0b2c",
+        "end_offset": 23,
+        "object": "availability",
+        "object_label_binding_id": "0b85ea634795babd9e6f4236e7b6b1ca8367c5bfd943805fe45abe0e6bc6e1c2",
+        "polarity": "negated",
+        "predicate": "affects",
+        "quote": "Storage is unavailable.",
+        "review_state": "accept",
+        "start_offset": 0,
+        "statement": "Storage is unavailable.",
+        "subject": "Storage",
+        "subject_label_binding_id": "86f1fc58301a6f76ff53b15c2e79e2fc276d6b341fc8882e39d15fe67adb15b1"
+      },
+      {
+        "assertion_id": "e1510092f3ab7e9d6ca58ae61df3808ee23f2cdaf31ea0512f2b438e282abc2e",
+        "document_id": "1dacdb88cadb0c714a9a0d7c8d1d7c2dd504e0e8be9e04416ef9db6778d50fde",
+        "end_offset": 21,
+        "object": "availability",
+        "object_label_binding_id": "3691ab4c2fb7ad24401f11fd75feacc854a8bb47d5087373851e599c63bf9638",
+        "polarity": "asserted",
+        "predicate": "affects",
+        "quote": "Storage is available.",
+        "review_state": "accept",
+        "start_offset": 0,
+        "statement": "Storage is available.",
+        "subject": "Storage",
+        "subject_label_binding_id": "fadf0d5bbaf26a4f5185a65e9577b23ca4fd3d8d24779429a756bce5d8039637"
+      },
+      {
+        "assertion_id": "f15581859c518790121cf24a7a1aff5f37b8b968e7b41673c859d423cf6c7b97",
+        "document_id": "9c2ac46fc83703e1e74015aab710f2ff221d4180af54646f6b9aa70bd3d8ce9f",
+        "end_offset": 20,
+        "object": "availability",
+        "object_label_binding_id": "aa55933057d68c71e58a34451881f4cb73b629d58549bf6c54866ebf747570cf",
+        "polarity": "uncertain",
+        "predicate": "affects",
+        "quote": "Storage may recover.",
+        "review_state": "pending",
+        "start_offset": 0,
+        "statement": "Storage may recover.",
+        "subject": "Storage",
+        "subject_label_binding_id": "0752ea582488faf611d1ce083ab7c8e172a8134d9053bf0c29e1b3c345cdbf65"
+      }
+    ],
+    "combined_briefing": {
+      "briefing_id": "a3ea877481d5a9308d1bab92fb9ce13e7494594d6190e24f232ef2cf0406b9a2",
+      "corpus_cutoff": "2026-12-29T19:17:18.985849+00:00",
+      "degraded": false,
+      "diversity": "not_assessed",
+      "items": [
+        {
+          "assertion_id": "0057d7dfb96097e4482af1d5145a9bbd3aa6878042829b8672f386a8b9b5b35d",
+          "document_id": "32d40120c086e2ea51911a91df40166dbe6471ee147405d952f2b72014ec8018",
+          "end_offset": 23,
+          "polarity": "negated",
+          "quote": "Storage is unavailable.",
+          "review": "accepted",
+          "snapshot_id": "494c3888a4604c007ea065715754114d5de0ab755d77ec69f5e92ce6cc9900da",
+          "source_id": "ret14-stale",
+          "start_offset": 0,
+          "statement": "Storage is unavailable."
+        },
+        {
+          "assertion_id": "266f9e88fb0e534d479f45e190d14c30ee96244230b4248302588fefbb82b178",
+          "document_id": "d367ee02c7114ead06b7121715c8b03af61f23412c9dee1da091a433287f0b2c",
+          "end_offset": 23,
+          "polarity": "negated",
+          "quote": "Storage is unavailable.",
+          "review": "accepted",
+          "snapshot_id": "ac0db0601bceff27e3bcc0a535ed60ba60810fce9fefb6dd1b46bcbd062c638b",
+          "source_id": "ret14-copy",
+          "start_offset": 0,
+          "statement": "Storage is unavailable."
+        },
+        {
+          "assertion_id": "e1510092f3ab7e9d6ca58ae61df3808ee23f2cdaf31ea0512f2b438e282abc2e",
+          "document_id": "1dacdb88cadb0c714a9a0d7c8d1d7c2dd504e0e8be9e04416ef9db6778d50fde",
+          "end_offset": 21,
+          "polarity": "asserted",
+          "quote": "Storage is available.",
+          "review": "accepted",
+          "snapshot_id": "27754c87e63cdc5732fc870e2cc0aa09f8af645a838cfc934da647d4804a07d0",
+          "source_id": "ret14-opposing",
+          "start_offset": 0,
+          "statement": "Storage is available."
+        }
+      ],
+      "kind": "reviewed_assertion_digest",
+      "omission_reason": null,
+      "schema_version": 1,
+      "selected_documents": [
+        "1dacdb88cadb0c714a9a0d7c8d1d7c2dd504e0e8be9e04416ef9db6778d50fde",
+        "32d40120c086e2ea51911a91df40166dbe6471ee147405d952f2b72014ec8018",
+        "9c2ac46fc83703e1e74015aab710f2ff221d4180af54646f6b9aa70bd3d8ce9f",
+        "d367ee02c7114ead06b7121715c8b03af61f23412c9dee1da091a433287f0b2c"
+      ],
+      "selection_coverage": {
+        "assertions": 3,
+        "cited_documents": 3,
+        "distinct_source_ids": 3,
+        "distinct_texts": 2,
+        "selected_documents": 4,
+        "uncited_documents": 1
+      }
+    },
+    "documents": {
+      "copy": {
+        "document_id": "d367ee02c7114ead06b7121715c8b03af61f23412c9dee1da091a433287f0b2c",
+        "published_at": null,
+        "raw_sha256": "439bb5226b1f86d019b3ce6ec05649ff996f86730130b1389bec1398fd8c00aa",
+        "snapshot_id": "ac0db0601bceff27e3bcc0a535ed60ba60810fce9fefb6dd1b46bcbd062c638b",
+        "source_id": "ret14-copy",
+        "text": "Storage is unavailable.",
+        "text_sha256": "22236ec18d7bf1ba9af9b583bdca1fbd899a198d354ef63244bf99b65af85018",
+        "title": "Copied report"
+      },
+      "opposing": {
+        "document_id": "1dacdb88cadb0c714a9a0d7c8d1d7c2dd504e0e8be9e04416ef9db6778d50fde",
+        "published_at": null,
+        "raw_sha256": "6bd1b9789449a99293a5253d69cf4759e259b8887a2ecf20421af272c2b22c58",
+        "snapshot_id": "27754c87e63cdc5732fc870e2cc0aa09f8af645a838cfc934da647d4804a07d0",
+        "source_id": "ret14-opposing",
+        "text": "Storage is available.",
+        "text_sha256": "c7d777d5707607d903e923baed69934e9af927302aa1161319277ebadac2c27c",
+        "title": "Opposing report"
+      },
+      "pending": {
+        "document_id": "9c2ac46fc83703e1e74015aab710f2ff221d4180af54646f6b9aa70bd3d8ce9f",
+        "published_at": null,
+        "raw_sha256": "b621b430df43389bd815d52f3ad4283cd64da47c06846a968217ee240fb2fd70",
+        "snapshot_id": "604b72b9126f964f3225b1dc883a890f7b9a1268dcaeaaa1e566641d24b8c017",
+        "source_id": "ret14-opposing",
+        "text": "Storage may recover.",
+        "text_sha256": "c2e111418506bc0e7e208ced61ae87bcea7dfa2295b666650ac56967c94f040c",
+        "title": "Pending report"
+      },
+      "stale": {
+        "document_id": "32d40120c086e2ea51911a91df40166dbe6471ee147405d952f2b72014ec8018",
+        "published_at": "2025-01-01T00:00:00Z",
+        "raw_sha256": "5ae21aa962f88557666db9faf617fe67309e66b2a53d9826cdf3393a82772883",
+        "snapshot_id": "494c3888a4604c007ea065715754114d5de0ab755d77ec69f5e92ce6cc9900da",
+        "source_id": "ret14-stale",
+        "text": "Storage is unavailable.",
+        "text_sha256": "22236ec18d7bf1ba9af9b583bdca1fbd899a198d354ef63244bf99b65af85018",
+        "title": "Stale report"
+      }
+    },
+    "pending_only_briefing": {
+      "briefing_id": "aaf794bd3ed8203de4add2ef9f3fcdc01882db6e69b1a57485d6a900d05005bc",
+      "corpus_cutoff": "2026-12-29T19:17:19.013558+00:00",
+      "degraded": true,
+      "diversity": "not_assessed",
+      "items": [],
+      "kind": "reviewed_assertion_digest",
+      "omission_reason": "no_reviewed_assertions",
+      "schema_version": 1,
+      "selected_documents": [
+        "9c2ac46fc83703e1e74015aab710f2ff221d4180af54646f6b9aa70bd3d8ce9f"
+      ],
+      "selection_coverage": {
+        "assertions": 0,
+        "cited_documents": 0,
+        "distinct_source_ids": 0,
+        "distinct_texts": 0,
+        "selected_documents": 1,
+        "uncited_documents": 1
+      }
+    },
+    "scope": "Authored workflow state/attribution, not model semantic quality",
+    "source_status": [
+      {
+        "enabled": true,
+        "freshness": "unknown",
+        "last_attempt": null,
+        "last_error": null,
+        "last_success": null,
+        "source_id": "ret14-copy"
+      },
+      {
+        "enabled": true,
+        "freshness": "fresh",
+        "last_attempt": "2026-12-29T19:17:08.869003Z",
+        "last_error": null,
+        "last_success": "2026-12-29T19:17:08.869003Z",
+        "source_id": "ret14-opposing"
+      },
+      {
+        "enabled": true,
+        "freshness": "stale",
+        "last_attempt": "2026-12-29T19:16:18.869003Z",
+        "last_error": null,
+        "last_success": "2026-12-27T19:17:18.869003Z",
+        "source_id": "ret14-stale"
+      }
+    ]
+  },
+  "date": "2026-12-29",
+  "deployment_authorized": false,
+  "full_E11_status": "NOT RUN",
+  "installed_artifact": {
+    "application_bytes_match_named_source": true,
+    "exact_locked_distribution_count": 103,
+    "sha256": "51ce8240d7007faf88ecedd56aee08e21862dd1dd215bcfce41a56900488159a",
+    "uv_lock_sha256": "de380613422259264c68156511ed95bd4338b101ce4b793e5e9e43177bc2a40d",
+    "wheel": "osint_workbench-0.1.0.dev1-py3-none-any.whl"
+  },
+  "profile": {
+    "core": 17,
+    "interfaces": [
+      "native reader",
+      "actual isolated stdio MCP client/server"
+    ],
+    "pgvector": "1.0.0",
+    "postgresql": "18.7",
+    "python": "3.12.14",
+    "retrieval": 6
+  },
+  "receipt_version": 1,
+  "remaining_work": [
+    "ENR-2",
+    "BRF-2",
+    "BRF-3",
+    "BRF-6",
+    "INF-4",
+    "required hosted LTS/full acceptance and operational profiles"
+  ],
+  "result": "bounded_combined_state_pass",
+  "suite": {
+    "cases": [
+      "test_combined_public_states_and_opposing_attribution",
+      "test_proposals_review_cited_product_rejection_and_source_updates",
+      "test_identical_reports_do_not_count_as_distinct_evidence_texts",
+      "test_cited_product_over_real_mcp_stdio"
+    ],
+    "failed": 0,
+    "passed": 4,
+    "seconds": 7.65,
+    "skipped": 0,
+    "warnings": 0
+  },
+  "test_input": {
+    "base_revision": "8941965d9af4ccd26644694dd997c0a49af9983b",
+    "path": "tests/test_combined_evidence_state.py",
+    "qualification": "New test input identified by its exact bytes; installed application bytes remain at the named base.",
+    "sha256": "ef67659a9a60e94df458878a471001938e7cf3a6521d7a4dcff39fd2c6c628cc"
+  }
+}
