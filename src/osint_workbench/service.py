@@ -45,6 +45,32 @@ class ReadService:
 
             self.index = VectorIndex(db, encoder)
 
+    def require_evidence_ready(self):
+        """Check one ordered visible pair, or only the directory with no visible rows.
+
+        This is stdio startup readiness, not corpus identity or completeness.
+        Keep database admission before filesystem admission and retain per-read checks.
+        """
+        try:
+            with self.db.connect() as conn:
+                self.db.validate_reader(connection=conn)
+                row = conn.execute(
+                    "SELECT raw_sha256,text_sha256 FROM ow.visible_snapshots "
+                    "ORDER BY snapshot_id LIMIT 1"
+                ).fetchone()
+                if row is not None:
+                    self.store.require_any_set(((row["raw_sha256"], row["text_sha256"]),))
+                else:
+                    try:
+                        with self.store.admission():
+                            pass
+                    except OSError:
+                        raise WorkbenchError("EVIDENCE_UNAVAILABLE") from None
+        except WorkbenchError:
+            raise
+        except Exception:
+            raise WorkbenchError("BACKEND_UNAVAILABLE") from None
+
     def search(
         self,
         query: str,

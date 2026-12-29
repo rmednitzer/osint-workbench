@@ -3,13 +3,16 @@ import json
 import os
 import threading
 import time
+from datetime import UTC, datetime
 from typing import Annotated, Literal, Required, TypedDict
 
 from mcp import types
 from mcp.server import Server, ServerRequestContext
 from mcp.server.stdio import stdio_server
+from mcp.shared.exceptions import MCPError
 from pydantic import Field, TypeAdapter, ValidationError, with_config
 
+from . import __version__
 from .contracts import Digest, Identifier
 from .errors import WorkbenchError
 from .service import ReadService
@@ -185,8 +188,23 @@ TOOLS = {
 }
 
 
+def _json_default(value):
+    if isinstance(value, datetime):
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("naive backend timestamp")
+        return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
+    return str(value)
+
+
 def _encoded(value):
-    return json.dumps(value, default=str, ensure_ascii=False)
+    return json.dumps(value, default=_json_default, ensure_ascii=False)
+
+
+def _tool_error(code):
+    return types.CallToolResult(
+        is_error=True,
+        content=[types.TextContent(type="text", text=json.dumps({"error": code}))],
+    )
 
 
 def _page(
@@ -413,9 +431,15 @@ def make_server(service: ReadService) -> Server:
     ) -> types.CallToolResult:
         try:
             admission.check_rate()
-            name, arguments = params.name, params.arguments if params.arguments is not None else {}
-            if name not in adapters:
-                raise WorkbenchError("UNKNOWN_TOOL")
+        except WorkbenchError as exc:
+            return _tool_error(exc.code)
+        except Exception:
+            return _tool_error("BACKEND_UNAVAILABLE")
+        name, arguments = params.name, params.arguments if params.arguments is not None else {}
+        if name not in adapters:
+            # Only this locally generated fixed error crosses the protocol boundary.
+            raise MCPError(types.INVALID_PARAMS, "Unknown tool")
+        try:
             try:
                 selectors = adapters[name].validate_python(arguments)
             except ValidationError:
@@ -427,12 +451,11 @@ def make_server(service: ReadService) -> Server:
         except Exception:
             # Do not expose database/OS/validation exception values to clients.
             code = "BACKEND_UNAVAILABLE"
-        return types.CallToolResult(
-            is_error=True,
-            content=[types.TextContent(type="text", text=json.dumps({"error": code}))],
-        )
+        return _tool_error(code)
 
-    server = Server("osint-workbench", on_list_tools=list_tools, on_call_tool=call_tool)
+    server = Server(
+        "osint-workbench", version=__version__, on_list_tools=list_tools, on_call_tool=call_tool
+    )
     # The SDK's documented opt-out uses this provisional class. Do not adopt
     # ambient global tracing/exporters when the workbench is embedded elsewhere.
     try:
@@ -448,5 +471,6 @@ def make_server(service: ReadService) -> Server:
 
 async def serve(service: ReadService):
     server = make_server(service)
+    service.require_evidence_ready()
     async with stdio_server() as (reader, writer):
         await server.run(reader, writer, server.create_initialization_options())

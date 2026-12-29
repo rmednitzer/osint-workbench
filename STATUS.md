@@ -14,7 +14,7 @@ governs which question. Requirements, proposed ADRs and the
 ## Current contracts
 
 Core schema **17**, retrieval profile **5**, checkpoint format **3**.
-The programme contains 86 ADRs, 58 requirements and 51 full acceptance scenarios.
+The programme contains 87 ADRs, 58 requirements and 51 full acceptance scenarios.
 
 - Python: the package accepts `>=3.12,<3.15`. Required tests run on Ubuntu 24.04
   with Python 3.12 and on Ubuntu 26.04 with Python 3.14. See
@@ -56,6 +56,18 @@ its exactly selected generator identity. A `document.chunked` row records commit
 chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
+
+For MCP-3, [real stdio tests](tests/test_mcp_protocol.py) check the package version
+and fixed unknown-tool JSON-RPC error in current and legacy modes, with private
+backend SDK errors withheld. [Serialization tests](tests/test_mcp_serialization.py)
+check typed UTC RFC 3339 datetimes without changing content strings or UUIDs.
+[Startup tests](tests/test_mcp_startup.py) exercise the actual CLI against a
+reader login, missing and inappropriate roots, corrupt selected evidence and an
+empty visible corpus. They also show that a partial store containing the selected
+pair can pass while another read fails. This establishes only
+[bounded readiness](docs/adr/0087-mcp-startup-evidence.md), not corpus identity,
+completeness, a whole-startup deadline or whole-call cancellation. MCP-8 and the
+remaining E07/E08 acceptance scope stay open.
 
 For VUL-1, the [v2 advisory tests](tests/test_advisory_v2.py) exercise the explicit
 [offline v2 API](docs/advisory-records.md#explicit-version-2-envelope), namespaced
