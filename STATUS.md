@@ -57,6 +57,19 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
+For INF-3, source preparation, the native test identity and CI build now select
+llama.cpp v1.2.0/b13368 at `7b923e60`. The [dated advisory and build review](docs/testing/native-fixture-security-2026-12-29.md)
+records contained fixes for twelve advisories, seven unknown general CNA ranges, two
+RPC advisories still in range but excluded by `GGML_RPC=OFF`, and no established
+fixed build for CVE-2026-116467. The local source qualification passed 125 targeted
+native tests without skips on Python 3.12.14, PostgreSQL 18.7 and pgvector 1.0.0.
+It binds the source archive, build controls and eight ELF hashes; the tarball's
+embedded version is not source attestation. Both old and new pins ignore the
+obsolete CURL setting. Plain HTTP remains compiled; TLS/UI/RPC disablement and
+the unchanged `PATH`-only synthetic-model test invocation are not an egress
+sandbox or a model/operational adoption decision. Required installed LTS evidence
+and actual deployment qualification remain separate.
+
 For OPS-3, the [diagnostic tests](tests/test_diagnostics.py) exercise the ordinary
 CLI's exit status and sanitized version fields at the PostgreSQL 18.7 and pgvector
 0.8.2 boundaries, unsupported PostgreSQL majors and invalid catalogue values.

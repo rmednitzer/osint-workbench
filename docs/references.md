@@ -58,15 +58,16 @@ Exact retrieval is the current oracle; filtered ANN acceptance remains open.
 
 ## S8
 
-llama.cpp [server documentation at the tested native-source revision](https://github.com/ggml-org/llama.cpp/blob/620d2225cc436ab0b001e3200e590e3b286ef9ab/tools/server/README.md).
+llama.cpp [server documentation at the tested native-source revision](https://github.com/ggml-org/llama.cpp/blob/7b923e60af99239b876f33c192b736623ab573cf/tools/server/README.md).
 The preparation script also verifies the source archive digest. This is not a
 claim of compatibility with arbitrary future server versions. The
 [preparation script](../scripts/prepare_native.py) and
-[ADR-0039](adr/0039-mcp-v2-dependency-refresh.md) identify the selected fixture
-source, v0.7.0 (tag b11669). Upstream has released later versions. As of
-2026-12-24 published advisories include this revision in their affected ranges,
-for example CVE-2026-133710 (GGUF loader) and CVE-2026-137057 (grammar parser).
-Treat it as a synthetic test fixture, not a recommended production build. Earlier
+[ADR-0039 successor note](adr/0039-mcp-v2-dependency-refresh.md#native-fixture-successor-2026-12-29)
+identify the selected fixture source, v1.2.0/b13368 at `7b923e60`.
+The [advisory and build review](testing/native-fixture-security-2026-12-29.md)
+distinguishes contained upstream fixes, unknown general ranges, two residual
+RPC advisories mitigated by disabling RPC, and the unresolved Mirostat case.
+Treat this as a synthetic test fixture, not a recommended production build. Earlier
 receipts retain their earlier native revisions and must not inherit the current
 source identity.
 

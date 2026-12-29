@@ -41,25 +41,36 @@ client or administrator from reconfiguring the trusted server during a request.
 
 ### Server version and options
 
-The revision that CI builds (tag b11669) is a test fixture. Do not treat it as a
-recommended production build: it is in range for published llama.cpp
-vulnerabilities. As checked on 2026-12-24:
+CI builds the source fixture v1.2.0/b13368, exact commit
+`7b923e60af99239b876f33c192b736623ab573cf`. This is a synthetic test dependency,
+not a recommended production build. The [dated advisory review](testing/native-fixture-security-2026-12-29.md)
+records twelve CVEs whose referenced fix commits are contained in that source,
+including seven CNA records whose general affected/fixed ranges remain unknown.
+Do not infer universal safety from a release number or a passing fixture.
 
-- Use build b12604 or later. That covers CVE-2026-116096, CVE-2026-126974,
-  CVE-2026-126975, CVE-2026-131828, CVE-2026-131834 to CVE-2026-131837,
-  CVE-2026-133710, CVE-2026-134540, CVE-2026-137057 and CVE-2026-138092.
-- No fixed build is established for CVE-2026-116467 (Mirostat sampler).
-- Do not build or enable the RPC backend (`GGML_RPC` is off by default) and run
-  no RPC server. CVE-2026-155920 and CVE-2026-158483 affect builds up to b13656,
-  above this floor.
+- No fixed build is established for CVE-2026-116467 (Mirostat sampler). The
+  fixture does not select Mirostat; this is not proof of an upstream fix.
+- Do not build or enable the RPC backend and run no RPC server.
+  CVE-2026-155920 and CVE-2026-158483 include this source revision in their
+  affected ranges. CI explicitly sets `GGML_RPC=OFF`; that mitigation does not
+  fix an RPC-enabled build.
 - Load only GGUF files you trust. Do not load multimodal projectors and do not
   set `--sleep-idle-seconds`.
 
-Follow upstream advisories and check newer ones before you adopt a build.
-Repository tests exercise only the CI revision, so qualify the native contract
-against the build you choose. The floor also applies to a llama.cpp server used through the
-[local API profile](local-inference-api.md). The application checks the binary
-digest you declare, not its version.
+The fixture also disables native host tuning, OpenMP, TLS, UI building and
+prebuilt UI downloads. Both old and new pins ignore `LLAMA_CURL`; plain HTTP
+client code remains compiled through bundled cpp-httplib even with
+`LLAMA_OPENSSL=OFF`. These flags do not enforce an egress sandbox. This pin
+adds proxy-environment handling and direct fallback for malformed proxies. Tests
+pass only local synthetic GGUF paths and Unix-socket options, with a `PATH`-only
+server environment and no model URL or provider.
+
+Follow upstream advisories and check newer ones before adopting a build.
+Repository tests exercise only the CI revision, so qualify the native contract,
+feature set and advisory disposition against the exact build you choose. This
+also applies to a llama.cpp server used through the [local API profile](local-inference-api.md).
+The application checks the binary digest you declare, not its version. A source
+archive has no Git history; its embedded version text is not source attestation.
 
 ### Request and reservation handling
 
@@ -386,7 +397,7 @@ still need independent held-out evaluation.
 ## Verification boundary and recovery
 
 The optional native test dependency is prepared explicitly from a fixed source commit
-and archive digest. CI disables UI fetching/building, cloud download support and GPU
+and archive digest. CI disables UI fetching/building, TLS, RPC and GPU
 use, then builds the native CPU server. Tests generate a tiny constant-weight GGUF;
 no pretrained weights are downloaded. Actual constrained generation checks execution,
 not language understanding. Recording Unix-socket fixtures cover malformed/truncated
@@ -407,4 +418,4 @@ ownership and remote MCP remain open. The bounded governed cloud adapter and set
 are implemented separately; native vendor adapters, streaming, batches and live-provider
 acceptance remain open in [cloud routes](cloud-routes.md).
 
-Native API reference: [llama.cpp server](https://github.com/ggml-org/llama.cpp/blob/620d2225cc436ab0b001e3200e590e3b286ef9ab/tools/server/README.md).
+Native API reference: [llama.cpp server](https://github.com/ggml-org/llama.cpp/blob/7b923e60af99239b876f33c192b736623ab573cf/tools/server/README.md).

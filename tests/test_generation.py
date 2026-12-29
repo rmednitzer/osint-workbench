@@ -19,7 +19,7 @@ from osint_workbench.local_generation import GeneratorManifest, LocalGenerator, 
 from tests.native_model import make_model
 
 pytestmark = pytest.mark.integration
-REVISION = "620d2225cc436ab0b001e3200e590e3b286ef9ab"
+REVISION = "7b923e60af99239b876f33c192b736623ab573cf"
 SCHEMA = {
     "type": "object",
     "properties": {"answer": {"type": "string", "enum": ["verified"]}},

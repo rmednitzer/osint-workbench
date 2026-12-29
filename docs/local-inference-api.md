@@ -29,6 +29,8 @@ Qualify the exact server/model combination. Ollama and vLLM document compatible
 structured-output fields, but authored HTTP fixtures and the pinned native chat
 test do not establish acceptance of every vendor version or pretrained model.
 No model is fetched, pulled or started by configuring this profile.
+For llama.cpp, retain the native profile's [version, feature and advisory checks](local-intelligence.md#server-version-and-options);
+the synthetic test pin is not an operational adoption decision.
 
 ## Private manifest
 

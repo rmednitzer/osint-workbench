@@ -7,8 +7,8 @@ import tarfile
 import urllib.request
 from pathlib import Path
 
-REVISION = "620d2225cc436ab0b001e3200e590e3b286ef9ab"
-ARCHIVE_SHA256 = "1d4a987d9bd048f6e93107e838026438df70fbde237fc0c69c63d600512b4bd9"
+REVISION = "7b923e60af99239b876f33c192b736623ab573cf"
+ARCHIVE_SHA256 = "f9de435f3b356d0be32198a3db551c100dcf2f6a4c85afb9c0f69a986a422fc0"
 URL = "https://codeload.github.com/ggml-org/llama.cpp/tar.gz/" + REVISION
 
 

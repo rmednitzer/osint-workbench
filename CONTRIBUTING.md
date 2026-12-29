@@ -112,6 +112,14 @@ there. This separate preparation requires network access; package imports and te
 do not fetch it implicitly. Reuse a verified owned build by setting
 `OW_TEST_LLAMA_BIN` to its `llama-server` executable.
 
+The current pin and [dated advisory review](docs/testing/native-fixture-security-2026-12-29.md)
+are a synthetic fixture qualification, not a production recommendation. Retain the
+explicit RPC/OpenMP/TLS/UI/prebuilt-UI disablement. `LLAMA_CURL` is obsolete in both
+pins; bundled plain HTTP support remains, so the build flags are not an egress
+sandbox. Use only locally generated fixture weights and the test-selected local
+socket; no model URL, pretrained download or provider is part of this gate. The
+test server's minimal `PATH`-only environment also omits upstream proxy settings.
+
 Set `OW_TEST_ADMIN_DSN` to an isolated disposable database named `ow_test`; the
 fixtures refuse any other name. The administrator must be able to create/drop the
 randomly named `ow_test_restore_` databases owned by the recovery harness. Never use

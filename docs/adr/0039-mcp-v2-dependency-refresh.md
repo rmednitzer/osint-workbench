@@ -92,3 +92,21 @@ Primary references: [SDK migration](https://py.sdk.modelcontextprotocol.io/whats
 three-profile merge/signing requirement with two native LTS profiles and separate
 optional interpreter diagnostics. Earlier runtime fixes and source-bound evidence
 remain valid for their named revisions. Package bounds remain `>=3.12,<3.15`.
+
+## Native fixture successor (2026-12-29)
+
+INF-3 replaces the historical v0.7.0/b11669 native test pin with v1.2.0/b13368,
+commit `7b923e60af99239b876f33c192b736623ab573cf`, and its independently hashed
+source archive. Source preparation, the test manifest revision and the installed
+profile's build path move together. The [dated advisory and qualification review](../testing/native-fixture-security-2026-12-29.md)
+separates contained fixes from unknown CNA ranges, disabled-RPC mitigation and
+the unresolved Mirostat advisory. There is no upstream signature claim.
+
+The CPU test build keeps OpenMP, TLS and both UI paths off, and explicitly turns
+RPC off. Both pins ignore the obsolete CURL setting; bundled plain HTTP remains
+compiled. The new source also changes proxy-environment handling; the existing
+`PATH`-only fixture environment remains. Local synthetic model/Unix-socket
+invocations do not authorize provider access or establish a network sandbox.
+No model or operational server is adopted. Revert all three coupled
+references/build controls together and requalify rather than assigning new
+results to historical receipts.
