@@ -126,9 +126,11 @@ It claims and sends nothing, so queued jobs stay as they are.
    `osint-workbench enrich reconcile --manifest /private/generator.json`. It
    needs no database credential. It returns `idle` when the slot is idle and any
    receipt it owns has been cleared, and `INFERENCE_STILL_RUNNING` while the slot
-   is busy. A stopped server currently surfaces as
-   `INVALID_CONFIGURATION_OR_INPUT` (no socket) or `BACKEND_UNAVAILABLE` (nothing
-   listening). The receipt then stays.
+   is busy. A missing socket or dead listener reports `INFERENCE_UNAVAILABLE`;
+   this establishes neither idle state nor termination, so the exact receipt
+   stays in place. Socket safety, peer/manifest ownership, marker custody and
+   prior-process refusals keep their distinct codes. Restore the configured
+   server and retry reconciliation; do not delete the receipt to bypass it.
 3. Find the job of the request. A native receipt's `operation_id` is not a job ID, so
    list the jobs of this generator as the writer login. The kind is
    `document.enrich/` followed by the `generator_id` that step 2 printed. The list also

@@ -359,23 +359,28 @@ class LocalGenerator:
             raise WorkbenchError("INFERENCE_UNAVAILABLE") from None
 
     def reconcile(self):
-        with admission(allow_uncertain=True) as held, self._pool() as pool:
-            self._probe(pool)
-            slots = self._request(pool, "/slots")
-            if (
-                not isinstance(slots, list)
-                or len(slots) != 1
-                or slots[0].get("is_processing") is not False
-            ):
-                raise WorkbenchError("INFERENCE_STILL_RUNNING")
-            marker = held.read_marker()
-            if marker is not None:
-                receipt = marker.value
+        try:
+            with admission(allow_uncertain=True) as held, self._pool() as pool:
+                self._probe(pool)
+                slots = self._request(pool, "/slots")
                 if (
-                    receipt.get("format") is not None
-                    or receipt["generator_id"] != self.manifest.identity()
+                    not isinstance(slots, list)
+                    or len(slots) != 1
+                    or slots[0].get("is_processing") is not False
                 ):
-                    raise WorkbenchError("INFERENCE_OWNER_MISMATCH")
-                _check_prior_process(receipt["pid"], receipt["start"], self._peer.get("pid"))
-                held.remove_marker(marker)
-            return {"status": "idle", "generator_id": self.manifest.identity()}
+                    raise WorkbenchError("INFERENCE_STILL_RUNNING")
+                marker = held.read_marker()
+                if marker is not None:
+                    receipt = marker.value
+                    if (
+                        receipt.get("format") is not None
+                        or receipt["generator_id"] != self.manifest.identity()
+                    ):
+                        raise WorkbenchError("INFERENCE_OWNER_MISMATCH")
+                    _check_prior_process(receipt["pid"], receipt["start"], self._peer.get("pid"))
+                    held.remove_marker(marker)
+                return {"status": "idle", "generator_id": self.manifest.identity()}
+        except (OSError, httpcore.NetworkError):
+            # An unavailable connection establishes neither idle state nor termination.
+            # Keep typed safety/ownership refusals and the uncertain receipt intact.
+            raise WorkbenchError("INFERENCE_UNAVAILABLE") from None

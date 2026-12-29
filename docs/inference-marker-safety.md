@@ -79,6 +79,12 @@ reservation. The verified current native peer reporting idle remains supported.
 Database job attempts, cancellation and result-acceptance fencing remain separate
 requirements; clearing a marker grants no database mutation authority.
 
+A missing native socket or dead listener during reconciliation reports
+`INFERENCE_UNAVAILABLE` and retains the exact uncertain receipt. Failure to reach
+the server cannot establish idle state or termination. Admission is released for
+a later operator retry; socket safety, ownership, marker custody and prior-process
+refusals remain distinct. There is no reconnect, fallback or automatic clearing.
+
 ## Limits and recovery
 
 Checking identity immediately before unlink is not an atomic defence against a

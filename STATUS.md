@@ -57,6 +57,15 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
+For INF-5, the [native reconciliation CLI tests](tests/test_native_reconcile.py)
+exercise a missing socket and dead Unix listener with a controlled uncertain
+receipt. Both report `INFERENCE_UNAVAILABLE` on stderr, leave stdout empty,
+preserve the exact receipt bytes/inode and release admission for a later retry.
+A regular-file endpoint keeps its distinct `INFERENCE_SOCKET_UNSAFE` refusal.
+Existing marker/wire tests retain busy-slot, ownership, prior-process and receipt
+replacement boundaries. These synthetic checks need no database and authorize no
+automatic receipt removal, reconnect, fallback or operational service change.
+
 For INF-3, source preparation, the native test identity and CI build now select
 llama.cpp v1.2.0/b13368 at `7b923e60`. The [dated advisory and build review](docs/testing/native-fixture-security-2026-12-29.md)
 records contained fixes for twelve advisories, seven unknown general CNA ranges, two
