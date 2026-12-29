@@ -53,11 +53,16 @@ def test_reader_authority_precedes_fixed_schema_projection(monkeypatch, version,
         calls.append("authority")
 
     def execute(query):
-        assert calls == ["authority"]
-        calls.append("schema")
-        return SimpleNamespace(fetchone=lambda: {"version": version, "private": "canary"})
+        if query == "SELECT version FROM ow.schema_status":
+            assert calls == ["authority"]
+            calls.append("schema")
+            return SimpleNamespace(fetchone=lambda: {"version": version, "private": "canary"})
+        assert query == "SELECT extversion FROM pg_extension WHERE extname='vector'"
+        assert calls == ["authority", "schema"]
+        calls.append("versions")
+        return SimpleNamespace(fetchone=lambda: None)
 
-    conn = SimpleNamespace(execute=execute)
+    conn = SimpleNamespace(execute=execute, info=SimpleNamespace(server_version=180007))
     connections = []
 
     def connect():
@@ -71,7 +76,8 @@ def test_reader_authority_precedes_fixed_schema_projection(monkeypatch, version,
         lambda _: SimpleNamespace(validate_reader=validate, connect=connect),
     )
     result = diagnostics.diagnose(check_reader=True)
-    assert result["reader"]["state"] == state and calls == ["authority", "schema"]
+    assert result["reader"]["state"] == state
+    assert calls == ["authority", "schema"] + (["versions"] if state == "compatible" else [])
     assert connections == [conn]
     assert "canary" not in json.dumps(result)
 
@@ -95,6 +101,69 @@ def test_denied_authority_stops_before_schema_and_sanitizes_exception(monkeypatc
     assert result["reader"]["observed_schema_version"] is None
     assert "canary" not in json.dumps(result)
     assert calls == ["authority"]
+
+
+@pytest.mark.parametrize(
+    "postgres,vector,pg_state,vector_state,state",
+    [
+        (180007, None, "compatible", "not_installed", "compatible"),
+        (180007, "0.8.2", "compatible", "compatible", "compatible"),
+        (180008, "1.0.0", "compatible", "compatible", "compatible"),
+        (180006, "0.8.2", "below_minimum", "compatible", "runtime_mismatch"),
+        (180007, "0.8.1", "compatible", "below_minimum", "runtime_mismatch"),
+        (170009, None, "unsupported_major", "not_installed", "runtime_mismatch"),
+        (190000, None, "unsupported_major", "not_installed", "runtime_mismatch"),
+        (90624, None, "unsupported_major", "not_installed", "runtime_mismatch"),
+        (True, None, "invalid_status", "not_installed", "runtime_mismatch"),
+        ("private-canary", None, "invalid_status", "not_installed", "runtime_mismatch"),
+        (180007, "0.8.2+private-canary", "compatible", "invalid_status", "runtime_mismatch"),
+        (180007, "00.8.2", "compatible", "invalid_status", "runtime_mismatch"),
+    ],
+)
+def test_cli_reader_version_policy_and_sanitized_catalogue(
+    monkeypatch, capsys, postgres, vector, pg_state, vector_state, state
+):
+    from osint_workbench.cli import main
+
+    monkeypatch.setenv("OW_READER_DSN", "private-canary")
+    monkeypatch.setattr(sys, "argv", ["osint-workbench", "diagnose", "--check-reader"])
+    calls = []
+
+    def validate(*, connection):
+        assert connection is conn
+        calls.append("authority")
+
+    def execute(query):
+        assert calls and calls[0] == "authority"
+        calls.append(query)
+        if query == "SELECT version FROM ow.schema_status":
+            return SimpleNamespace(fetchone=lambda: {"version": SCHEMA_VERSION})
+        assert query == "SELECT extversion FROM pg_extension WHERE extname='vector'"
+        return SimpleNamespace(fetchone=lambda: None if vector is None else {"extversion": vector})
+
+    conn = SimpleNamespace(execute=execute, info=SimpleNamespace(server_version=postgres))
+    monkeypatch.setattr(
+        diagnostics,
+        "Database",
+        lambda _: SimpleNamespace(validate_reader=validate, connect=lambda: nullcontext(conn)),
+    )
+    if state == "compatible":
+        main()
+    else:
+        with pytest.raises(SystemExit) as error:
+            main()
+        assert error.value.code == 1
+    output = capsys.readouterr()
+    assert output.err == "" and "private-canary" not in output.out
+    reader = json.loads(output.out)["reader"]
+    assert reader["state"] == state
+    assert reader["versions"]["postgresql"]["state"] == pg_state
+    assert reader["versions"]["pgvector"]["state"] == vector_state
+    if pg_state == "invalid_status":
+        assert reader["versions"]["postgresql"]["version"] is None
+    if vector_state == "invalid_status":
+        assert reader["versions"]["pgvector"]["version"] is None
+    assert len(calls) == 3  # Authority, schema and the one read-only catalogue query.
 
 
 def test_explicit_reader_check_fails_when_unconfigured(monkeypatch, capsys):
@@ -126,6 +195,33 @@ def test_native_reader_and_writer_authority(databases, monkeypatch):
     assert diagnostics.diagnose(check_reader=True)["reader"]["state"] == "compatible"
     monkeypatch.setenv("OW_READER_DSN", roles["writer"])
     assert diagnostics.diagnose(check_reader=True)["reader"]["state"] == "unavailable_or_unsafe"
+
+
+@pytest.mark.integration
+def test_installed_reader_diagnosis_reports_actual_server_and_extension_versions(databases):
+    _, reader, roles = databases
+    with reader.connect() as conn:
+        version = conn.info.server_version
+        vector = conn.execute(
+            "SELECT extversion FROM pg_extension WHERE extname='vector'"
+        ).fetchone()
+    assert version // 10000 == 18 and version >= 180007
+    result = subprocess.run(
+        [sys.executable, "-I", "-m", "osint_workbench.cli", "diagnose", "--check-reader"],
+        env={
+            **{k: v for k, v in os.environ.items() if not k.startswith("OW_")},
+            "OW_READER_DSN": roles["reader"],
+        },
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert result.returncode == 0 and result.stderr == ""
+    observed = json.loads(result.stdout)["reader"]
+    assert observed["state"] == "compatible"
+    assert observed["versions"]["postgresql"]["version"] == f"18.{version % 10000}"
+    assert observed["versions"]["pgvector"]["version"] == (vector["extversion"] if vector else None)
+    assert roles["reader"] not in result.stdout
 
 
 def _capacity_fixture(writer, roles, store, encoder):

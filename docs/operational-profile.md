@@ -85,11 +85,19 @@ A runtime match is not an installed-artifact qualification receipt.
 
 Use `osint-workbench diagnose --check-reader` to opt into the existing bounded
 database connection and reader-authority validation, followed by a schema-version
-read on that same caller-owned session. Only `compatible` exits 0; missing
-configuration, unsafe/unavailable
-authority, invalid status and schema mismatch exit 1 with fixed states. This
+read on that same caller-owned session. A compatible schema is then checked
+against the [PostgreSQL and pgvector version policy](runtime-support.md#postgresql-and-pgvector-minimum-versions).
+The format 1 report adds a fixed `reader.versions` block. Each component has a
+bounded observed `version`, its `minimum` and a state; PostgreSQL also identifies
+its `supported_major`. An absent optional pgvector is `not_installed`. Schema or
+authority failure leaves the version fields unchecked.
+
+Only `compatible` exits 0; missing configuration, unsafe/unavailable authority,
+invalid status, schema mismatch and `runtime_mismatch` exit 1 with fixed states. This
 check needs only `OW_READER_DSN`; it does not instantiate models or require an
-evidence root. `compatible` establishes this sampled reader/schema check only.
+evidence root. `compatible` establishes this sampled reader/schema and reported
+version check only. It does not inspect loaded binaries, verify vendor backports
+or enforce these minimums on other application commands.
 It does not test evidence permissions/integrity, active retrieval generation,
 deployment-template drift, model identity/quality, freshness, backup or alerts.
 Use `status`, explicit `health` thresholds and the separate adoption gates for
@@ -98,7 +106,8 @@ or a runtime outside the required profiles; inspect the reported fields.
 
 ### Capacity report
 
-`osint-workbench diagnose --check-capacity` needs `OW_READER_DSN`. It also reads
+`osint-workbench diagnose --check-capacity` needs `OW_READER_DSN` and uses the same
+reader/schema/version gate for database counts. It also reads
 `OW_EVIDENCE_ROOT`, and `OW_EVIDENCE_MAX_BYTES` for the byte budget of the store. Set the
 last one to the value of the producers, or the reported limit is the default. The command
 exits 0 if the reader is compatible, whatever the usage is.
