@@ -303,9 +303,10 @@ def test_restore_rebuilds_the_partial_index_and_keeps_the_refusal_count(
     elif origin == "forged":
         # A core 14 history cannot carry the count that core 15 introduced.
         def forge(payload):
-            for version in ("15", "16", "17"):
-                del payload["migrations"][version]
-            del payload["tables"]["job_acknowledgements"]
+            refused = [row["refused_documents"] for row in payload["tables"]["collection_runs"]]
+            published_pair(payload, 14, 5)
+            for row, count in zip(payload["tables"]["collection_runs"], refused, strict=True):
+                row["refused_documents"] = count
 
         sha = _rewrite(path, forge)
     policy = policy_arguments(roles, path)
@@ -326,3 +327,34 @@ def test_restore_rebuilds_the_partial_index_and_keeps_the_refusal_count(
         assert result["adopted_core_v15"] is (origin == "core-15")
         assert [row[2] for row in runs(target)] == [0 if origin == "core-14" else 1]
         assert_partly_indexed(Database(target["reader"]))
+
+
+@pytest.mark.integration
+def test_format2_core14_profile6_checkpoint_is_refused_before_acceptance(databases, tmp_path):
+    if os.environ.get("OW_TEST_RETRIEVAL") != "1":
+        pytest.skip("native optional retrieval profile unavailable")
+    writer, _, roles = databases
+    store = EvidenceStore(tmp_path / "objects")
+    writer.ingest(_input(), b"synthetic core14/profile6", store)
+    path = tmp_path / "unpublished-pair.owcp"
+    recovery.checkpoint(Database(roles["admin"]), store, path)
+
+    def unpublished(payload):
+        profile6 = payload["migrations"]["retrieval/6"]
+        published_pair(payload, 14, 5)
+        payload["migrations"]["retrieval/6"] = profile6
+
+    sha = _rewrite(path, unpublished)
+    policy = policy_arguments(roles, path)
+    with isolated(roles, retrieval=True) as target:
+        admin, root = Database(target["admin"]), tmp_path / "refused"
+        with pytest.raises(WorkbenchError, match="^RECOVERY_SCHEMA_MISMATCH$"):
+            recovery.restore(admin, path, sha, root, **policy)
+        assert not root.exists()
+        with admin.connect() as conn:
+            assert conn.execute(
+                "SELECT (SELECT count(*) FROM ow.documents) AS documents,"
+                "(SELECT count(*) FROM ow.snapshots) AS snapshots,"
+                "(SELECT count(*) FROM ow.jobs) AS jobs,"
+                "(SELECT revision FROM ow.lifecycle_control) AS revision"
+            ).fetchone() == {"documents": 0, "snapshots": 0, "jobs": 0, "revision": 0}
