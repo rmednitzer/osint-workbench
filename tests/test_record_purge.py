@@ -34,6 +34,7 @@ from osint_workbench.database import SCHEMA_VERSION, Database
 from osint_workbench.errors import WorkbenchError
 from osint_workbench.evidence import EvidenceStore
 from osint_workbench.jobs import Jobs
+from osint_workbench.retrieval_profile import VERSION as RETRIEVAL_VERSION
 from osint_workbench.service import ReadService
 from osint_workbench.text import digest
 from osint_workbench.vector_index import VectorIndex
@@ -1083,7 +1084,7 @@ def test_known_core_checkpoint_adopts_into_current_schema(
         assert conn.execute("SELECT count(*) AS n FROM ow.remote_operations").fetchone()["n"] == 0
         assert (
             conn.execute("SELECT max(version) AS v FROM ow.retrieval_migrations").fetchone()["v"]
-            == 5
+            == RETRIEVAL_VERSION
         )
         # No profile before 4 recorded exclusions; adoption must not invent any.
         assert (
