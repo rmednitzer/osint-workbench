@@ -13,6 +13,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "config" / "systemd"
 MAX_BYTES = 65536
+# The API copy has its own report identifier but shares the feed reference file.
+API_SHARED = "osint-workbench-collect-api.service.d/osint-workbench-collect-shared.conf"
 PROFILES = {
     "collector": ("osint-workbench-collect.service", "osint-workbench-collect.timer"),
     "shared": (
@@ -23,6 +25,7 @@ PROFILES = {
         "osint-workbench-health.timer",
     ),
     "api": ("osint-workbench-collect-api.service", "osint-workbench-collect-api.timer"),
+    "api-shared": (API_SHARED,),
     "api-credential": ("osint-workbench-api-credential.conf",),
     "local-api": (
         "osint-workbench-enrich-local-api.service",
@@ -31,6 +34,7 @@ PROFILES = {
 }
 DROP_INS = {
     "osint-workbench-collect-shared.conf": "osint-workbench-collect.service.d",
+    API_SHARED: "osint-workbench-collect-api.service.d",
     "osint-workbench-api-credential.conf": "osint-workbench-collect-api.service.d",
 }
 
@@ -46,7 +50,9 @@ def read_template(root, name, *, installed):
                     DROP_INS[name], os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory
                 )
                 stack.callback(os.close, directory)
-            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+            fd = os.open(
+                Path(name).name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory
+            )
             with os.fdopen(fd, "rb") as stream:
                 info = os.fstat(stream.fileno())
                 if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:

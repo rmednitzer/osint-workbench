@@ -30,22 +30,27 @@ From a trusted checkout pinned to the deployed release, run:
 ```sh
 python3 scripts/check_deployment_templates.py --profile collector
 python3 scripts/check_deployment_templates.py --profile collector --profile shared
+python3 scripts/check_deployment_templates.py --profile api --profile api-shared
 ```
 
 The checkout tool compares exact bytes at fixed installed template paths beneath
 `/etc/systemd/system`. With `--offline`, it compares the fixed `systemd` directory
 beneath the current working directory instead; invoke the checkout script by its
 absolute path from a trusted staging directory. Select profiles explicitly: `collector`, `shared`, `api`,
-`api-credential` and `local-api`; repeat `--profile` to combine them. The `shared`
+`api-shared`, `api-credential` and `local-api`. Repeat `--profile` to combine them. The `shared`
 profile checks the collector sharing drop-in and worker/health service/timer pairs.
-The `api-credential` profile checks the API credential drop-in. Drop-ins are checked
+The `api-shared` profile checks the sharing drop-in under the API service, without
+requiring feed, worker or health units. The `api-credential` profile checks the API
+credential drop-in. Drop-ins are checked
 under the matching service's `.service.d` directory with their supplied filenames.
 The checker is shipped in the source checkout, not the application wheel.
-It compares the sharing drop-in only under `osint-workbench-collect.service.d/`.
-The copy under `osint-workbench-collect-api.service.d/` is not compared, and the
-`shared` profile reports the feed copy as `missing` on an API-only host.
+Select both `shared` and `api-shared` to compare both installed sharing copies.
+The API copy has the fixed public report identifier
+`osint-workbench-collect-api.service.d/osint-workbench-collect-shared.conf`.
+The feed copy retains `osint-workbench-collect-shared.conf`. Each result describes
+its own installed copy, even when both copies use the same reference file.
 
-JSON contains only public template names and fixed states: `matches`, `changed`,
+Format 1 JSON contains only public template identifiers and fixed states: `matches`, `changed`,
 `missing`, `unsafe`, `unavailable`, or `reference_unavailable_or_unsafe`. Exit 0
 means all selected bytes match, 1 means installed drift/refusal and 2 means a
 reference could not be read safely. Reads are limited to 64 KiB per file; final

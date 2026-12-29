@@ -57,6 +57,13 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
+For OPS-5, the [offline template comparison](docs/deployment.md#offline-template-comparison)
+has an explicit `api-shared` profile. The [template tests](tests/test_deployment_templates.py)
+exercise the CLI on an API-only fixture, distinguish drift in either sharing
+copy, refuse a missing API copy even when the feed copy exists, and refuse
+symbolic links to either drop-in directory. This is a read-only file comparison,
+not evidence of loaded systemd settings or service acceptance.
+
 For REC-3, the [restore CLI tests](tests/test_operational_recovery.py) cover
 assertion reviews, domain observations and acceptances. A login missing
 [ownership of an affected table](docs/recovery.md#operator-procedure) receives
