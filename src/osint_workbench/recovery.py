@@ -25,6 +25,7 @@ from . import lifecycle, observations
 from .database import CAPTURE_LOCK, LIFECYCLE_LOCK, MIGRATIONS, Database
 from .errors import WorkbenchError
 from .evidence import DEFAULT_MAX_BYTES, MAX_OBJECT, MAX_STORE_OBJECTS, EvidenceStore
+from .retrieval_profile import MIGRATIONS as RETRIEVAL_MIGRATIONS
 from .text import digest
 
 # Ceilings of format 3. Restore is one database transaction and reads the file twice, so
@@ -110,16 +111,9 @@ def _history(conn):
         rows = conn.execute(
             "SELECT version,sha256 FROM ow.retrieval_migrations ORDER BY version"
         ).fetchall()
-        retrieval = [
-            "retrieval.sql",
-            "migrations/retrieval_002_lifecycle.sql",
-            "migrations/retrieval_003_purge_role.sql",
-            "migrations/retrieval_004_member_exclusions.sql",
-            "migrations/retrieval_005_writer_updates.sql",
-        ]
         hashes = {
             i: digest(files("osint_workbench").joinpath(p).read_bytes())
-            for i, p in enumerate(retrieval, 1)
+            for i, p in enumerate(RETRIEVAL_MIGRATIONS, 1)
         }
         if rows != [{"version": i, "sha256": sha} for i, sha in hashes.items()]:
             raise WorkbenchError("RECOVERY_SCHEMA_MISMATCH")
@@ -767,6 +761,25 @@ PUBLISHED_PAIRS = {
 }
 
 
+def _known_profile5_upgrade(observed, current, core):
+    """Only the two named format-3 histories gain a metadata-only profile 6.
+
+    Format 2 also uses this predicate for the previously current core17/profile5
+    pair, without running a legacy data-layout normalizer. Exact current history
+    was independently validated against packaged bytes before this comparison.
+    A future core/profile is not implicitly qualified by an arbitrary prefix.
+    """
+    target = {str(i) for i in range(1, 18)} | {f"retrieval/{i}" for i in range(1, 7)}
+    if core not in (16, 17) or set(current) != target:
+        return False
+    expected = {
+        key: value
+        for key, value in current.items()
+        if key != "retrieval/6" and not (core == 16 and key == "17")
+    }
+    return observed == expected
+
+
 def _known_legacy_history(observed, current, version):
     """Only exact published core/profile pairs older than the current history.
 
@@ -917,20 +930,25 @@ def restore(
                 _full_visibility(conn)
                 names = CORE + (RETRIEVAL if "retrieval/1" in history else ())
                 header = source.header
+                profile5_upgrade = any(
+                    _known_profile5_upgrade(header["migrations"], history, core)
+                    for core in (16, 17)
+                )
                 if source.format == 2:
                     adopted = _adopt(header, source.tables, history, names)
                     compatible = set(source.tables) == set(names) and (
-                        history == header["migrations"] or any(adopted.values())
+                        history == header["migrations"] or any(adopted.values()) or profile5_upgrade
                     )
                 else:
-                    # Core 17 adds only derived capacity state. Match every core 16
-                    # digest and exactly the same optional retrieval profile.
+                    # Preserve the published core-only pair and the exact 16/5
+                    # pair. Core16/profile6 never shipped and is not inferred.
                     adopted = dict.fromkeys(PUBLISHED_PAIRS, False)
-                    adopted[16] = header["migrations"] == {
-                        k: v for k, v in history.items() if k != "17"
-                    }
+                    adopted[16] = (
+                        "retrieval/1" not in history
+                        and header["migrations"] == {k: v for k, v in history.items() if k != "17"}
+                    ) or _known_profile5_upgrade(header["migrations"], history, 16)
                     compatible = header["tables"] == list(names) and (
-                        header["migrations"] == history or adopted[16]
+                        header["migrations"] == history or adopted[16] or profile5_upgrade
                     )
                 if not compatible or _database_identity(conn, history) != header["database"]:
                     raise WorkbenchError("RECOVERY_SCHEMA_MISMATCH")
@@ -982,6 +1000,11 @@ def restore(
         "status": "restored_requires_operator_reconciliation",
         "policy_sha256": policy_sha,
         "policy_revision": policy["control"]["revision"],
+        "adopted_retrieval_v5": (
+            "retrieval/6" in history
+            and "retrieval/5" in header["migrations"]
+            and "retrieval/6" not in header["migrations"]
+        ),
         **{f"adopted_core_v{version}": value for version, value in adopted.items()},
     }
 

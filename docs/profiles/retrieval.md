@@ -9,8 +9,9 @@ Scope: requirements R10, R28, R29 and R31 in the
 
 The [local reference profile](../local-retrieval.md) implements one configured
 CPU ONNX encoder, exact pgvector/RRF, bounded optional reranking and explicit
-operator-built generations. Retrieval profile 5 retains the content exclusions
-introduced in version 4. An
+operator-built generations. Retrieval profile 6 retains the content exclusions
+introduced in version 4 and admits the recorded installed version through an
+owner-held one-row projection with a reader-only application column grant. An
 active generation may therefore have partial semantic coverage while remaining
 lexically searchable. Builds reject more than half excluded members. Automatic
 backfill, ANN, section-aware chunk manifests, persistent caches, multi-encoder

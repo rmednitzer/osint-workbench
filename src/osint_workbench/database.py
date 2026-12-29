@@ -232,6 +232,7 @@ class Database:
                 "text_sha256 embedding"
             ),
             "visible_retrieval_exclusions": "generation_id document_id reason",
+            "retrieval_profile_status": "version",
         }
         tables = {"embedding_spaces", "retrieval_generations", "retrieval_active"}
         relations = {("ow", name, "r" if name in tables else "v") for name in columns}

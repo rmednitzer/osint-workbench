@@ -18,9 +18,29 @@ schema and applies the [current retrieval-profile migrations](../STATUS.md#curre
 The core migration never requires the extension. The first run refuses any existing `vector`
 extension with `VECTOR_EXTENSION_ALREADY_PROVISIONED` instead of relocating it. The migration
 creates the extension, so the `OW_MIGRATION_DSN` login needs that right. pgvector is not a trusted
-extension, so this normally means a superuser. A login without the right gets
-`BACKEND_UNAVAILABLE`. This is a new optional schema; do not remove it or downgrade after
+extension, so this normally means a superuser. First optional provisioning
+permission denial reports `RETRIEVAL_PROVISIONING_DENIED`; the script also
+creates its schema, so this does not identify one missing privilege. This is a new optional schema; do not remove it or downgrade after
 retaining derived records.
+
+Profile 6 publishes only the recorded installed version through the owner-held
+`ow.retrieval_profile_status(version)` view. Only `ow_reader` receives the new
+application `SELECT(version)` grant; migration history and hashes remain private.
+The migration must run as
+the existing history owner. `RETRIEVAL_MIGRATION_OWNER_REQUIRED` and
+`RETRIEVAL_DEFAULT_ACL_UNSAFE` stop an unexpected owner or default grant without
+repairing it. Inspect the selected credential and defaults privately; do not
+grant broader authority to get past the refusal. No writer grant is added.
+
+For an operational upgrade, first retain a verified checkpoint with its matching
+old binary and quiesce old readers/writers. Install the new binary, apply the
+retrieval migration under separate operator authority and restart/admit the new
+reader processes. Old reader startup, including lexical-only startup, rejects
+the extra effective read grant. Already-running old processes are not a supported
+mixed-version profile. Old migration and recovery commands also reject the new
+history. Code rollback does not roll back SQL or later accepted operations; see
+[recovery compatibility](recovery.md#verification-boundary) and
+[ADR-0088](adr/0088-retrieval-profile-status.md).
 
 ### pgvector version
 
@@ -186,10 +206,21 @@ fields; no automatic coverage alarm is implemented. Non-finite model output and 
 without chunk budget are runtime/compatibility failures, not exclusions. See
 [ADR-0041](adr/0041-explicit-retrieval-exclusions.md).
 
-Before the first `migrate-retrieval`, status reports `unconfigured` and hybrid search fails with
-`BACKEND_UNAVAILABLE`. On an installed retrieval profile older than version 4, status reports
-`migration_required` and hybrid search over an active generation fails with
-`RETRIEVAL_MIGRATION_REQUIRED`.
+Before the first `migrate-retrieval`, status reports `unconfigured` and hybrid
+search fails with `RETRIEVAL_UNCONFIGURED`. An installed legacy profile without
+the version projection, or a recorded version below 6, reports
+`migration_required`; hybrid search fails with `RETRIEVAL_MIGRATION_REQUIRED`
+before using an encoder. The actual old version is not inferred from missing
+structure. Missing projection permission reports `RETRIEVAL_STATUS_UNAVAILABLE`;
+invalid, gapped or future version data reports `RETRIEVAL_MIGRATION_MISMATCH`.
+Current profile 6 without an active generation remains `unconfigured`.
+Real backend outages are not relabelled as missing installation.
+
+Status/search belong to a reader-bound `ReadService`. A writer-only low-level
+`VectorIndex.status` or `.search` call is unsupported: writers intentionally have
+no version-view grant. CLI index build/activate retain their existing writer
+authority and do not gain that read path. No configured hybrid failure silently
+falls back to lexical search.
 
 Partial builds stay inactive and are marked failed; a process crash can leave an inactive
 building record. No automatic resumer/cleanup exists yet. Search uses exact pgvector scans and

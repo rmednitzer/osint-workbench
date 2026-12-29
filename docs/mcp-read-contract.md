@@ -423,7 +423,8 @@ it cannot inject its own protocol error or private diagnostic.
 | `EVIDENCE_INTEGRITY_MISMATCH`, `INVALID_EVIDENCE_OBJECT` | Stored bytes or object type are wrong. Stop relying on the store and investigate ([recovery](recovery.md)) |
 | `BRIEFING_INTEGRITY_MISMATCH`, `BRIEFING_EVIDENCE_MISMATCH` | The stored briefing does not agree with its ID, format or cited evidence |
 | `RESULT_ITEM_TOO_LARGE`, `RESULT_TOO_LARGE` | One record, or the envelope, exceeds 65,536 bytes. Request `references` or a smaller slice where possible |
-| `RETRIEVAL_UNCONFIGURED`, `RETRIEVAL_MIGRATION_REQUIRED` | No active generation, or an installed retrieval profile older than version 4. If `migrate-retrieval` has never run, the code is `BACKEND_UNAVAILABLE` |
+| `RETRIEVAL_UNCONFIGURED`, `RETRIEVAL_MIGRATION_REQUIRED` | Retrieval is not installed or has no active generation, or the installed profile is older than version 6. Follow the [matched-binary upgrade procedure](local-retrieval.md#provision-and-configure) before using an older profile |
+| `RETRIEVAL_STATUS_UNAVAILABLE`, `RETRIEVAL_MIGRATION_MISMATCH` | The recorded-version projection cannot be read, or its version/history is invalid or incompatible. Stop and investigate the owner, exact grants and matching binary; do not infer a version from table/view presence or repair grants automatically ([local retrieval](local-retrieval.md)) |
 | `INCOMPATIBLE_GENERATION`, `INCOMPATIBLE_EMBEDDING_SPACE` | The active generation does not fit the configured encoder ([local retrieval](local-retrieval.md)) |
 | `ENCODER_INPUT_TOO_LONG`, `RERANK_INPUT_TOO_LONG` | Shorten the query. For the reranker, one stored candidate can also cause it ([local retrieval](local-retrieval.md#admission-and-failure-contracts)) |
 | `INFERENCE_BUSY`, `ENCODER_COALESCING_BUSY`, `ENCODER_WAIT_TIMEOUT` | Local inference capacity is in use. Retry later |

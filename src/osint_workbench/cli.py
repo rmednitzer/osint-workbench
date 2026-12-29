@@ -35,6 +35,7 @@ from .local_api import LocalApiGenerator, LocalApiManifest
 from .local_encoder import EncoderManifest, LocalEncoder
 from .local_generation import GeneratorManifest, LocalGenerator
 from .local_reranker import LocalReranker, RerankerManifest
+from .retrieval_profile import VERSION as RETRIEVAL_VERSION
 from .service import ReadService
 from .vector_index import VectorIndex, migrate_retrieval
 from .worker import enqueue_chunk, run_batch, run_once
@@ -613,7 +614,10 @@ def main():
             value = {"schema_version": SCHEMA_VERSION}
         elif args.command == "migrate-retrieval":
             migrate_retrieval(_dsn("OW_MIGRATION_DSN"))
-            value = {"schema_version": SCHEMA_VERSION, "retrieval_schema_version": 5}
+            value = {
+                "schema_version": SCHEMA_VERSION,
+                "retrieval_schema_version": RETRIEVAL_VERSION,
+            }
         elif args.command == "enrich":
             if args.action == "work" and (
                 args.local_api_manifest is None

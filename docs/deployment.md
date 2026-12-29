@@ -800,7 +800,10 @@ Since core 12 the explicit review command requires `OW_REVIEWER_DSN`. So do
 `observation accept` and `observation history`. Never add that secret to a
 producing worker or reader merely to share configuration. Provision and upgrade
 according to [reviewer authority](reviewer-authority.md). Optional
-retrieval installations must apply profile 5 before current-profile recovery.
+retrieval installations must apply profile 6 before current-profile recovery.
+Use the [matched-binary retrieval upgrade procedure](local-retrieval.md#provision-and-configure)
+and [exact recovery compatibility rules](recovery.md#verification-boundary);
+old readers and recovery tools are not compatible with profile 6.
 
 
 ## Optional local API enrichment supervision

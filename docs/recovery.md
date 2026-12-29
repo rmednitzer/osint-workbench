@@ -33,8 +33,11 @@ It still reads format 2, one JSON document, which earlier releases wrote. The re
 before format 3 refuses such a file with `INVALID_CONFIGURATION_OR_INPUT` and writes
 nothing. See [ADR-0078](adr/0078-streamed-checkpoints.md).
 
-Restore accepts format 3 only at the exact migration history of the checkpoint. The
-adoption rules [below](#verification-boundary) for older schemas apply to format 2.
+Restore accepts format 3 at the exact migration history, the existing core-only
+16-to-17 transition, or the explicitly named
+core16/profile5 and core17/profile5 transitions below. The separate published-pair
+adoption rules [below](#verification-boundary) for older schemas apply to format 2;
+an arbitrary history prefix is never accepted.
 
 ## Capture contract
 
@@ -279,11 +282,15 @@ checks; exact v4 normalization remains supported. Mixed, modified or incomplete
 histories are rejected. Restore does not provision an operational login or enable
 sources. Provision and validate the separate collector principal after recovery.
 
-Core 17 restores format 3 from core 16 with the same optional retrieval
-profile, exact published migration digests, database identity and ordered table
-list. It rebuilds the private counter while loading the policy. No checkpoint
-contains that counter. Keep older binaries with the corresponding older
-database and evidence.
+Core17/profile6 restores format 3 from the exact published core16/profile5 and
+previous core17/profile5 histories, with every prior digest, database identity and
+ordered table/column layout checked. Core-only core16 to core17 remains supported.
+Core16/profile6 never shipped and is refused. The target's own migration creates
+the version view and its ACL; no view data or bundle SQL is loaded. Restore
+reports `adopted_retrieval_v5` for a qualified profile-5 source upgraded to 6.
+It rebuilds the private counter while loading the policy. No checkpoint contains
+that counter. Keep older binaries with the corresponding older database and
+evidence; old tools reject the six-entry retrieval history.
 
 The supported layout is the
 [current schema pair and checkpoint format](../STATUS.md#current-contracts).
@@ -299,7 +306,7 @@ exclusions and v5 narrows writer UPDATE grants. Exact published legacy pairs
 are admitted only when every recorded migration digest and expected column/table
 set matches:
 
-| Checkpoint core | Optional retrieval profile | Normalization into core 17/profile 5 |
+| Checkpoint core | Optional retrieval profile | Normalization into core 17/profile 6 |
 | --- | --- | --- |
 | 4 | 2 | Empty collection schedule, unknown historical HTTP status, empty ledger/exclusions |
 | 5–6 | 2 | Empty ledger/exclusions |
@@ -313,6 +320,21 @@ set matches:
 | 14 | 5 | Preserve domain observations and acceptances |
 | 15 | 5 | Preserve refused-item counts; add empty job acknowledgements |
 | 16 | 5 | Preserve acknowledgements and reconstruct policy capacity |
+| 17 | 5 | Exact prior history and layout; target creates only the new profile metadata projection |
+
+The last row accepts both format 2 and format 3, without applying an older
+data-layout normalization. Earlier format-2 pairs retain their exact published
+digest/layout gates. The view is excluded from checkpoint table records; the
+header includes `retrieval/6` after upgrade. PostgreSQL major and exact pgvector
+version/schema identity checks are unchanged.
+
+A new reader binary must accompany the new view grant. Old reader startup
+rejects the extra readable relation even for lexical-only reads; a cached old
+process may not immediately revalidate. Quiesce old processes for an authorized
+upgrade. A code revert neither removes that grant nor restores the old migration
+or checkpoint pair. Never delete ledger rows or edit published SQL to downgrade;
+use a reviewed forward fix or restore the matching older database/evidence pair
+with reconciliation of subsequent operations.
 
 Collection runs of the histories before core 15 get a refused-item count of 0. Before
 core 15 an item that could not be stored failed its run.

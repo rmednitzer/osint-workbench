@@ -289,6 +289,8 @@ def test_core16_stream_needs_exact_history_and_rebuilds_capacity(small, destinat
     header = json.loads(first)
     history = header[1]["migrations"]
     del history["17"]
+    # Profile 6 is metadata-only, but core16 shipped with profile 5, never 6.
+    history.pop("retrieval/6", None)
     valid = history["16"]
     target = Database(destination["admin"])
     root = small["tmp"] / "restored"
@@ -309,6 +311,59 @@ def test_core16_stream_needs_exact_history_and_rebuilds_capacity(small, destinat
             "policy_rows": 2,
             "policy_bytes": small["policy"]["policy_path"].stat().st_size,
         }
+
+
+@needs_retrieval
+@pytest.mark.parametrize("format", [2, 3])
+def test_current_core17_profile5_checkpoint_upgrades_only_metadata(small, destination, format):
+    path, target = small["path"], Database(destination["admin"])
+    if format == 2:
+        sha = _rewrite(path, lambda payload: payload["migrations"].pop("retrieval/6"))
+    else:
+        first, rest = path.read_bytes().split(b"\n", 1)
+        header = json.loads(first)
+        del header[1]["migrations"]["retrieval/6"]
+        data = recovery._json(header) + b"\n" + rest
+        path.write_bytes(data)
+        sha = digest(data)
+    root = small["tmp"] / "restored-profile5"
+    result = recovery.restore(target, path, sha, root, **small["policy"])
+    assert result["adopted_retrieval_v5"] and not result["adopted_core_v16"]
+    assert (
+        table_digests(destination["admin"])["documents"]
+        == table_digests(small["roles"]["admin"])["documents"]
+    )
+    with target.connect() as conn:
+        assert conn.execute("SELECT version FROM ow.retrieval_profile_status").fetchone() == {
+            "version": 6
+        }
+    assert EvidenceStore(root, read_only=True).get(digest(b"synthetic raw")) == b"synthetic raw"
+
+
+@needs_retrieval
+@pytest.mark.parametrize(
+    "damage", ["unpublished-core16-profile6", "changed-hash", "missing-profile"]
+)
+def test_profile6_restore_never_accepts_an_arbitrary_prefix(small, destination, damage):
+    path = small["path"]
+    first, rest = path.read_bytes().split(b"\n", 1)
+    header = json.loads(first)
+    if damage == "unpublished-core16-profile6":
+        del header[1]["migrations"]["17"]
+    else:
+        del header[1]["migrations"]["retrieval/6"]
+        if damage == "changed-hash":
+            header[1]["migrations"]["retrieval/5"] = "0" * 64
+        else:
+            del header[1]["migrations"]["retrieval/5"]
+    data = recovery._json(header) + b"\n" + rest
+    path.write_bytes(data)
+    root = small["tmp"] / "refused-profile5"
+    with pytest.raises(WorkbenchError, match="^RECOVERY_SCHEMA_MISMATCH$"):
+        recovery.restore(
+            Database(destination["admin"]), path, digest(data), root, **small["policy"]
+        )
+    assert not root.exists() and empty(destination["admin"])
 
 
 def test_rebuild_policy_capacity_across_full_and_partial_batches(small, destination):
@@ -660,9 +715,11 @@ def test_pending_retrieval_migration_refuses_during_a_capture(databases):
                 "DELETE FROM ow.retrieval_migrations WHERE version="
                 "(SELECT max(version) FROM ow.retrieval_migrations) RETURNING version,sha256"
             ).fetchone()
-            with pytest.raises(WorkbenchError, match="^RECOVERY_CAPTURE_RUNNING$"):
-                migrate_retrieval(admin)
-            conn.execute("INSERT INTO ow.retrieval_migrations VALUES (%s,%s)", last)
+            try:
+                with pytest.raises(WorkbenchError, match="^RECOVERY_CAPTURE_RUNNING$"):
+                    migrate_retrieval(admin)
+            finally:
+                conn.execute("INSERT INTO ow.retrieval_migrations VALUES (%s,%s)", last)
 
 
 def test_capture_that_starts_before_collection_locks_is_refused_at_once(small, monkeypatch):

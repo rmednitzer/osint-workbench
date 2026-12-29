@@ -1413,3 +1413,19 @@ partial store can pass while other objects remain missing; an empty visible
 corpus proves only directory readiness. Parent-path custody, later administrator
 changes, whole-call cancellation, remaining E07/E08 and independent-client
 acceptance remain open. No model or client response substitutes for these checks.
+
+## Recorded retrieval profile admission (2026-12-29)
+
+[ADR-0088](../adr/0088-retrieval-profile-status.md) refines C8, C10 and C11 for
+the optional retrieval profile without adding a tool or a write capability.
+
+| Unsafe action | Constraint | Required evidence |
+| --- | --- | --- |
+| U162. CA6 reports a ready generation from relation shape while the recorded profile still has obsolete writer authority | C162 requires the owner-published recorded version before reader status/search, then retains ordinary generation/manifest/corpus checks; missing structure is not a guessed version | Published old-profile and no-encoder admission tests; current native search/health/MCP regressions |
+| U163. CA8 creates a status projection under another owner or normalizes an unexpected default ACL into apparent success | C163 refuses before new-object REVOKE/GRANT, checks final owner and reader-column-only ACLs, and never repairs owners/defaults or grants history access | Native wrong-owner, PUBLIC/default-reader table SELECT rollback, exact effective ACL and direct-SQL denial controls |
+| U164. CA8 accepts an arbitrary older history after profile 6, or treats code rollback as a valid database/recovery downgrade | C164 binds compatibility to exact named digest/layout/database-identity pairs, retains capture/lifecycle order and requires matched binaries and state | Exact 17/5 format2/3, existing 16/5 format3 and published format2 restore controls; actual old-wheel refusal and capture tests |
+
+The version row does not independently attest migration effects or all writer
+ACLs. Owner ledger custody, full digest checks and direct permission tests remain
+separate evidence. No operational rollout or full target acceptance follows from
+source controls alone.

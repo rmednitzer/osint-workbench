@@ -495,7 +495,7 @@ def test_legacy_checkpoint_history_requires_complete_exact_known_pair(version, p
     current = {
         str(i): digest(f"published migration {i}".encode()) for i in range(1, SCHEMA_VERSION + 1)
     }
-    current.update({f"retrieval/{i}": str(i) * 64 for i in range(1, 6)})
+    current.update({f"retrieval/{i}": str(i) * 64 for i in range(1, 7)})
     known = {
         key: value
         for key, value in current.items()

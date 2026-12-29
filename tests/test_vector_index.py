@@ -448,16 +448,16 @@ def test_unmigrated_profile_is_reported_typed_not_as_raw_sql(retrieval):
     index = VectorIndex(writer, encoder)
     index.activate(index.build(store)["generation_id"])
     service = ReadService(reader, EvidenceStore(store.root, read_only=True), encoder=encoder)
-    # Fault injection: hide the profile-4 view as an older profile would lack it.
+    # Fault injection: an older profile lacks the authoritative version view.
     with psycopg.connect(roles["admin"]) as conn:
-        conn.execute("ALTER VIEW ow.visible_retrieval_exclusions RENAME TO hidden_exclusions")
+        conn.execute("ALTER VIEW ow.retrieval_profile_status RENAME TO hidden_profile_status")
     try:
         assert service.status()["retrieval_state"] == "migration_required"
         with pytest.raises(WorkbenchError, match="^RETRIEVAL_MIGRATION_REQUIRED$"):
             service.search("storage")
     finally:
         with psycopg.connect(roles["admin"]) as conn:
-            conn.execute("ALTER VIEW ow.hidden_exclusions RENAME TO visible_retrieval_exclusions")
+            conn.execute("ALTER VIEW ow.hidden_profile_status RENAME TO retrieval_profile_status")
     assert service.search("storage")["excluded_documents"] == 0
 
 

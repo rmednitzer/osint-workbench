@@ -13,8 +13,8 @@ governs which question. Requirements, proposed ADRs and the
 
 ## Current contracts
 
-Core schema **17**, retrieval profile **5**, checkpoint format **3**.
-The programme contains 87 ADRs, 58 requirements and 51 full acceptance scenarios.
+Core schema **17**, retrieval profile **6**, checkpoint format **3**.
+The programme contains 88 ADRs, 58 requirements and 51 full acceptance scenarios.
 
 - Python: the package accepts `>=3.12,<3.15`. Required tests run on Ubuntu 24.04
   with Python 3.12 and on Ubuntu 26.04 with Python 3.14. See
@@ -56,6 +56,21 @@ its exactly selected generator identity. A `document.chunked` row records commit
 chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
+
+For RET-11, retrieval profile 6 publishes the recorded installed version through
+an owner-held one-row view with only a reader application column grant. The
+[native profile tests](tests/test_retrieval_profile_native.py) cover published
+setup states, exact grants, refused owner/default-ACL deviations and fixed CLI
+errors; the [source contracts](tests/test_retrieval_profile.py) also reject
+version/history guesses. On 2026-12-29, the scoped native authority/capture suite
+passed 27 tests and the scoped recovery suite passed 41, without skips, on Python
+3.12.14, PostgreSQL 18.7 and pgvector 1.0.0. Thirty source-only contract tests also
+passed. A separately byte-qualified retained profile-5 installed wheel produced
+an actual checkpoint restored into profile 6 with matching row/evidence digests;
+its reader, migrator and recovery commands refused the incompatible new profile.
+That dated local compatibility evidence is separate from required current-wheel
+installed tests, both LTS defaults, full acceptance and operational deployment.
+Use the [matched-binary upgrade and rollback rules](docs/local-retrieval.md#provision-and-configure).
 
 For ACQ-14, the [numeric-host tests](tests/test_numeric_hosts.py) distinguish
 ambiguous numeric spellings from standard literals and named DNS authorities,

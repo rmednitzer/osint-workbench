@@ -17,6 +17,7 @@ from .evidence import EvidenceStore
 from .lifecycle import assert_document_visible
 from .local_encoder import EncoderManifest, LocalEncoder
 from .retrieval import reciprocal_rank_fusion
+from .retrieval_profile import current as profile_current
 from .search import (
     ELIGIBLE_DOCUMENTS,
     LEXICAL_CANDIDATES,
@@ -29,6 +30,8 @@ from .text import digest
 
 def migrate_retrieval(dsn):
     migrate(dsn)
+    # Keep this literal declaration readable by the repository's static checker.
+    # A source contract test binds its exact order to retrieval_profile.MIGRATIONS.
     scripts = [
         files("osint_workbench").joinpath(p).read_text()
         for p in (
@@ -37,6 +40,7 @@ def migrate_retrieval(dsn):
             "migrations/retrieval_003_purge_role.sql",
             "migrations/retrieval_004_member_exclusions.sql",
             "migrations/retrieval_005_writer_updates.sql",
+            "migrations/retrieval_006_profile_status.sql",
         )
     ]
     with psycopg.connect(dsn) as conn:
@@ -66,7 +70,19 @@ def migrate_retrieval(dsn):
                 if applied[version] != sha:
                     raise WorkbenchError("RETRIEVAL_MIGRATION_MISMATCH")
                 continue
-            conn.execute(script)
+            try:
+                conn.execute(script)
+            except psycopg.Error as exc:
+                code = {
+                    "OWR01": "RETRIEVAL_MIGRATION_OWNER_REQUIRED",
+                    "OWR02": "RETRIEVAL_DEFAULT_ACL_UNSAFE",
+                    "OWR03": "RETRIEVAL_STATUS_AUTHORITY_INVALID",
+                }.get(exc.sqlstate)
+                if code is not None:
+                    raise WorkbenchError(code) from None
+                if version == 1 and isinstance(exc, psycopg.errors.InsufficientPrivilege):
+                    raise WorkbenchError("RETRIEVAL_PROVISIONING_DENIED") from None
+                raise
             conn.execute("INSERT INTO ow.retrieval_migrations VALUES (%s,%s)", (version, sha))
 
 
@@ -134,11 +150,7 @@ _UNACCOUNTED = """SELECT 1 FROM ow.retrieval_members m WHERE generation_id=%s
 
 
 def _profile_current(conn):
-    # A newer binary on an unmigrated profile must fail typed, never with raw SQL.
-    return (
-        conn.execute("SELECT to_regclass('ow.visible_retrieval_exclusions') AS v").fetchone()["v"]
-        is not None
-    )
+    return profile_current(conn)
 
 
 def _excluded(conn, generation_id):
@@ -426,13 +438,18 @@ class VectorIndex:
             raise WorkbenchError("INVALID_PAGE")
         with self.db.connect() as conn:
             conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            relation = conn.execute(
+                "SELECT to_regclass('ow.retrieval_active') AS relation"
+            ).fetchone()["relation"]
+            if relation is None:
+                raise WorkbenchError("RETRIEVAL_UNCONFIGURED")
+            if not _profile_current(conn):
+                raise WorkbenchError("RETRIEVAL_MIGRATION_REQUIRED")
             active = conn.execute("""SELECT g.* FROM ow.retrieval_active a
                                    JOIN ow.retrieval_generations g
                                    USING(generation_id)""").fetchone()
             if not active:
                 raise WorkbenchError("RETRIEVAL_UNCONFIGURED")
-            if not _profile_current(conn):
-                raise WorkbenchError("RETRIEVAL_MIGRATION_REQUIRED")
             if active["space_id"] != self.space_id or active["status"] != "ready":
                 raise WorkbenchError("INCOMPATIBLE_GENERATION")
             if not self._space_matches(conn, active["dimensions"]):

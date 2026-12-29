@@ -100,3 +100,4 @@ the exact relation.
 | [0085](0085-bounded-mcp-admission.md) | Bound stdio tool-call rate and actual outstanding backend work | ACCEPTED for the bounded stdio server |  |
 | [0086](0086-advisory-envelope-v2.md) | Preserve legacy advisory bytes while adding an explicit namespaced v2 envelope | ACCEPTED for the opt-in offline v2 envelope |  |
 | [0087](0087-mcp-startup-evidence.md) | Check one visible evidence pair before stdio and align protocol metadata, errors and timestamps | ACCEPTED for the bounded stdio server |  |
+| [0088](0088-retrieval-profile-status.md) | Admit retrieval through a recorded profile version without exposing migration history | ACCEPTED for retrieval profile 6 |  |
