@@ -78,7 +78,6 @@ scenarios that a workstream owns.
 | ACQ-9 | P2, M | Compressed responses are refused | E10: decoded size, ratio and time are bounded for supported encodings, or an ADR makes refusal final |
 | ACQ-10 | P2, S | Rate limits are per source and due times have no jitter. Two sources on one host do not share a limit. `Retry-After` on a redirect is ignored by documented choice | A per-host policy and redirect advice apply across sources, with tests |
 | ACQ-11 | P2, M | Acceptance uses loopback fixtures. Internet DNS, public PKI, operational TLS and real provider contracts are unverified | An operator-run procedure and a sanitized receipt format exist, and one dated receipt covers internet DNS, public PKI and one real provider contract. CI still contacts no source |
-| ACQ-13 | P3, S | The API cursor profile hashes every source field. Changing an interval drops the cursor and a server's `Retry-After` | Interval changes keep continuation and due time, and existing profiles stay compatible or their reset is documented |
 | ACQ-14 | P3, S | The secure development rules ask to reject numeric host encodings. The code resolves them and checks the address | Either the refusal or a revised rule, with tests |
 | ACQ-15 | P3, L | No JSON-LD, XML, ZIP or PDF extraction | E20: one format per increment, with resource bounds and hostile fixtures |
 | ACQ-16 | P3, L | HTML collection takes one static page. There is no article selection and no JavaScript rendering | Selection keeps original coordinates. Rendering runs only in an explicit isolated profile |
@@ -203,12 +202,10 @@ scenarios that a workstream owns.
 
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
-| OPS-3 | P3, S | No command checks the PostgreSQL 18.7 and pgvector 0.8.2 floors | `migrate` or `diagnose --check-reader` refuses or reports an older PostgreSQL server, and `migrate-retrieval` or `diagnose --check-reader` does the same for pgvector, with tests |
 | OPS-4 | P3, M | Units set no `SystemCallFilter`, `SystemCallArchitectures`, `ProtectProc`, `ProcSubset` or `RemoveIPC`. Worker and health units do not hide the enrichment configuration, and the collector units hide no other identity's configuration | Each directive and each missing path mask is adopted or rejected with a reason after both service legs |
 | OPS-6 | P3, L | No metrics exposition, dashboard, alert rules, monitoring route, capacity baseline, mixed workload or target-host recovery | R50, E14, E15, E46: metrics with bounded labels, an example dashboard and alert rules for failures of enabled profiles, operator thresholds, verified alert delivery, sustained load and recovery with representative queries |
 | OPS-7 | P3, M | Privileged acceptance runs only on hosted runners | R17: a portable disposable-host harness gives the same result |
 | OPS-8 | P3, L | Collection, chunking, health and local enrichment have templates. Dispatch and downstream consumers do not | Dispatch (CLD-3) and any downstream consumer each have a template with service acceptance, or a recorded decision that the profile runs without one. E01: a clean host reaches a working supported profile from the documentation alone |
-| OPS-11 | P3, S | 32 of the 36 CLI subcommands have no help text. `--help` lists them by name only | Every subcommand has a one-line help text, and a test fails for one without it |
 | OPS-12 | P2, M | E05 has freshness, collector failure and date regressions, but no controlled-time receipt combining unchanged content, stopped scheduling and missing/future/malformed publisher dates | On an installed artifact, the declared clock and source policy distinguish last attempt/success and stale, unknown, disabled and unconfigured states through that matrix. No publication date or fresh flag is fabricated; ACQ-8's semantic refusals remain visible |
 
 ### Secure development and release

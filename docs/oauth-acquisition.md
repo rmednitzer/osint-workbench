@@ -90,9 +90,14 @@ be explicitly declared unmetered.
 A missing or unsafe secret stops before HTTP. Replacing a systemd source secret
 requires reactivation; provider revocation is separate. Changing OAuth endpoint,
 client ID, scopes, references or context changes the private acquisition profile
-and resets continuation/freshness. Existing none/bearer/API-key serialization
-omits the absent OAuth member, preserving old profile hashes and cursors.
-No migration or SQL privilege change is needed.
+and resets continuation/freshness. Changes only to `poll_seconds` or
+`freshness_seconds` preserve the qualified continuation and due time, including
+token-endpoint backoff. Existing none/bearer/API-key serialization still omits the
+absent OAuth member. Follow the [API schedule upgrade order](api-acquisition.md#upgrade-an-existing-api-schedule)
+with unchanged configuration before editing intervals: only an exact pair of
+legacy hashes is requalified, including on an unchanged not-due tick. No automatic
+credential or OAuth-configuration inference is performed. No migration or SQL
+privilege change is needed.
 
 Stop the timer/service and reconcile its control group before rollback. Disable
 the source or restore its previous compatible authentication configuration;
