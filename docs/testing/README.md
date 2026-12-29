@@ -14,6 +14,7 @@ successor note. Add a row here with each new record.
 
 | Date | Record | Question it answers |
 | --- | --- | --- |
+| 2026-12-29 | [Acceptance coverage](acceptance-coverage-2026-12-29.md) | Which parts of E02, E04 to E09, E11 and E12 are exercised at `fecfebe`, and which obligations remain open |
 | 2026-12-29 | [Resolver partial-frame deadline](dns-deadline-2026-12-29.md) | Whether the short deadline is independent of interpreter startup, still rejects an overrun and passes the declared CPU load |
 | 2026-12-28 | [Collection run retention](run-retention-2026-12-28.md) | Which runs and raw bodies survive pruning, garbage collection and restore for stable and changing sources |
 | 2026-12-28 | [Lifecycle policy ceilings](policy-ceilings-2026-12-28.md) | What happened at exactly 100,000 policy rows or 32 MiB, and when adding one row or byte |

@@ -85,6 +85,9 @@ scenarios that a workstream owns.
 | ACQ-17 | P3, L | No mTLS or private-key client authentication, OAuth grant other than client credentials, POST search, paid-query accounting, query-disclosure policy, isolation of restricted content, webhooks, streaming, or provider-specific cursors and watermarks | Each listed contract has its own row, closed by synthetic fixtures and an ADR, or a recorded decision not to build it |
 | ACQ-18 | P3, L | The only specialist adapter is the `cisa-kev/1` format mapping. No other schema can be mapped without new code | R52: a second schema uses the same schema-bound mechanics with external source mappings and no personal, employer or watchlist defaults |
 | ACQ-20 | P3, S | The content of `template`, `iframe` and `object` in a feed description is stored as text. The sanitizer of `feedparser` removes these tags before `text.html_text` can hide what they hold | A recorded decision says whether this content is evidence. If it is not, a synthetic feed shows that it is absent and that an unclosed tag does not hide the text behind it |
+| ACQ-21 | P2, M | E02 has replay, version-retention and exclusion regressions, but no composed concurrent-process receipt for one source/raw version followed by changed bytes | On an installed artifact, independent processes replay the same version and then the same logical key with changed bytes. Independent SQL and object oracles show one accepted snapshot per source/raw version, retained changed versions and provenance, and no lost run outcomes, duplicates or integrity errors |
+| ACQ-22 | P2, M | E06 has staged-write, transaction-failure and failed-generation regressions, but no collector/index interruption matrix with run-identity reconciliation | An installed-artifact receipt kills owned disposable processes or injects file/transaction faults before object promotion, before DB commit, after DB commit and during index refresh. Replay reconciles run identity, accepted references all resolve, the prior corpus remains usable, orphans are explicit, and database outage is unavailable rather than an empty success |
+| ACQ-23 | P2, M | E09 has controlled pinning, address and TLS regressions, but no complete proxy/rebinding/multi-hop matrix or empty-source/catalogue-access trap | A bounded installed-profile receipt uses authored DNS/TCP/TLS fixtures and proxy/catalogue traps to observe no forbidden connection or catalogue read, the exact allowed TLS origin, revalidation at every hop and no request with empty/unconfigured sources. ACQ-11 separately owns public Internet/provider qualification |
 
 ### Evidence store and recovery
 
@@ -111,6 +114,8 @@ scenarios that a workstream owns.
 | RET-12 | P2, M | The reader's search does not use the `documents_fts` index. `ow.active_documents` is a security barrier and `@@` is not leakproof, so PostgreSQL tests each eligible row. In one run of an identifier search as the reader login, `EXPLAIN ANALYZE` showed 54 ms for 3,000 synthetic documents of 6,800 characters and 319 ms for 12,000. The statement timeout is 10 s | An ADR compares approaches, including no change, without weakening the view or the reader's grants. Either the reader's plan uses an index and the times at both sizes are recorded, or the accepted corpus size under the statement timeout is measured and stated |
 | RET-11 | P3, S | Setup states of the retrieval profile are hard to tell apart. A hybrid search before the first `migrate-retrieval`, and `migrate-retrieval` under a login that may not create the extension, both report `BACKEND_UNAVAILABLE`. A profile without version 5 still reports `ready`, although `ow_writer` then keeps broader update rights | Each state has a fixed code and the profile check compares the installed version, with native tests |
 | RET-10 | P3, L | Chunks ignore document sections, and a search uses one encoder | Section-aware chunking and a second encoder are each adopted or rejected against a frozen set |
+| RET-13 | P2, M | E04 has native lexical and sequential generation tests, but no paired native no-match/outage recovery oracle or controlled activation/read race | An installed native search/MCP receipt distinguishes legitimate zero hits from a real database outage and recovery. A controlled concurrent activation returns one accepted generation with independent expected membership and exact document/snapshot citations. RET-2 and RET-11 retain inference/setup-code gaps |
+| RET-14 | P2, M | E11 has separate integrity, freshness, review and duplicate-text regressions, but no combined public-state and conflicting-statement oracle | An installed native reader/MCP fixture combines intact stale evidence, a pending usable proposal, a short body, opposing source statements and null publisher dates. Independently expected state fields remain distinct, pending content is not promoted, and rank/hash/length/counts add no factual authority or corroboration. ENR-2 and BRF-3 retain full contradiction/diversity workflows |
 
 ### Local inference and models
 
@@ -187,12 +192,13 @@ scenarios that a workstream owns.
 | MCP-6 | P3, M | Each page is filtered for visibility when it is read. There is no snapshot across calls and no revocation at response time | A cursor contract with expiry and revocation tests. A retirement during a call is refused at response time or recorded as accepted |
 | MCP-7 | P3, L | The seven reads do not cover vulnerability, regulatory or workspace records | Each of the three record families has a read with a bounded schema, a grant and a scope test, or a recorded decision not to expose it |
 | MCP-8 | P3, M | Cancelling a call only drops its response. Database and model work continues. Only each SQL statement and model process has a deadline, not the whole call, so an abandoned search can keep inference busy for later calls | A tested deadline for a whole call exists, and cancelled work stops or is recorded as accepted for local stdio |
+| MCP-9 | P2, M | E07's oracle forbids model execution although configured local retrieval is permitted. SDK regressions do not bind every enabled-profile tool/schema to a versioned capability manifest or prove complete owned-task shutdown | Reconcile the oracle with the permitted bounded retrieval contract, then record an installed-SDK matrix for discovery and legacy modes, exact manifest tools/schemas, disabled profiles, pagination, protocol-only stdout and shutdown with no owned tasks. Generation, administration and arbitrary model selection remain unavailable |
 
 ### Export and publication
 
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
-| EXP-1 | P3, L | No consumer export. Private checkpoints are not one | R22, E03, E17: a versioned selection of fields round-trips, and URLs or content need explicit disclosure |
+| EXP-1 | P3, L | No consumer export. Private checkpoints are not one | R22, E03, E17: a versioned selection of fields round-trips, and URLs or content need explicit disclosure. E12: the selected format has an explicit formula/template disposition and an executed round-trip/refusal oracle so source text does not become executable spreadsheet/template content |
 | EXP-2 | P3, L | No publisher. Needs EXP-1 | R51, E47: publishing is off unless configured, the exact staged bundle passes a disclosure policy with canary tests, network publishing and database reconciliation use separate authority, an immutable receipt is bound to the accepted product generation, and an unknown outcome is reconciled rather than repeated |
 
 ### Deployment and operations
@@ -205,6 +211,7 @@ scenarios that a workstream owns.
 | OPS-7 | P3, M | Privileged acceptance runs only on hosted runners | R17: a portable disposable-host harness gives the same result |
 | OPS-8 | P3, L | Collection, chunking, health and local enrichment have templates. Dispatch and downstream consumers do not | Dispatch (CLD-3) and any downstream consumer each have a template with service acceptance, or a recorded decision that the profile runs without one. E01: a clean host reaches a working supported profile from the documentation alone |
 | OPS-11 | P3, S | 32 of the 36 CLI subcommands have no help text. `--help` lists them by name only | Every subcommand has a one-line help text, and a test fails for one without it |
+| OPS-12 | P2, M | E05 has freshness, collector failure and date regressions, but no controlled-time receipt combining unchanged content, stopped scheduling and missing/future/malformed publisher dates | On an installed artifact, the declared clock and source policy distinguish last attempt/success and stale, unknown, disabled and unconfigured states through that matrix. No publication date or fresh flag is fabricated; ACQ-8's semantic refusals remain visible |
 
 ### Secure development and release
 
@@ -214,7 +221,6 @@ scenarios that a workstream owns.
 | SEC-6 | P2, S | Immutable releases are disabled. No tag exists yet | The setting is on and read back before the first tag |
 | SEC-7 | P2, M | Nine ASVS 5.0.0 controls are assessed. OSPS Baseline v2026.08.28 is not | Before a first release: a level 1 self-assessment, dispositions for the level 2 controls BR-06.01, SA-03.01, VM-01.01 and VM-04.01, and stated applicability for the remaining ASVS controls |
 | SEC-8 | P2, S | No time frame for fixing vulnerable dependencies or native components (ASVS V15.1.1) | The owner accepts time frames and the maintenance policy states them |
-| SEC-20 | P2, M | E02, E04 to E09, E11 and E12 have no item of their own. The verification plan names tested subsets of some of them, but no record lists the covered and the uncovered parts of each pass condition | A dated record lists both parts for each of the nine scenarios, with the tests, and each uncovered part has a backlog row |
 | SEC-1 | P3, S | Nothing checks that a cited workflow run has its facts in a committed record. GitHub deletes runs after 90 days at most | A repository check compares cited run numbers with the committed records, starting from the [2026-12-24 export](testing/workflow-runs-2026-12-24.json) |
 | SEC-9 | P3, S | The PR text scan ignores URLs, so an agent session link passes | A narrow denial for session links, while upstream release links still pass |
 | SEC-10 | P3, S | `guard_commits.py install` writes its hooks before it checks the identity, and reports the same message for every refusal | The check comes first and each refusal has a fixed name |
@@ -226,7 +232,8 @@ scenarios that a workstream owns.
 | SEC-16 | P3, M | No release or distribution procedure and no exercised vulnerability response | A release and response procedure is documented, one rehearsed release passes E16 and E18 on the candidate bytes, and one private report is rehearsed |
 | SEC-17 | P3, M | No SSDF 1.1 assessment exists practice by practice, and no control has independent verification | A dated assessment records each practice as met, partial, open or not applicable with a reason, and independent verification is done or declined |
 | SEC-18 | P3, M | The scheduled audit reads only the runtime and retrieval Python packages. No scheduled check covers the pinned container images, the development dependencies or bundled native libraries | Each set is checked on a schedule, or a dated exception records who reviews it and how often |
-| SEC-19 | P3, M | No property test or fuzzer covers the feed, HTML and API parsers or the source coordinate mapping, although the [secure development rules](security/secure-development.md) require one | Bounded property tests with fixed seeds cover these boundaries in CI, or an ADR records why example tests are enough |
+| SEC-19 | P3, M | No property test or fuzzer covers the feed, HTML and API parsers or the source coordinate mapping, although the [secure development rules](security/secure-development.md) require one | E12: bounded property tests with fixed seeds cover these boundaries in CI, including malformed feed dates/encodings, hostile IDs, observable file/network/execute canaries and source text remaining untrusted, or an ADR records why example tests are enough for those obligations |
+| SEC-22 | P2, M | Existing reader denials and Compose checks do not jointly establish E08 and the MCP part of E09 for one declared installed read profile | A bounded native profile covers the forbidden SQL/path/URL/injection/symlink inputs, direct DDL/DML/mutating-function denials, DB/object before/after state, foreign-credential absence, read-only OS evidence custody, egress refusal and fixed error canaries. Record host/profile limits. Any grant or deployment change needs separate authority |
 
 ## Owner decisions
 
@@ -288,8 +295,10 @@ open full acceptance. A workstream stays open until each scenario in its line me
 its pass condition in the [verification plan](testing/verification-plan.md), on
 installed artifacts, for one named revision. Removing its last row does not close it.
 
-No item closes E02, E04 to E09, E11 or E12 yet. SEC-20 first records which parts of
-their pass conditions the current tests cover. The
+No item closes E02, E04 to E09, E11 or E12 yet. The
+[acceptance coverage review of 2026-12-29](testing/acceptance-coverage-2026-12-29.md)
+records their exercised subsets and assigns each remaining obligation to an open
+row. This completes SEC-20's inventory, not those scenarios. The
 [dated alignment review](testing/roadmap-alignment-2026-10-19.md) names code and
 test anchors as of 2026-10-19.
 

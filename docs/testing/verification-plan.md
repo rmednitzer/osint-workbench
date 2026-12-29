@@ -15,6 +15,14 @@ operational-infrastructure acceptance is claimed. Disposable hosted runners,
 real local synthetic inference and synthetic HTTPS provider/database fixtures
 have been exercised separately.
 
+## Pass-condition coverage inventory
+
+The [review of 2026-12-29](acceptance-coverage-2026-12-29.md) maps the implemented
+and exercised subsets of E02, E04 to E09, E11 and E12 at `fecfebe` to their
+remaining obligations and open backlog rows. It also records the E07 oracle's
+conflict with permitted local retrieval inference. Full scenario markers below
+remain NOT RUN; a regression subset does not satisfy the whole pass condition.
+
 ## Executed subset at the audit baseline
 
 This section records one earlier baseline. [STATUS](../../STATUS.md) holds later

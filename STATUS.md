@@ -57,6 +57,13 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
+The [acceptance coverage review of 2026-12-29](docs/testing/acceptance-coverage-2026-12-29.md)
+maps each pass condition of E02, E04 to E09, E11 and E12 at `fecfebe` to named
+test assertions and remaining backlog work. This completes SEC-20's inventory;
+the full scenarios remain open. The record distinguishes the installed regression
+results from missing combined acceptance evidence and records E07's conflict
+with the permitted local retrieval profile.
+
 For MCP-2, [stdio tests](tests/test_mcp_protocol.py) exercise rate exhaustion and
 refill and refusal before backend dispatch. In both supported protocol modes, a
 cancelled call retains its only backend slot until the real thread exits.
