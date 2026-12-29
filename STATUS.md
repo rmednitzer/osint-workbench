@@ -14,7 +14,7 @@ governs which question. Requirements, proposed ADRs and the
 ## Current contracts
 
 Core schema **17**, retrieval profile **5**, checkpoint format **3**.
-The programme contains 84 ADRs, 58 requirements and 51 full acceptance scenarios.
+The programme contains 85 ADRs, 58 requirements and 51 full acceptance scenarios.
 
 - Python: the package accepts `>=3.12,<3.15`. Required tests run on Ubuntu 24.04
   with Python 3.12 and on Ubuntu 26.04 with Python 3.14. See
@@ -39,7 +39,7 @@ runbook has the full contract.
 | [Feeds](docs/scheduled-acquisition.md) and [static HTML](docs/static-html-acquisition.md) | RSS, Atom and one-page static HTML over public HTTP(S), pinned addresses with explicit special-use exclusions on every hop, byte and time limits, conditional requests, due ticks, backoff, bounded `Retry-After`. Identical entries count once. Conflicting entries with the same identity fail the feed. An entry that no document can hold is [refused alone](docs/adr/0070-text-storage-limits.md). An entry without a title or a text is [stored or refused by rule](docs/adr/0071-feed-entries-and-block-breaks.md), and both extractors end lines at block elements | Refused entries are only counted. No JavaScript, crawling, PDF or archives. Compressed responses are refused. Limits are per source, not per host. Rights are declared by the operator; `robots.txt` is not read |
 | [JSON APIs](docs/api-acquisition.md), [KEV format](docs/kev-acquisition.md), [OAuth](docs/oauth-acquisition.md) | HTTPS GET pages with atomic continuation and the same refusal of single items, a KEV catalogue adapter, credentials by reference, bearer, API key and client-credentials authentication. Runs report `SOURCE_RETRY_AFTER_CAPPED` for valid waits beyond seven days | One page per tick. Only sources declared unmetered and free for all existing uses. No other provider adapter or OAuth flow |
 | [Jobs](docs/workflows.md) | Leases, fencing, bounded retries, renewal, cancellation, operation-bound chunk requests, verified chunk output, separate SQL identities for chunking, local enrichment and remote dispatch | Cancellation stops acceptance, not computation or remote cost. An operator can list, requeue and [acknowledge](docs/adr/0074-job-repair.md) failed jobs under the writer credential. A requeue checks no store, server or route |
-| [MCP and CLI reads](docs/mcp-read-contract.md) | Seven read-only stdio tools with untrusted-data warnings, strict schemas, a 64 KiB result limit, source and publication filters, a references view, exact document ranges and an exact reader-grant check | Live pages, no snapshot across calls. No rate limit. No remote transport. No assistant client has been tested |
+| [MCP and CLI reads](docs/mcp-read-contract.md) | Seven read-only stdio tools with untrusted-data warnings, strict schemas, a 64 KiB result limit, source and publication filters, a references view, exact document ranges, an exact reader-grant check and process-local call admission | Live pages, no snapshot across calls. Rate and outstanding work are bounded per server, not across processes. Cancellation does not stop backend work. No remote transport. No assistant client has been tested |
 | [Lexical search](docs/mcp-read-contract.md#lexical-matching) | PostgreSQL full-text search with deterministic order. [CVE and GHSA identifiers](docs/adr/0072-identifier-search.md) are found anywhere in a title or text | The `simple` configuration has no stemming, German compound splitting or folding. Phrases and other hyphenated words can be missed in long documents. The index of a very long text can miss some of its words. The status counts such documents |
 | [Hybrid retrieval](docs/local-retrieval.md) | Local ONNX embeddings, token-aware chunks, exact pgvector ranking with rank fusion, optional pair reranking, generations with atomic activation, and rollback while the corpus is unchanged | Per generation at most 1,000 documents, 2,000,000 code points and 4,096 chunks. No approximate index, incremental build or persistent cache. No pretrained model is adopted |
 | [Local generation](docs/local-intelligence.md) and [local chat API](docs/local-inference-api.md) | llama.cpp over a Unix socket with literal source tokens, or an operator-qualified compatible chat server on loopback or a private address, one shared admission lock, receipts for uncertain work, [checks before a claim](docs/adr/0069-readiness-before-claim.md) so that a refused lock, an unresolved receipt, an unusable server or an unusable evidence store costs no queued job | Runtime, model and no-forwarding facts are operator declarations. No Ollama or vLLM deployment is qualified. One host, no GPU evidence. An unresolved receipt stops local enrichment until an operator resolves it |
@@ -56,6 +56,15 @@ its exactly selected generator identity. A `document.chunked` row records commit
 chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
+
+For MCP-2, [stdio tests](tests/test_mcp_protocol.py) exercise rate exhaustion and
+refill and refusal before backend dispatch. In both supported protocol modes, a
+cancelled call retains its only backend slot until the real thread exits.
+[Boundary tests](tests/test_mcp_admission.py) check exact token refill, the burst
+ceiling, invalid operator settings, backend and submission failure recovery, and cancellation while an
+admitted read is queued in an occupied executor. These tests establish the
+[local admission contract](docs/adr/0085-bounded-mcp-admission.md), not whole-call
+termination, cross-process fairness or an operational capacity target.
 
 For SEC-21, the [partial-frame resolver test](tests/test_dns_policy.py) starts its
 short deadline after a real child is ready. The separate cold-spawn deadline test

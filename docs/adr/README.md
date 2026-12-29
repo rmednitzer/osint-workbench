@@ -97,3 +97,4 @@ the exact relation.
 | [0082](0082-lifecycle-capacity.md) | Reserve policy capacity in the writing transaction | PROPOSED for the reference PostgreSQL profile |  |
 | [0083](0083-gc-batches.md) | Review orphan objects in bounded batches | PROPOSED for the reference maintenance commands |  |
 | [0084](0084-retain-run-references.md) | Keep the first run for each source and raw body | ACCEPTED for the reference maintenance commands |  |
+| [0085](0085-bounded-mcp-admission.md) | Bound stdio tool-call rate and actual outstanding backend work | ACCEPTED for the bounded stdio server |  |

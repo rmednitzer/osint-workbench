@@ -182,7 +182,6 @@ scenarios that a workstream owns.
 
 | ID | Priority, size | Current gap | Done when |
 | --- | --- | --- | --- |
-| MCP-2 | P2, S | The server has no rate limit, and only the thread pool bounds concurrency. MCP 2026-07-28 requires servers to rate limit tool calls | A tested limit, or an ADR that records why local stdio has none |
 | MCP-4 | P2, M | Tests use one SDK client. Assistant clients and their token limits are unverified | E51: a dated matrix of client, protocol revision and version, including pagination and refusal cases |
 | MCP-3 | P3, S | `make_server` reports no version, an unknown tool is a tool error instead of JSON-RPC -32602, only search emits RFC 3339 timestamps, and a wrong evidence root is not detected at startup | All four are corrected with protocol tests, or recorded as accepted |
 | MCP-5 | P3, L | No remote transport. The [target design](adr/0017-remote-mcp.md) follows MCP 2026-07-28, which has no protocol sessions | E49 to E51: TLS, RFC 9728 metadata, issuer, audience, expiry, scope and origin checks on every request, no token passthrough, handles bound to principal and workspace, refusal tests across principals and workspaces, the same application semantics over stdio and HTTP with independent clients, a limit per principal and an off switch that leaves stdio working. Never an unauthenticated default listener |

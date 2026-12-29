@@ -50,14 +50,16 @@ class Service:
     def document(self,document_id,offset=0,size=16000): return {'document_id':document_id}
     def evidence(self,snapshot_id): return {'snapshot_id':snapshot_id,'integrity':'verified'}
     def sources(self): return [{'source_id':'synthetic'}]
-    def status(self): return {'documents':1}
+    def status(self):
+        (root/'status-entered').write_text('entered')
+        return {'documents':1}
     def assertions(self,document_id=None,subject=None,limit=100,offset=0): return []
     def briefing(self,briefing_id): return {'briefing_id':briefing_id,'items':[]}
 asyncio.run(serve(Service()))
 """
 
 
-def parameters(tmp_path):
+def parameters(tmp_path, *, env=None):
     return StdioServerParameters(
         command=sys.executable,
         args=[
@@ -67,6 +69,7 @@ def parameters(tmp_path):
             str(Path(mcp_server.__file__).resolve().parents[1]),
             str(tmp_path),
         ],
+        env=env,
     )
 
 
@@ -173,6 +176,63 @@ def test_stdio_cancellation_leaves_thread_work_running_until_released_and_sessio
                         await request
             status = await client.call_tool("pipeline_status")
             assert decoded(status) == {"documents": 1} and request.cancelled()
+
+    asyncio.run(run())
+
+
+def test_stdio_rate_exhaustion_and_refill_refuse_before_backend_dispatch(tmp_path):
+    async def run():
+        params = parameters(tmp_path, env={"OW_MCP_CALLS_PER_SECOND": "1"})
+        async with Client(params, mode="2026-07-28", read_timeout_seconds=5) as client:
+            invalid = await client.call_tool("shell", {})
+            assert decoded(invalid) == {"error": "UNKNOWN_TOOL"}
+            refused = await client.call_tool("pipeline_status")
+            assert refused.is_error and decoded(refused) == {"error": "MCP_RATE_LIMITED"}
+            assert not (tmp_path / "status-entered").exists()
+            await asyncio.sleep(1.05)
+            recovered = await client.call_tool("pipeline_status")
+            assert not recovered.is_error and decoded(recovered) == {"documents": 1}
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("mode", ["2026-07-28", "legacy"], ids=["modern", "legacy"])
+def test_stdio_cancelled_backend_keeps_capacity_until_real_thread_exit(tmp_path, mode):
+    async def wait_for_file(name):
+        async with asyncio.timeout(3):
+            while not (tmp_path / name).exists():
+                await asyncio.sleep(0.01)
+
+    async def run():
+        params = parameters(tmp_path, env={"OW_MCP_MAX_INFLIGHT": "1"})
+        async with Client(params, mode=mode, read_timeout_seconds=5) as client:
+            request = asyncio.create_task(client.call_tool("search_documents", {"query": "block"}))
+            try:
+                await wait_for_file("entered")
+                busy = await client.call_tool("pipeline_status")
+                assert busy.is_error and decoded(busy) == {"error": "MCP_BUSY"}
+                request.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await request
+                busy = await client.call_tool("pipeline_status")
+                assert busy.is_error and decoded(busy) == {"error": "MCP_BUSY"}
+                assert not (tmp_path / "finished").exists()
+                assert not (tmp_path / "status-entered").exists()
+            finally:
+                (tmp_path / "release").write_text("release")
+                await wait_for_file("finished")
+                if not request.done():
+                    request.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await request
+            async with asyncio.timeout(3):
+                while True:
+                    recovered = await client.call_tool("pipeline_status")
+                    if not recovered.is_error:
+                        break
+                    assert decoded(recovered) == {"error": "MCP_BUSY"}
+                    await asyncio.sleep(0.01)
+            assert decoded(recovered) == {"documents": 1} and request.cancelled()
 
     asyncio.run(run())
 

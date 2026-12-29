@@ -106,10 +106,36 @@ Known limits for client operators:
 - Cancelling a request suppresses its response. The database or local model work
   keeps running. Each SQL statement is limited to 10 s (lock waits to 5 s) and
   each encoder or reranker process to 45 s. There is no deadline for a whole call.
-- There is no rate limit and no concurrency or queue limit of the server's own,
-  although the specification requires servers to rate limit tool calls. Reads run
-  on the Python default thread pool. This is acceptable only for a single trusted
-  client that owns the process. Limit call volume in the client.
+- Admission is local to one server process. Multiple processes have independent
+  budgets. There is no fairness guarantee between tools, clients or local model
+  work, and no whole-call deadline.
+
+### Call admission
+
+Each server has a token bucket for `tools/call` and a separate bound on outstanding
+backend reads. Defaults are 60 calls per second, with an initial and maximum burst
+of 60, and four outstanding reads. Tokens refill continuously using a monotonic
+clock. Idle time cannot build a larger burst. Every invocation that reaches the
+tool handler consumes one token, including invalid arguments, unknown tools and
+calls refused because backend capacity is busy. Discovery and malformed protocol
+frames do not run the backend and do not consume this tool-call budget.
+
+The operator can set `OW_MCP_CALLS_PER_SECOND` from 1 to 1000 and
+`OW_MCP_MAX_INFLIGHT` from 1 to 32 before startup. Both must be ASCII decimal
+integers of at most four digits. A setting cannot disable admission. Invalid
+settings stop startup with `MCP_CONFIGURATION_INVALID`. Defaults are conservative
+software bounds, not measured capacity or a service target; lower them for an
+expensive read profile.
+
+An exhausted bucket returns `MCP_RATE_LIMITED`; full backend capacity returns
+`MCP_BUSY`. Neither refusal submits a backend read. There is no application queue
+waiting for a slot. Admitted reads use Python's default executor, so a slot also
+covers any wait in that executor. Cancellation suppresses the response but retains
+the slot until the actual backend exits, including when it was queued before
+starting. Success and failure both release the slot. Retry later, after allowing
+tokens to refill or existing work to finish; the server does not retry for the
+client. Restart resets these process-local budgets. See
+[ADR-0085](adr/0085-bounded-mcp-admission.md).
 
 ## Search scope and results
 
@@ -350,6 +376,8 @@ logs privately.
 | Code | Meaning and action |
 | --- | --- |
 | `UNKNOWN_TOOL`, `INVALID_ARGUMENTS` | Not one of the seven tools, or arguments that fail the advertised schema |
+| `MCP_RATE_LIMITED` | This server's token bucket is empty. Slow calls and allow tokens to refill |
+| `MCP_BUSY` | The outstanding backend-read limit is reached, including cancelled calls whose work has not finished. Retry after work exits |
 | `INVALID_QUERY`, `INVALID_SEARCH_FILTER` | Blank or NUL-containing query; bad source ID, timestamp or interval |
 | `INVALID_PAGE` | `page_offset` lies beyond the fetched rows. Use the returned `next_page` unchanged, or restart |
 | `DOCUMENT_NOT_FOUND`, `SNAPSHOT_NOT_FOUND`, `BRIEFING_NOT_FOUND` | Unknown ID, or no longer visible (for example retired or expired) |

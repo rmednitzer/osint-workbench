@@ -1,5 +1,8 @@
 import asyncio
 import json
+import os
+import threading
+import time
 from typing import Annotated, Literal, Required, TypedDict
 
 from mcp import types
@@ -12,6 +15,95 @@ from .errors import WorkbenchError
 from .service import ReadService
 
 MAX_RESULT_BYTES = 65536
+
+
+def _operator_limit(name, default, maximum):
+    value = os.environ.get(name, str(default))
+    if not value.isascii() or not value.isdecimal() or len(value) > 4:
+        raise WorkbenchError("MCP_CONFIGURATION_INVALID")
+    result = int(value)
+    if not 1 <= result <= maximum:
+        raise WorkbenchError("MCP_CONFIGURATION_INVALID")
+    return result
+
+
+class _ToolAdmission:
+    """One server's rate budget and actual outstanding backend work."""
+
+    def __init__(self, rate, maximum, *, clock=time.monotonic):
+        self.rate = rate
+        self.maximum = maximum
+        self._clock = clock
+        self._updated = clock()
+        self._tokens = float(rate)
+        self._inflight = 0
+        self._lock = threading.Lock()
+        self._pending = set()
+
+    def check_rate(self):
+        with self._lock:
+            now = max(self._updated, self._clock())
+            self._tokens = min(self.rate, self._tokens + (now - self._updated) * self.rate)
+            self._updated = now
+            if self._tokens < 1:
+                raise WorkbenchError("MCP_RATE_LIMITED")
+            self._tokens -= 1
+
+    async def run(self, function, *args):
+        with self._lock:
+            if self._inflight >= self.maximum:
+                raise WorkbenchError("MCP_BUSY")
+            self._inflight += 1
+        state = "reserved"
+
+        def release():
+            nonlocal state
+            self._inflight -= 1
+            state = "released"
+
+        def invoke():
+            nonlocal state
+            with self._lock:
+                # Submission can fail after queuing. Abandoned wrappers must
+                # not start backend work after their reservation was returned.
+                if state == "released":
+                    return None
+                state = "running"
+            try:
+                return function(*args)
+            finally:
+                # Caller cancellation cannot release work that is still running.
+                with self._lock:
+                    release()
+
+        async def dispatch():
+            try:
+                return await asyncio.to_thread(invoke)
+            finally:
+                with self._lock:
+                    if state == "reserved":
+                        release()
+
+        coroutine = dispatch()
+        try:
+            task = asyncio.create_task(coroutine)
+        except BaseException:
+            coroutine.close()
+            with self._lock:
+                if state == "reserved":
+                    release()
+            raise
+        self._pending.add(task)
+        task.add_done_callback(self._completed)
+        return await asyncio.shield(task)
+
+    def _completed(self, task):
+        self._pending.discard(task)
+        if not task.cancelled():
+            # A cancelled caller still owns no response or exception details.
+            task.exception()
+
+
 # One strict contract drives both list_tools and dispatch. Optional keys may
 # be omitted, but explicit nulls, unknown keys and scalar coercion are refused.
 _inputs = with_config(extra="forbid", strict=True)
@@ -253,6 +345,10 @@ def _bounded_read(service, name, arguments):
 
 
 def make_server(service: ReadService) -> Server:
+    admission = _ToolAdmission(
+        _operator_limit("OW_MCP_CALLS_PER_SECOND", 60, 1000),
+        _operator_limit("OW_MCP_MAX_INFLIGHT", 4, 32),
+    )
     tools = TOOLS.copy()
     if getattr(service, "reranker", None) is not None:
         tools["search_documents"] = _search_inputs(32, 32)
@@ -316,6 +412,7 @@ def make_server(service: ReadService) -> Server:
         ctx: ServerRequestContext, params: types.CallToolRequestParams
     ) -> types.CallToolResult:
         try:
+            admission.check_rate()
             name, arguments = params.name, params.arguments if params.arguments is not None else {}
             if name not in adapters:
                 raise WorkbenchError("UNKNOWN_TOOL")
@@ -323,7 +420,7 @@ def make_server(service: ReadService) -> Server:
                 selectors = adapters[name].validate_python(arguments)
             except ValidationError:
                 raise WorkbenchError("INVALID_ARGUMENTS") from None
-            text = await asyncio.to_thread(_bounded_read, service, name, selectors)
+            text = await admission.run(_bounded_read, service, name, selectors)
             return types.CallToolResult(content=[types.TextContent(type="text", text=text)])
         except WorkbenchError as exc:
             code = exc.code

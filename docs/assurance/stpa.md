@@ -1380,3 +1380,19 @@ It adds no hazard and claims no coverage of those lists.
 | Clients may ignore the untrusted-data warning | All seven descriptions carry it over stdio. Client behaviour remains outside the server guarantee |
 | No tool rate limit and no concurrency or queue limit of the server's own, although MCP 2026-07-28 requires servers to rate limit tool invocations | Open; result bounds and statement and child-process timeouts do not limit call rate |
 | No tool-invocation audit log (MCP08:2025) | Open; whether to record calls, given privacy cost, is undecided |
+
+## MCP call admission (2026-12-29)
+
+[ADR-0085](../adr/0085-bounded-mcp-admission.md) succeeds the rate-limit residual
+in the dated threat mapping above. It adds admission to CA6 without expanding
+the seven-read authority. H6 and H9 remain relevant when a caller cancels but
+the backend continues using resources.
+
+| Unsafe action | Constraint | Evidence |
+| --- | --- | --- |
+| U158. CA6 accepts an unbounded rate or queues reads beyond its declared capacity | C158 uses a process-local monotonic token bucket and refuses a full outstanding-read cap before backend submission | [Boundary tests](../../tests/test_mcp_admission.py) check refill and burst limits; [stdio tests](../../tests/test_mcp_protocol.py) observe fixed refusals and no backend entry |
+| U159. CA6 releases capacity when a cancelled caller leaves its backend running or queued | C159 retains admitted work and releases its slot only when the actual backend thread exits, including failure | Executor-queue cancellation and both stdio protocol modes refuse replacement work until the original backend finishes, then recover |
+
+No model or client decision can bypass this admission within one server. Other
+processes, tool fairness, a whole-call deadline and actual cancellation of backend
+work remain outside this control. This closes MCP-2, not MCP-8 or full E07/E08.

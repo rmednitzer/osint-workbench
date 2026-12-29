@@ -78,6 +78,12 @@ source list.
 | `OW_EVIDENCE_MAX_BYTES` | The same four producers, `restore` for its new store, and `diagnose --check-capacity` to report the budget | Total store budget, default 1 GiB. Use one value for all of them. A store also admits at most 100,000 objects |
 | `OW_ENCODER_MANIFEST`, `OW_RERANKER_MANIFEST` | `search`, `status`, `health`, `mcp`, `briefing show` | Optional local model manifests for [hybrid retrieval](local-retrieval.md). Never selected by a client |
 | `OW_INFERENCE_LOCK` | Commands that run local inference | Path of the cooperative admission lock. The default is one file per user in `/tmp`, so independent processes of the same user share it |
+| `OW_MCP_CALLS_PER_SECOND` | `mcp` | Process-local tool-call token bucket: 1 to 1000, default 60; the same number is the maximum burst |
+| `OW_MCP_MAX_INFLIGHT` | `mcp` | Maximum outstanding backend reads, including cancelled work until it exits: 1 to 32, default 4 |
+
+The MCP settings must be ASCII decimal integers of at most four digits. Invalid
+values refuse startup with `MCP_CONFIGURATION_INVALID`. See the
+[call admission contract](mcp-read-contract.md#call-admission) for refusal and retry.
 
 `diagnose` reports only whether the four read-profile variables are present:
 `OW_READER_DSN`, `OW_EVIDENCE_ROOT`, `OW_ENCODER_MANIFEST` and
