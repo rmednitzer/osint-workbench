@@ -31,10 +31,6 @@ def authored_resolver_child(host, port, pipe):
         if host.startswith("hang:"):
             Path(host.removeprefix("hang:")).write_text("resolver-entered")
             threading.Event().wait(60)
-        elif host.startswith("partial:"):
-            Path(host.removeprefix("partial:")).write_text("resolver-entered")
-            os.write(pipe.fileno(), struct.pack("!i", 100) + b"x")
-            threading.Event().wait(60)
         elif host == "oversized-packet.fixture.invalid":
             os.write(pipe.fileno(), struct.pack("!i", 4097))
             threading.Event().wait(60)
@@ -46,3 +42,14 @@ def authored_resolver_child(host, port, pipe):
             pipe.send_bytes(json.dumps(ANSWERS[host], separators=(",", ":")).encode())
     finally:
         pipe.close()
+
+
+def partial_resolver_child(pipe, control):
+    """Publish an incomplete frame before reporting readiness to the parent."""
+    try:
+        os.write(pipe.fileno(), struct.pack("!i", 100) + b"x")
+        os.write(control.fileno(), b"r")
+        threading.Event().wait(60)
+    finally:
+        pipe.close()
+        control.close()

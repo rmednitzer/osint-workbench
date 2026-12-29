@@ -57,6 +57,13 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
+For SEC-21, the [partial-frame resolver test](tests/test_dns_policy.py) starts its
+short deadline after a real child is ready. The separate cold-spawn deadline test
+is unchanged. The [local timing record](docs/testing/dns-deadline-2026-12-29.md)
+reports 20 consecutive passes with eight busy workers on four CPUs, a delayed-start
+control that distinguishes the old and new fixtures, and rejection of a two-second
+deadline fault. These checks do not establish timing on every host or load.
+
 For OPS-5, the [offline template comparison](docs/deployment.md#offline-template-comparison)
 has an explicit `api-shared` profile. The [template tests](tests/test_deployment_templates.py)
 exercise the CLI on an API-only fixture, distinguish drift in either sharing

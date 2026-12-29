@@ -2,6 +2,7 @@
 
 import json
 import multiprocessing
+import os
 import socket
 import threading
 import time
@@ -11,7 +12,7 @@ import pytest
 
 from osint_workbench import fetch as acquisition
 from osint_workbench.errors import WorkbenchError
-from tests.dns_fixture import authored_resolver_child
+from tests.dns_fixture import authored_resolver_child, partial_resolver_child
 
 
 @pytest.mark.parametrize(
@@ -133,22 +134,56 @@ def test_real_spawn_resolver_deadline_terminates_entered_child(monkeypatch, tmp_
         close_observed_children(children)
 
 
-def test_partial_ipc_frame_obeys_deadline_and_reaps_child_and_receiver(monkeypatch, tmp_path):
-    children = observe_spawn_children(monkeypatch)
-    monkeypatch.setattr(acquisition, "_resolve_child", authored_resolver_child)
+def test_partial_ipc_frame_obeys_deadline_and_reaps_child_and_receiver(monkeypatch):
+    context = multiprocessing.get_context("spawn")
+    parent, child = context.Pipe(duplex=False)
+    control, peer = context.Pipe(duplex=False)
+    process = context.Process(target=partial_resolver_child, args=(child, peer), daemon=True)
     before = receiver_threads()
-    marker = tmp_path / "partial-resolver-started"
-    started = time.monotonic()
     try:
+        # Cold startup has its own end-to-end test. This case starts its short
+        # deadline after a real child has published the incomplete frame.
+        process.start()
+        peer.close()
+        assert control.poll(10), "partial-frame sender did not finish startup"
+        ready = os.read(control.fileno(), 1)
+        assert ready == b"r"
+
+        def require_ready_sender():
+            assert process.is_alive()
+
+        class ReadyContext:
+            def Pipe(self, *, duplex):
+                assert duplex is False
+                return parent, child
+
+            def Process(self, **kwargs):
+                assert kwargs == {
+                    "target": acquisition._resolve_child,
+                    "args": ("partial.fixture.invalid", 80, child),
+                    "daemon": True,
+                }
+                return process
+
+        def ready_context(method):
+            assert method == "spawn"
+            return ReadyContext()
+
+        monkeypatch.setattr(process, "start", require_ready_sender)
+        monkeypatch.setattr(acquisition.multiprocessing, "get_context", ready_context)
+        started = time.monotonic()
         with pytest.raises(WorkbenchError, match="^FETCH_DEADLINE$"):
-            acquisition.resolve("partial:" + str(marker), 80, started + 0.5)
-        assert marker.read_text() == "resolver-entered"
+            acquisition.resolve("partial.fixture.invalid", 80, started + 0.5)
         assert 0.4 <= time.monotonic() - started < 1.25
-        assert len(children) == 1 and not children[0].is_alive()
-        assert children[0].exitcode is not None and children[0].exitcode != 0
+        assert not process.is_alive()
+        assert process.exitcode is not None and process.exitcode != 0
         assert receiver_threads() == before
     finally:
-        close_observed_children(children)
+        close_observed_children([process])
+        parent.close()
+        child.close()
+        control.close()
+        peer.close()
 
 
 @pytest.mark.parametrize(

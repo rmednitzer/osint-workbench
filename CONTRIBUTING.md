@@ -42,6 +42,17 @@ Two host conditions affect local results:
 
 ## Proportional test design
 
+The resolver deadline cases separate cold startup from an incomplete IPC frame.
+The cold-spawn case retains its end-to-end deadline. The partial-frame case gives
+a real spawned sender a separate ten-second setup bound, then runs the unchanged
+0.5-second timed call against its already-published incomplete frame. Its context
+supplies that process and pipe
+instead of starting another interpreter. The receive thread, incomplete frame,
+deadline, termination and reaping remain real. The test checks that the frame was
+published, that elapsed time stays between 0.4 and 1.25 seconds, and that neither
+the child nor the receiver survives. This fixture does not change the production
+resolver's deadline, which includes process startup.
+
 Choose tests by the independent fault they detect and the consequence of missing
 it. There is no required test count, per-change test quota or coverage-percentage
 target. A case count is an observation of a revision, not evidence of completeness.
