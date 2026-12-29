@@ -73,6 +73,16 @@ killing it can leave partial accepted items and an interrupted attempt. Per-sour
 session locks prevent overlapping acceptance across current collectors, but they
 are not a global per-host quota or a distributed execution-termination guarantee.
 
+A competing collector reports `busy` before a request or collection-run row is
+created. It is not a recorded successful or failed run; the caller must retain
+that returned outcome if it needs an invocation audit. An admitted successful
+replay does record a run, while retaining the same item, snapshot and job. The
+[bounded process receipt](testing/collector-process-replay-2026-12-29.md) checks
+these outcomes with independent CLI processes and native SQL/CAS oracles for one
+synthetic source. It does not establish a global scheduler, crash recovery or
+network/provider acceptance. No automatic retry follows from `busy`; select a
+later bounded tick without bypassing a stored publisher wait.
+
 A due attempt durably reserves its next eligible time before dispatch. Consecutive
 failed or unconfirmed attempts use `min(86400, poll_seconds * 2^n)` seconds, where
 `n` is the previous failure count; success resets the counter and schedules the

@@ -57,6 +57,17 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
+For ACQ-21, the [independent-process collector test](tests/test_collector_process_replay.py)
+uses five normal CLI children for a single-item source: held A, competing A,
+replayed A, changed B and replayed B. Independent native SQL and file-hash oracles
+account for four successful runs, one busy rejection without a run or request,
+two retained versions, one head, two jobs and four CAS objects. A remains readable
+after B, and all children exit with the source lock available. The [dated receipt](docs/testing/collector-process-replay-2026-12-29.md)
+binds the installed application, fixture hashes and eight passing targeted tests
+with no skips or warnings on CPython 3.12.14, PostgreSQL 18.7 and pgvector 1.0.0.
+The HTTP stream is authored; full E02, other profiles and current-commit LTS gates
+are separate. No runtime, schema or permission change follows.
+
 For ACQ-20, the [feed-region tests](tests/test_feed_regions.py) exercise the real
 sanitizer and isolated child: matched/nested exclusion, crossed/unclosed recovery,
 self-closed tags, comments/attributes, literal references, field fallback and
