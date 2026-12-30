@@ -128,8 +128,8 @@ cd osint-workbench
 git rev-parse --verify 'refs/remotes/origin/main^{commit}'
 ```
 
-An existing or hosted checkout needs three checks before installation, because
-the refusal message does not say which one failed:
+An existing or hosted checkout needs three checks before installation. Setup
+refusals now have fixed names; they do not echo the rejected input:
 
 - If `git rev-parse --is-shallow-repository` prints `true`, run
   `git fetch --unshallow origin` first.
@@ -152,8 +152,33 @@ python3 -I scripts/guard_commits.py verify --base "$PUBLIC_BASE"
 Installation sets the clone's Git name and email if absent. It refuses competing
 local identities, alternate hook paths and conflicting hook files. It installs
 private copies of the reviewed scripts and base in `.git/hooks/ow-publication`.
-It writes these before it checks the effective identity, so a refused `install`
-can leave the hooks active. Fix the cause and run `install` again.
+Before writing hooks or local settings, it validates the existing optional private
+policy and the prospective effective author and committer. The intended local
+identity may replace an absent local setting and an old global default; environment
+and surviving command/worktree overrides remain subject to the same exact identity
+checks. Invalid setup arguments, including unknown actions, receive a fixed refusal
+without reproducing the argument.
+
+The input preflight is not a transaction over configuration and files. An I/O
+failure during installation or a concurrent change after preflight can leave a
+partial setup; the actual identity and private policy are checked again afterwards.
+Inspect and preserve that state before retrying. No automatic rollback or deletion
+is performed.
+
+| Fixed setup refusal | What to inspect |
+| --- | --- |
+| `setup-arguments` | Use `--help`; valid actions are `install` and `verify`, with `--base` |
+| `setup-repository`, `setup-hooks-location` | Run at the main worktree root; inspect unexpected hook-directory links, including loops |
+| `setup-shallow`, `setup-base` | Use full history and the exact reviewed public ancestor |
+| `setup-hooks-path`, `setup-snapshot-link`, `setup-hook-path` | Preserve competing hook paths and links; do not overwrite them |
+| `setup-local-identity`, `setup-role-override` | Inspect existing local user settings and explicit author/committer configuration |
+| `setup-identity-config`, `setup-identity-override` | Inspect Git's config scopes; conflicting command/worktree user settings survive local writes |
+| `setup-effective-identity` | Inspect author/committer environment overrides and the required automation name/email |
+| `setup-policy-input`, `setup-private-policy` | Inspect the supplied private policy's readability/format or identity match privately |
+| `setup-snapshot-input`, `setup-hook-content`, `setup-hook-mode` | Check the reviewed script inputs and existing snapshot/wrapper bytes or executable mode |
+| `setup-write`, `setup-postflight-policy-input`, `setup-postflight-effective-identity`, `setup-postflight-private-policy` | Inspect and preserve possible partial installation and concurrent input changes |
+| `setup-input` | An unexpected setup input was refused; inspect privately without copying it into public diagnostics |
+
 The three executable hooks use that snapshot and the installer's Python
 interpreter. Checking out a branch cannot replace those copies. No network
 access, account update or global Git configuration change is part of setup.

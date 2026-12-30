@@ -57,6 +57,16 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
+For SEC-10, the [clone-local setup guard](scripts/guard_commits.py) validates
+prospective identities and the existing private policy before writing hooks or
+local settings, with fixed safe refusal names. The
+[dated receipt](docs/testing/guard-setup-preflight-2026-12-30.md) binds code commit
+`17bbcfde` and 48 passing Git-entry-point cases on each CPython 3.12.14/3.14.4
+profile. The corrected broader source run retains four current-host systemd
+failures reproduced on the parent and 31 database skips; it is not all green.
+I/O failures or concurrent changes can leave partial setup. Complete hosted and
+final publication gates still apply before integration.
+
 For RET-13, the [native consistency tests](tests/test_retrieval_consistency.py)
 distinguish lexical zero hits from a real reader TCP-path outage and same-session
 MCP recovery. An asymmetric activation race checks accepted corpus-changed G1
