@@ -14,6 +14,7 @@ successor note. Add a row here with each new record.
 
 | Date | Record | Question it answers |
 | --- | --- | --- |
+| 2026-12-30 | [Retrieval consistency](retrieval-consistency-2026-12-30.md) | Whether one real stdio MCP session distinguishes lexical no hits from an owned reader TCP outage/recovery, and a paused native read keeps its accepted generation and exact fixture citations |
 | 2026-12-29 | [Collector process replay](collector-process-replay-2026-12-29.md) | Whether independent installed collector processes account for source-lock contention, immutable replay and changed bytes without duplicate or lost accepted effects |
 | 2026-12-29 | [Native fixture security](native-fixture-security-2026-12-29.md) | Which upstream fixes the v1.2.0/b13368 source contains, which advisories remain unresolved or mitigated, and what the local synthetic qualification establishes |
 | 2026-12-29 | [Acceptance coverage](acceptance-coverage-2026-12-29.md) | Which parts of E02, E04 to E09, E11 and E12 are exercised at `fecfebe`, and which obligations remain open |

@@ -57,6 +57,17 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
+For RET-13, the [native consistency tests](tests/test_retrieval_consistency.py)
+distinguish lexical zero hits from a real reader TCP-path outage and same-session
+MCP recovery. An asymmetric activation race checks accepted corpus-changed G1
+against current G2 with independent document/snapshot citations. The
+[dated receipt](docs/testing/retrieval-consistency-2026-12-30.md) binds test commit
+`0c66917c` and 116 passing selected cases on each installed CPython 3.12.14/3.14.4
+profile, without failures, skips or warnings. Heads stay fixed during the pause.
+Full E04, RET-2 inference failure/fallback, semantic quality and model adoption
+remain open; complete hosted LTS and publication gates still qualify the final
+PR revision separately.
+
 For ACQ-23, the [local matrix](tests/test_network_privacy.py) exercises positive
 proxy traps, real spawned changed-answer/multi-hop TLS and instrumented normal
 CLI controls for empty feeds, a disabled API and one named configuration sentinel.

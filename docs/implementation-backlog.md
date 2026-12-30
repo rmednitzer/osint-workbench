@@ -108,7 +108,6 @@ scenarios that a workstream owns.
 | RET-7 | P3, M | Vectors and chunk sets written before the custody and output checks were added are not requalified, and matching metadata is not evidence of who produced them. `index build` rebuilds current vectors and a new `chunk enqueue` operation verifies one document. No command checks all retained chunk sets, and a conflicting embedding registry row has no reconstruction path | One bounded command verifies the chunk sets of all visible retained documents and reports matches and conflicts. The runbook states how to rebuild vectors, including after a registry conflict |
 | RET-12 | P2, M | The reader's search does not use the `documents_fts` index. `ow.active_documents` is a security barrier and `@@` is not leakproof, so PostgreSQL tests each eligible row. In one run of an identifier search as the reader login, `EXPLAIN ANALYZE` showed 54 ms for 3,000 synthetic documents of 6,800 characters and 319 ms for 12,000. The statement timeout is 10 s | An ADR compares approaches, including no change, without weakening the view or the reader's grants. Either the reader's plan uses an index and the times at both sizes are recorded, or the accepted corpus size under the statement timeout is measured and stated |
 | RET-10 | P3, L | Chunks ignore document sections, and a search uses one encoder | Section-aware chunking and a second encoder are each adopted or rejected against a frozen set |
-| RET-13 | P2, M | E04 has native lexical and sequential generation tests, but no paired native no-match/outage recovery oracle or controlled activation/read race | An installed native search/MCP receipt distinguishes legitimate zero hits from a real database outage and recovery. A controlled concurrent activation returns one accepted generation with independent expected membership and exact document/snapshot citations. RET-2 retains its separate inference-code gap |
 
 ### Local inference and models
 
@@ -288,6 +287,11 @@ records exercised subsets and ownership at its reviewed revision. Current rows
 and the [later bounded network/privacy receipt](testing/network-privacy-2026-12-29.md#committed-qualification-successor-2026-12-29)
 reflect subsequent qualification; full E09, ACQ-11 and SEC-22 remain open. This
 completes SEC-20's inventory, not those scenarios. The
+[bounded retrieval consistency receipt](testing/retrieval-consistency-2026-12-30.md)
+adds RET-13's owned TCP outage/recovery and accepted-generation citation race at
+`0c66917c`, with both installed local LTS selections passing. Full E04 and RET-2
+remain open; complete hosted and publication gates apply to the final PR revision.
+The
 [dated alignment review](testing/roadmap-alignment-2026-10-19.md) names code and
 test anchors as of 2026-10-19.
 

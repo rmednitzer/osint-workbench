@@ -258,6 +258,18 @@ conversion accuracy and numerical compatibility still require validation.
 
 ## Verification and remaining acceptance
 
+The [RET-13 receipt](testing/retrieval-consistency-2026-12-30.md) records two
+native cases in `tests/test_retrieval_consistency.py`: lexical positive/no-hit
+reads, a refused real reader TCP path with fixed MCP `BACKEND_UNAVAILABLE`, then
+recovery through the same surviving stdio child/session; and a controlled read
+paused after G1 admission while a separately committed activation selects G2.
+The old corpus-changed G1 returns only its independently expected eligible C
+citation, while the later current G2 returns B/C. Exact document/snapshot pairs
+and retained A integrity are checked with the actual authored native encoder.
+Heads do not change during the pause. The two installed local LTS profiles passed
+the 116-case selection at `0c66917c`; full E04, concurrent head/hydration drift,
+RET-2 inference failure/fallback and semantic/model quality remain open.
+
 Identical overlapping `LocalEncoder.query` calls on one encoder instance share
 one verified native computation under [ADR-0034](adr/0034-bounded-query-coalescing.md).
 The exact validated query packet binds the flight; owners/waiters and wait time
