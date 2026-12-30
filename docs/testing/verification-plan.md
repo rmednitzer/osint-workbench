@@ -285,7 +285,15 @@ Action: Control time, publish no new articles, stop scheduling, fail a fetch and
 
 Oracle / pass condition: Last attempt and last success differ correctly; configured stale/unknown/disabled/unconfigured states are correct; no fabricated publication date or fresh flag.
 
-Evidence: revision/profile/fixture/tool identity, assertions, bounded sanitized logs and relevant request/job/model/artifact digests. Status: NOT RUN.
+Evidence: revision/profile/fixture/tool identity, assertions, bounded sanitized logs and relevant request/job/model/artifact digests. Status: NOT RUN (full scenario).
+
+The [OPS-12 receipt of 2026-12-30](collection-freshness-2026-12-30.md) covers a
+bounded installed subset at `1f53dced`: real database/monotonic clocks, unchanged
+collection, stopped test dispatch, retained success after an HTTP failure,
+disabled/unconfigured state and missing/future/malformed publisher dates.
+It does not stop or restart a deployed scheduler. Full E05, ACQ-8's empty/all-refused
+feed and error/consent-page semantics, public-network/OS confinement and operational
+alert/SLO acceptance remain open.
 
 ### E06: Crash consistency and restart
 

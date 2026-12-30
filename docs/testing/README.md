@@ -14,6 +14,7 @@ successor note. Add a row here with each new record.
 
 | Date | Record | Question it answers |
 | --- | --- | --- |
+| 2026-12-30 | [Collection freshness](collection-freshness-2026-12-30.md) | Whether real-clock staleness, conditional/manual reuse, a failed fetch and disabled sources keep collection clocks separate from publisher dates on installed application bytes |
 | 2026-12-30 | [Clone-local setup preflight](guard-setup-preflight-2026-12-30.md) | Whether setup input refusals precede local writes, preserve hook/config inputs and retain normal synthetic Git flows |
 | 2026-12-30 | [Retrieval consistency](retrieval-consistency-2026-12-30.md) | Whether one real stdio MCP session distinguishes lexical no hits from an owned reader TCP outage/recovery, and a paused native read keeps its accepted generation and exact fixture citations |
 | 2026-12-29 | [Collector process replay](collector-process-replay-2026-12-29.md) | Whether independent installed collector processes account for source-lock contention, immutable replay and changed bytes without duplicate or lost accepted effects |

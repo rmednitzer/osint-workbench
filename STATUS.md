@@ -57,6 +57,17 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
+For OPS-12, the [real-clock collection tests](tests/test_collection_freshness.py)
+compose installed collection, parsing, SQL/CAS evidence, reader state and the
+normal health CLI. The [dated receipt](docs/testing/collection-freshness-2026-12-30.md)
+binds test commit `1f53dced` and two passing cases on each installed CPython
+3.12.14/3.14.4 profile: unchanged 200/304 reuse, stopped test dispatch, retained
+success after a failed fetch, disabled/unconfigured state and preserved/null
+publisher dates. Full E05, ACQ-8's semantic refusals and deployed scheduler,
+public-network, OS-confinement and alert/SLO acceptance remain open. Broader
+source and final-revision hosted/build/publication gates qualify the revision
+separately.
+
 For SEC-10, the [clone-local setup guard](scripts/guard_commits.py) validates
 prospective identities and the existing private policy before writing hooks or
 local settings, with fixed safe refusal names. The

@@ -197,7 +197,6 @@ scenarios that a workstream owns.
 | OPS-6 | P3, L | No metrics exposition, dashboard, alert rules, monitoring route, capacity baseline, mixed workload or target-host recovery | R50, E14, E15, E46: metrics with bounded labels, an example dashboard and alert rules for failures of enabled profiles, operator thresholds, verified alert delivery, sustained load and recovery with representative queries |
 | OPS-7 | P3, M | Privileged acceptance runs only on hosted runners | R17: a portable disposable-host harness gives the same result |
 | OPS-8 | P3, L | Collection, chunking, health and local enrichment have templates. Dispatch and downstream consumers do not | Dispatch (CLD-3) and any downstream consumer each have a template with service acceptance, or a recorded decision that the profile runs without one. E01: a clean host reaches a working supported profile from the documentation alone |
-| OPS-12 | P2, M | E05 has freshness, collector failure and date regressions, but no controlled-time receipt combining unchanged content, stopped scheduling and missing/future/malformed publisher dates | On an installed artifact, the declared clock and source policy distinguish last attempt/success and stale, unknown, disabled and unconfigured states through that matrix. No publication date or fresh flag is fabricated; ACQ-8's semantic refusals remain visible |
 
 ### Secure development and release
 
