@@ -1,6 +1,7 @@
 """Exercise the actual Git entry points with local-only synthetic repositories."""
 
 import os
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -13,7 +14,7 @@ CANARY = "unapproved-author@unapproved.example"
 
 
 @pytest.fixture
-def clone(tmp_path):
+def clone(tmp_path, monkeypatch):
     environment = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "OW_"))}
     personal_config = tmp_path / "synthetic-global"
     original = f"[user]\n\tname = Synthetic\n\temail = {CANARY}\n"
@@ -22,12 +23,15 @@ def clone(tmp_path):
         GIT_CONFIG_GLOBAL=str(personal_config),
         GIT_CONFIG_NOSYSTEM="1",
         GIT_ALLOW_PROTOCOL="file",
-        HOME=str(tmp_path),
     )
+    # Direct hook/CI subprocesses in these tests inherit the same synthetic Git
+    # inputs. HOME stays untouched, and no operator Git configuration is selected.
+    for key in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "GIT_ALLOW_PROTOCOL"):
+        monkeypatch.setenv(key, environment[key])
     remote = tmp_path / "public.git"
     work = tmp_path / "work"
 
-    def run(*args, cwd=work, data=None, fail=False, env=None):
+    def run(*args, cwd=work, data=None, fail=False, env=None, refusal=None):
         proc = subprocess.run(
             args,
             cwd=cwd,
@@ -40,6 +44,8 @@ def clone(tmp_path):
             assert proc.returncode != 0
             assert CANARY.encode() not in proc.stdout + proc.stderr
             assert b"refused" in proc.stderr or b"Cannot verify" in proc.stderr
+            if refusal:
+                assert proc.stderr == f"Cannot verify privacy setup ({refusal}).\n".encode()
         else:
             assert proc.returncode == 0, proc.stderr
         return proc.stdout.decode().strip()
@@ -55,10 +61,25 @@ def clone(tmp_path):
     base = git("rev-parse", "HEAD")
 
     def setup(action="install", **kwargs):
-        return run(sys.executable, "-I", str(TOOL), action, "--base", base, **kwargs)
+        return run(sys.executable, "-I", "-B", str(TOOL), action, "--base", base, **kwargs)
 
     yield work, remote, git, setup, base
     assert personal_config.read_text() == original
+
+
+def setup_state(work, *, hooks=None):
+    """Record exact clone-local setup inputs without following hook symlinks."""
+    hooks = work / ".git/hooks" if hooks is None else hooks
+    state = {"config": (work / ".git/config").read_bytes()}
+    for path in (hooks, *hooks.rglob("*")):
+        info = path.lstat()
+        content = None
+        if stat.S_ISLNK(info.st_mode):
+            content = os.readlink(path)
+        elif stat.S_ISREG(info.st_mode):
+            content = path.read_bytes()
+        state[str(path.relative_to(work))] = (info.st_mode, info.st_uid, info.st_gid, content)
+    return state
 
 
 def test_fresh_clone_install_and_normal_push(clone):
@@ -77,6 +98,94 @@ def test_fresh_clone_install_and_normal_push(clone):
     git("push", "--quiet", "origin", "HEAD:refs/heads/topic")
     assert git("log", "-1", "--format=%ae %ce", "topic", cwd=remote) == f"{GENERIC} {GENERIC}"
     assert git("rev-parse", "main", cwd=remote) == base
+
+
+@pytest.mark.parametrize("role", ["AUTHOR", "COMMITTER"])
+@pytest.mark.parametrize("field", ["NAME", "EMAIL"])
+def test_setup_refuses_environment_identity_before_writes(clone, role, field):
+    work, _, _, setup, _ = clone
+    before = setup_state(work)
+    value = CANARY if field == "EMAIL" else "Changed synthetic name"
+    setup(fail=True, env={f"GIT_{role}_{field}": value}, refusal="setup-effective-identity")
+    assert setup_state(work) == before
+
+
+def test_setup_refuses_empty_author_override_before_writes(clone):
+    work, _, _, setup, _ = clone
+    before = setup_state(work)
+    setup(fail=True, env={"GIT_AUTHOR_EMAIL": ""}, refusal="setup-effective-identity")
+    assert setup_state(work) == before
+
+
+def test_setup_argument_refusal_is_fixed_and_preserves_state(clone):
+    work, _, _, setup, _ = clone
+    before = setup_state(work)
+    setup(CANARY, fail=True, refusal="setup-arguments")
+    assert "usage:" in setup("--help")
+    assert setup_state(work) == before
+
+
+@pytest.mark.parametrize("scope", ["command", "worktree"])
+@pytest.mark.parametrize("value", [CANARY, ""])
+def test_setup_refuses_surviving_config_override_before_writes(clone, scope, value):
+    work, _, git, setup, _ = clone
+    env = {}
+    if scope == "command":
+        env = {
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "user.email",
+            "GIT_CONFIG_VALUE_0": value,
+        }
+    else:
+        git("config", "extensions.worktreeConfig", "true")
+        git("config", "--worktree", "user.email", value)
+    before = setup_state(work)
+    worktree_config = work / ".git/config.worktree"
+    extra_before = worktree_config.read_bytes() if worktree_config.exists() else None
+    setup(fail=True, env=env, refusal="setup-identity-override")
+    assert setup_state(work) == before
+    assert (worktree_config.read_bytes() if worktree_config.exists() else None) == extra_before
+
+
+@pytest.mark.parametrize("kind", ["invalid", "matching"])
+def test_setup_refuses_private_policy_before_writes(clone, tmp_path, kind):
+    work, _, _, setup, _ = clone
+    private_policy = tmp_path / "synthetic-policy"
+    content = "invalid-json" if kind == "invalid" else '["Automated Contributor"]'
+    private_policy.write_text(content)
+    before = setup_state(work)
+    setup(
+        fail=True,
+        env={"OW_PRIVATE_DENYLIST": str(private_policy)},
+        refusal="setup-policy-input" if kind == "invalid" else "setup-private-policy",
+    )
+    assert setup_state(work) == before
+    assert private_policy.read_text() == content
+
+
+@pytest.mark.parametrize("case", ["no-global-identity", "approved-command-identity"])
+def test_setup_preserves_supported_prospective_identity(clone, tmp_path, case):
+    work, _, git, setup, _ = clone
+    if case == "no-global-identity":
+        # A clone with no hooks directory is supported; retain its sample hooks.
+        (work / ".git/hooks").rename(work / ".git/retained-default-hooks")
+        empty_config = tmp_path / "synthetic-empty-global"
+        empty_config.write_text("")
+        env = {"GIT_CONFIG_GLOBAL": str(empty_config)}
+    else:
+        env = {
+            "GIT_CONFIG_COUNT": "2",
+            "GIT_CONFIG_KEY_0": "user.name",
+            "GIT_CONFIG_VALUE_0": "Automated Contributor",
+            "GIT_CONFIG_KEY_1": "user.email",
+            "GIT_CONFIG_VALUE_1": GENERIC,
+        }
+    setup(env=env)
+    setup("verify", env=env)
+    assert git("config", "--local", "user.email") == GENERIC
+    assert not git("status", "--porcelain")
+    if case == "no-global-identity":
+        assert empty_config.read_bytes() == b""
 
 
 @pytest.mark.parametrize("role", ["author", "committer", "author-option", "message", "coauthor"])
@@ -155,14 +264,35 @@ def test_setup_preserves_existing_choices_and_refuses_conflicts(clone, conflict)
         git("config", "--local", "user.email", CANARY)
     else:
         hook.symlink_to(work / "absent")
+    state = setup_state(work)
     before = git("config", "--local", "--list")
-    setup(fail=True)
+    refusal = {
+        "hook": "setup-hook-content",
+        "core": "setup-hooks-path",
+        "email": "setup-local-identity",
+        "symlink": "setup-hook-path",
+    }[conflict]
+    setup(fail=True, refusal=refusal)
+    assert setup_state(work) == state
     assert git("config", "--local", "--list") == before
     assert not (work / ".git/hooks/ow-publication").exists()
     if conflict == "hook":
         assert hook.read_text() == "custom"
     if conflict == "symlink":
         assert hook.is_symlink()
+
+
+def test_setup_refuses_cyclic_hooks_path_without_echo_or_writes(clone):
+    work, _, _, setup, _ = clone
+    hooks = work / ".git/hooks"
+    retained = work / ".git/retained-hooks"
+    hooks.rename(retained)
+    hooks.symlink_to("hooks", target_is_directory=True)
+    before = setup_state(work, hooks=retained)
+    link = (hooks.lstat().st_mode, os.readlink(hooks))
+    setup(fail=True, refusal="setup-hooks-location")
+    assert setup_state(work, hooks=retained) == before
+    assert (hooks.lstat().st_mode, os.readlink(hooks)) == link
 
 
 def test_changed_snapshot_refused_and_malformed_push_fails_closed(clone):

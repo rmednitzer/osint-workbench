@@ -21,8 +21,24 @@ MAX_REF_BYTES = 16 * 1024
 MAX_REFS = 100
 
 
-def require(ok):
+class SetupRefusal(ValueError):
+    """A fixed setup disposition; never include input or exception text."""
+
+    def __init__(self, code):
+        self.code = code
+        super().__init__(code)
+
+
+class SetupParser(argparse.ArgumentParser):
+    def error(self, message):
+        # argparse's default diagnostic echoes untrusted actions and arguments.
+        raise SetupRefusal("setup-arguments")
+
+
+def require(ok, refusal=None):
     if not ok:
+        if refusal:
+            raise SetupRefusal(refusal)
         raise ValueError
 
 
@@ -63,15 +79,22 @@ def git(*args, **kwargs):
     return policy._git(Path.cwd(), list(args), **kwargs)
 
 
-def check_identity(values):
+def check_identity(values, *, git_options=(), setup_prefix=None):
+    identity_refusal = f"{setup_prefix}-effective-identity" if setup_prefix else None
+    policy_refusal = f"{setup_prefix}-private-policy" if setup_prefix else None
     for role, allowed in (
         ("AUTHOR", policy.AUTHOR_EMAILS),
         ("COMMITTER", policy.COMMITTER_EMAILS),
     ):
-        ident = git("var", f"GIT_{role}_IDENT").decode()
+        ident = git(*git_options, "var", f"GIT_{role}_IDENT").decode()
         match = re.fullmatch(r"[^<>\n]* <([^<>\n]*)> -?[0-9]+ [+-][0-9]{4}\n", ident)
-        require(match and match[1] in allowed)
-        require(not policy._metadata_categories(ident, values, allowed=allowed))
+        require(match and match[1] in allowed, identity_refusal)
+        if setup_prefix:
+            require(
+                ident.rsplit(" ", 2)[0] == f"{policy.AUTOMATION_NAME} <{policy.AUTOMATION_EMAIL}>",
+                identity_refusal,
+            )
+        require(not policy._metadata_categories(ident, values, allowed=allowed), policy_refusal)
 
 
 def check_files(revisions, values):
@@ -178,54 +201,113 @@ def hook_bytes(stage):
     ).encode()
 
 
+def prospective_settings(settings):
+    """Do not hide identity settings that survive the intended local writes."""
+    # The unrelated marker makes an empty lookup succeed without conflating a
+    # missing setting with an explicit empty command/worktree override.
+    fields = git(
+        "-c",
+        "ow.setupProbe=true",
+        "config",
+        "--null",
+        "--show-scope",
+        "--get-regexp",
+        r"^(user\.(name|email)|ow\.setupprobe)$",
+    ).split(b"\0")
+    require(fields.pop() == b"" and len(fields) % 2 == 0, "setup-identity-config")
+    effective = {}
+    for scope, entry in zip(fields[::2], fields[1::2], strict=True):
+        key, separator, value = entry.partition(b"\n")
+        require(
+            scope in (b"system", b"global", b"local", b"worktree", b"command") and separator,
+            "setup-identity-config",
+        )
+        if key in (b"user.name", b"user.email"):
+            effective[key.decode()] = (scope, value)
+    for key, (scope, value) in effective.items():
+        require(
+            scope not in (b"worktree", b"command") or value == settings[key].encode(),
+            "setup-identity-override",
+        )
+    return tuple(part for key, value in settings.items() for part in ("-c", f"{key}={value}"))
+
+
 def setup(install, base):
-    """Refuse competing hooks and local overrides. Never touch the global Git configuration."""
-    root = Path.cwd()
-    require(Path(git("rev-parse", "--show-toplevel").decode().strip()) == root)
-    require(git("rev-parse", "--is-shallow-repository") == b"false\n")
-    require(git("config", "--get", "--default", "", "core.hooksPath") == b"\n")
-    hooks = root / ".git/hooks"
-    require(
-        hooks.resolve() == hooks
-        and Path(git("rev-parse", "--git-path", "hooks").decode().strip()).resolve() == hooks
-    )
-    require(OBJECT_ID.fullmatch(base) and git("cat-file", "-t", base) == b"commit\n")
-    git("merge-base", "--is-ancestor", base, "HEAD")
-    settings = {"user.name": policy.AUTOMATION_NAME, "user.email": policy.AUTOMATION_EMAIL}
-    for key, value in settings.items():
-        current = git("config", "--local", "--get", "--default", "", key).decode().rstrip("\n")
-        require(current == value or (install and not current))
-    for role in ("author", "committer"):
-        for field in ("name", "email"):
-            require(git("config", "--get", "--default", "", f"{role}.{field}") == b"\n")
-    snapshot = hooks / SNAPSHOT
-    require(not snapshot.is_symlink())
-    files = {
-        snapshot / f: (HERE / f).read_bytes() for f in ("guard_commits.py", "check_publication.py")
-    }
-    files[snapshot / "base"] = (base + "\n").encode()
-    files.update({hooks / stage: hook_bytes(stage) for stage in STAGES})
-    for path, data in files.items():
-        require(not path.is_symlink())
-        if path.exists() or not install:
-            require(path.is_file() and path.read_bytes() == data)
-            if path.parent == hooks:
-                require(os.access(path, os.X_OK))
-    if install:
-        hooks.mkdir(mode=0o700, exist_ok=True)
-        snapshot.mkdir(mode=0o700, exist_ok=True)
-        for path, data in files.items():
-            if not path.exists():
-                with path.open("xb") as file:
-                    file.write(data)
-                path.chmod(0o700 if path.parent == hooks else 0o600)
+    """Preflight inputs before writes; I/O failures and races can leave partial setup."""
+    phase = "setup-repository"
+    try:
+        root = Path.cwd()
+        require(Path(git("rev-parse", "--show-toplevel").decode().strip()) == root, phase)
+        phase = "setup-shallow"
+        require(git("rev-parse", "--is-shallow-repository") == b"false\n", phase)
+        phase = "setup-hooks-path"
+        require(git("config", "--get", "--default", "", "core.hooksPath") == b"\n", phase)
+        hooks = root / ".git/hooks"
+        phase = "setup-hooks-location"
+        require(
+            not hooks.is_symlink()
+            and hooks.resolve() == hooks
+            and Path(git("rev-parse", "--git-path", "hooks").decode().strip()).resolve() == hooks,
+            phase,
+        )
+        phase = "setup-base"
+        require(OBJECT_ID.fullmatch(base) and git("cat-file", "-t", base) == b"commit\n", phase)
+        git("merge-base", "--is-ancestor", base, "HEAD")
+        settings = {"user.name": policy.AUTOMATION_NAME, "user.email": policy.AUTOMATION_EMAIL}
+        phase = "setup-local-identity"
         for key, value in settings.items():
-            if git("config", "--local", "--get", "--default", "", key) != (value + "\n").encode():
-                git("config", "--local", key, value)
-    for role in ("AUTHOR", "COMMITTER"):
-        ident = git("var", f"GIT_{role}_IDENT").decode().rsplit(" ", 2)[0]
-        require(ident == f"{policy.AUTOMATION_NAME} <{policy.AUTOMATION_EMAIL}>")
-    check_identity(policy.read_private_policy())
+            current = git("config", "--local", "--get", "--default", "", key).decode().rstrip("\n")
+            require(current == value or (install and not current), phase)
+        phase = "setup-role-override"
+        for role in ("author", "committer"):
+            for field in ("name", "email"):
+                require(git("config", "--get", "--default", "", f"{role}.{field}") == b"\n", phase)
+        snapshot = hooks / SNAPSHOT
+        require(not snapshot.is_symlink(), "setup-snapshot-link")
+        phase = "setup-snapshot-input"
+        files = {
+            snapshot / f: (HERE / f).read_bytes()
+            for f in ("guard_commits.py", "check_publication.py")
+        }
+        files[snapshot / "base"] = (base + "\n").encode()
+        files.update({hooks / stage: hook_bytes(stage) for stage in STAGES})
+        for path, data in files.items():
+            require(not path.is_symlink(), "setup-hook-path")
+            if path.exists() or not install:
+                phase = "setup-hook-content"
+                require(path.is_file() and path.read_bytes() == data, phase)
+                if path.parent == hooks:
+                    require(os.access(path, os.X_OK), "setup-hook-mode")
+        phase = "setup-policy-input"
+        values = policy.read_private_policy()
+        phase = "setup-identity-config"
+        options = prospective_settings(settings)
+        phase = "setup-effective-identity"
+        check_identity(values, git_options=options, setup_prefix="setup")
+        if install:
+            phase = "setup-write"
+            hooks.mkdir(mode=0o700, exist_ok=True)
+            snapshot.mkdir(mode=0o700, exist_ok=True)
+            for path, data in files.items():
+                if not path.exists():
+                    with path.open("xb") as file:
+                        file.write(data)
+                    path.chmod(0o700 if path.parent == hooks else 0o600)
+            for key, value in settings.items():
+                if (
+                    git("config", "--local", "--get", "--default", "", key)
+                    != (value + "\n").encode()
+                ):
+                    git("config", "--local", key, value)
+        phase = "setup-postflight-policy-input"
+        values = policy.read_private_policy()
+        phase = "setup-postflight-effective-identity"
+        check_identity(values, setup_prefix="setup-postflight")
+    except SetupRefusal:
+        raise
+    except (OSError, ValueError, RuntimeError, policy.MetadataError):
+        # Python 3.12 Path.resolve() reports symlink loops as RuntimeError.
+        raise SetupRefusal(phase) from None
 
 
 def main():
@@ -250,7 +332,7 @@ def main():
         if hook:
             run_hook(sys.argv[2], sys.argv[3:])
         else:
-            parser = argparse.ArgumentParser(
+            parser = SetupParser(
                 description=__doc__, epilog="Optional: check-web reports the last GitHub identity."
             )
             parser.add_argument("action", choices=("install", "verify"))
@@ -258,6 +340,9 @@ def main():
             args = parser.parse_args()
             setup(args.action == "install", args.base)
             print("Local Git identity and privacy hooks verified.")
+    except SetupRefusal as exc:
+        print(f"Cannot verify privacy setup ({exc.code}).", file=sys.stderr)
+        return 1
     except (OSError, ValueError, IndexError, policy.MetadataError):
         if hook:
             print(
@@ -266,7 +351,7 @@ def main():
             )
         else:
             print(
-                "Cannot verify privacy setup. Check base, hooks and local overrides.",
+                "Cannot verify privacy setup (setup-input).",
                 file=sys.stderr,
             )
         return 1
