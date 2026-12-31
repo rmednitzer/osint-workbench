@@ -10,6 +10,8 @@ separate explicit-abstention rate. Returning no hits without abstaining is failu
 import hashlib
 import json
 import math
+import random
+import sys
 import unicodedata
 from typing import Annotated, Literal
 
@@ -21,6 +23,11 @@ from .errors import WorkbenchError
 MAX_INPUT_BYTES = 8 * 1024 * 1024
 MAX_JUDGMENTS = 20_000
 SCORER_VERSION = "ranking-replay-v1"
+STATISTICS_POLICY = "paired-ranking-statistics-v1"
+EXACT_SIGN_LIMIT = 12
+RANDOMIZATION_DRAWS = 9999
+RANDOMIZATION_SEED = 0
+WILSON_Z = 1.959963984540054
 Grade = Annotated[int, Field(ge=0, le=3)]
 UnitInterval = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 
@@ -246,13 +253,140 @@ def evaluate(suite: Suite, predictions: Predictions) -> dict:
     return {"payload": receipt, "sha256": hashlib.sha256(_canonical(receipt)).hexdigest()}
 
 
-def compare(suite_data: bytes, baseline_data: bytes, candidate_data: bytes) -> dict:
+def _abstention_interval(rows):
+    trials = len(rows)
+    successes = sum(row["correct_abstention"] for row in rows)
+    result = {"successes": successes, "trials": trials, "rate": None, "wilson_95": None}
+    if trials:
+        rate = successes / trials
+        denominator = 1 + WILSON_Z**2 / trials
+        centre = (rate + WILSON_Z**2 / (2 * trials)) / denominator
+        margin = (
+            WILSON_Z
+            * math.sqrt(rate * (1 - rate) / trials + WILSON_Z**2 / (4 * trials**2))
+            / denominator
+        )
+        result.update(
+            rate=rate,
+            wilson_95={
+                "lower": 0.0 if successes == 0 else max(0.0, centre - margin),
+                "upper": 1.0 if successes == trials else min(1.0, centre + margin),
+            },
+        )
+    return result
+
+
+def _paired_randomization(deltas):
+    result = {
+        "paired_queries": len(deltas),
+        "nonzero_differences": sum(value != 0 for value in deltas),
+        "mean_delta": _mean(deltas),
+        "method": None,
+        "draws": 0,
+        "seed": None,
+        "extreme_draws": 0,
+        "p_value": None,
+    }
+    if not deltas:
+        return result
+    # Binary64 differences are exact integer ratios with power-of-two denominators.
+    # Use their common integer scale so permutation ties need no rounding tolerance.
+    ratios = [value.as_integer_ratio() for value in deltas if value != 0]
+    denominator = max((value[1] for value in ratios), default=1)
+    weights = [numerator * (denominator // divisor) for numerator, divisor in ratios]
+    observed = abs(sum(weights))
+    nonzero = len(weights)
+    exact = nonzero <= EXACT_SIGN_LIMIT
+    draws = 1 << nonzero if exact else RANDOMIZATION_DRAWS
+    if exact:
+        signs = range(draws)
+    else:
+        # Reproducible statistical sampling only; never used for security.
+        rng = random.Random(RANDOMIZATION_SEED)  # noqa: S311
+        signs = (rng.getrandbits(nonzero) for _ in range(draws))
+    extreme = sum(
+        abs(sum(value if bits & (1 << index) else -value for index, value in enumerate(weights)))
+        >= observed
+        for bits in signs
+    )
+    result.update(
+        method="exact_sign_enumeration" if exact else "monte_carlo_sign_sampling_plus_one",
+        draws=draws,
+        seed=None if exact else RANDOMIZATION_SEED,
+        extreme_draws=extreme,
+        p_value=extreme / draws if exact else (extreme + 1) / (draws + 1),
+    )
+    return result
+
+
+def _comparison_statistics(suite, rows):
+    # Known shared units cannot silently be treated as independent observations.
+    # Distinct declarations still do not establish actual independence/exchangeability.
+    groups, texts = set(), set()
+    for query in suite.queries:
+        text = " ".join(unicodedata.normalize("NFKC", query.text).casefold().split())
+        if query.leakage_group in groups or text in texts:
+            raise WorkbenchError("EVALUATION_STATISTICS_UNITS_INVALID")
+        groups.add(query.leakage_group)
+        texts.add(text)
+    splits = {}
+    for split in ("development", "held_out"):
+        ordered = sorted(
+            (query for query in suite.queries if query.split == split),
+            key=lambda query: query.query_id,
+        )
+        splits[split] = {
+            "unanswerable_abstention": {
+                side: _abstention_interval(
+                    [rows[side][query.query_id] for query in ordered if not query.answerable]
+                )
+                for side in ("baseline", "candidate")
+            },
+            "ndcg_gain": _paired_randomization(
+                [
+                    rows["candidate"][query.query_id]["ndcg_at_k"]
+                    - rows["baseline"][query.query_id]["ndcg_at_k"]
+                    for query in ordered
+                    if query.answerable
+                ]
+            ),
+        }
+    return {
+        "format": 1,
+        "policy": STATISTICS_POLICY,
+        "unit": "query_id",
+        "ordering": "query_id",
+        "unit_validation": "distinct_declared_leakage_groups_and_nfkc_casefold_query_text",
+        "independence_and_exchangeability": "not_verified",
+        "language_and_label_custody": "not_verified",
+        "wilson": {"confidence": 0.95, "z": WILSON_Z, "population": "unanswerable_queries"},
+        "randomization": {
+            "metric": "ndcg_at_k",
+            "alternative": "two_sided",
+            "statistic": "absolute_sum_of_exact_binary64_differences",
+            "tie_rule": "at_least_observed",
+            "exact_nonzero_limit": EXACT_SIGN_LIMIT,
+            "monte_carlo_draws": RANDOMIZATION_DRAWS,
+            "monte_carlo_seed": RANDOMIZATION_SEED,
+            "sampler": "python_random.Random.getrandbits",
+            "python_implementation": sys.implementation.name,
+            "python_version": list(sys.version_info[:3]),
+        },
+        "splits": splits,
+    }
+
+
+def compare(
+    suite_data: bytes, baseline_data: bytes, candidate_data: bytes, *, statistics: bool = False
+) -> dict:
     """Describe paired changes from bounded serialized JSON; never adopt a model.
 
     Accept bytes only: do not serialize caller-owned constructed Python models.
-    Pair by query identity, never prediction order. No population uncertainty
-    estimate is inferred from these fixed cases.
+    Pair by query identity, never prediction order. Default receipts remain descriptive.
+    Opt-in statistics assume independent/exchangeable queries without proving them.
     """
+    if type(statistics) is not bool:
+        raise WorkbenchError("EVALUATION_STATISTICS_CONFIGURATION_INVALID")
     suite = parse_suite(suite_data)
     baseline = parse_predictions(baseline_data)
     candidate = parse_predictions(candidate_data)
@@ -326,4 +460,11 @@ def compare(suite_data: bytes, baseline_data: bytes, candidate_data: bytes) -> d
         "splits": splits,
         "queries": queries,
     }
+    if statistics:
+        payload.update(
+            format=2,
+            comparison_policy="paired-ranking-replay-with-statistics-v1",
+            uncertainty="reported_under_unverified_query_independence_and_exchangeability",
+            statistics=_comparison_statistics(suite, rows),
+        )
     return {"payload": payload, "sha256": hashlib.sha256(_canonical(payload)).hexdigest()}

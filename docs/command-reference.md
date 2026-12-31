@@ -116,7 +116,7 @@ values refuse startup with `MCP_CONFIGURATION_INVALID`. See the
 | `search`, `status`, `mcp` | Read | [Bounded reads](mcp-read-contract.md). `status` prints the same aggregate as the `pipeline_status` tool |
 | `health` | Read | [Aggregate readiness](operational-profile.md#aggregate-health) against explicit limits |
 | `diagnose` | Names and sizes with `--check-capacity` | [Sanitized runtime report](operational-profile.md#sanitized-runtime-diagnostics) and [capacity report](operational-profile.md#capacity-report) |
-| `evaluate replay`, `evaluate compare`, `evaluate local` | None | [Offline ranking diagnostics](local-quality.md) |
+| `evaluate replay`, `evaluate compare`, `evaluate local` | None | [Offline ranking diagnostics](local-quality.md). Compare accepts opt-in `--statistics`; its default receipt stays descriptive |
 | `lifecycle` | None | [Retention, holds, retirement and policy export](lifecycle.md) |
 | `gc plan`, `gc apply` | Read and unlink | Remove [unreferenced objects](garbage-collection.md) from a reviewed plan |
 | `staging quarantine` | Unlink staging names | Clear [files left by killed writers](garbage-collection.md#abandoned-staging-files). Needs no database |
