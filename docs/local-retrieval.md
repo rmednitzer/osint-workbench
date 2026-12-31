@@ -258,6 +258,13 @@ conversion accuracy and numerical compatibility still require validation.
 
 ## Verification and remaining acceptance
 
+The [ACQ-22 index case](testing/acquisition-interruptions-2026-12-31.md)
+stopped a builder after its first committed vector. The partial generation
+remained `building` and could not be activated. The prior generation still
+served the same citations while a new build reached `ready`. Check capacity
+before rebuilding, then verify the new generation before explicit activation.
+An abandoned generation still occupies space. RET-8 covers reclamation.
+
 The [RET-13 receipt](testing/retrieval-consistency-2026-12-30.md) records two
 native cases in `tests/test_retrieval_consistency.py`: lexical positive/no-hit
 reads, a refused real reader TCP path with fixed MCP `BACKEND_UNAVAILABLE`, then

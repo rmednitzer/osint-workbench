@@ -15,6 +15,7 @@ successor note. Add a row here with each new record.
 | Date | Record | Question it answers |
 | --- | --- | --- |
 | 2026-12-31 | [Static analysis scope](static-analysis-2026-12-31.md) | Which modules and scripts the gate checks, what new-file and suppression errors it refuses, and which type diagnostics remain |
+| 2026-12-31 | [Acquisition interruption and replay](acquisition-interruptions-2026-12-31.md) | How collector runs, objects and jobs reconcile after interruption, which generation stays readable and how the reader reports a connection outage |
 | 2026-12-30 | [Collection freshness](collection-freshness-2026-12-30.md) | Whether real-clock staleness, conditional/manual reuse, a failed fetch and disabled sources keep collection clocks separate from publisher dates on installed application bytes |
 | 2026-12-30 | [Clone-local setup preflight](guard-setup-preflight-2026-12-30.md) | Whether setup input refusals precede local writes, preserve hook/config inputs and retain normal synthetic Git flows |
 | 2026-12-30 | [Retrieval consistency](retrieval-consistency-2026-12-30.md) | Whether one real stdio MCP session distinguishes lexical no hits from an owned reader TCP outage/recovery, and a paused native read keeps its accepted generation and exact fixture citations |

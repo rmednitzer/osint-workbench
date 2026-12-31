@@ -83,6 +83,14 @@ synthetic source. It does not establish a global scheduler, crash recovery or
 network/provider acceptance. No automatic retry follows from `busy`; select a
 later bounded tick without bypassing a stored publisher wait.
 
+After an interrupted write, distinguish an
+[abandoned staging file](garbage-collection.md#abandoned-staging-files) from
+an object already promoted to its hash name. Preserve the staging journal.
+A promoted object can remain unreferenced until a later replay. Leave it to
+the normal age and reachability checks in a fresh GC plan. The
+[interruption tests](testing/acquisition-interruptions-2026-12-31.md)
+check both states, the original run outcome and the new replay ID.
+
 A due attempt durably reserves its next eligible time before dispatch. Consecutive
 failed or unconfirmed attempts use `min(86400, poll_seconds * 2^n)` seconds, where
 `n` is the previous failure count; success resets the counter and schedules the
