@@ -644,7 +644,10 @@ def test_collector_interruption_reconciles_distinct_attempts(connections, tmp_pa
         journal = tmp_path / "staging-journal"
         cleared = _cli(env, tmp_path, "staging", "quarantine", "--journal", journal)
         assert cleared["status"] == "completed" and cleared["quarantined"] == 1
-        assert cleared["remaining"] == cleared["refused"] == 0
+        assert cleared["unlinked"] == 0 and not cleared["resumed"]
+        assert cleared["quarantined_bytes"] == len(raw(TEXT_B))
+        assert cleared["remaining"] == 0
+        assert cleared["refused"] == {}
         [entry] = json.loads((journal / "intent.json").read_text())["payload"]["entries"]
         assert entry["action"] == "quarantine" and entry["sha256"] == versions[1]["raw"]
         assert (journal / (entry["shard"] + entry["name"])).read_bytes() == raw(TEXT_B)
