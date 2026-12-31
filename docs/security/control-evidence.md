@@ -93,6 +93,8 @@ to application modules except the individually explained discovery exclusions in
 [pyproject.toml](../../pyproject.toml). Ruff's security rules cover application
 and script Python. Reviewers must check the stated reasons for line-level
 exceptions, including trust in the build environment and synthetic test inputs.
+The [scope review](../testing/static-analysis-2026-12-31.md) records the
+new-file and suppression controls and the remaining type diagnostics.
 SQL, native code, model quality and dependencies need separate checks. Zero open
 hosted alerts is an observation, not proof of security. Python/native-file
 inventories and supplementary notices retain incomplete native/OS/model

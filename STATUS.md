@@ -78,6 +78,16 @@ public-network, OS-confinement and alert/SLO acceptance remain open. Broader
 source and final-revision hosted/build/publication gates qualify the revision
 separately.
 
+For SEC-14, the [static gate](CONTRIBUTING.md#bounded-static-analysis) discovers
+new application modules and checks Ruff security rules on both application and
+script Python. At `004d5ed3`, mypy checked 33 of 49 modules on both LTS
+interpreters. The [scope review](docs/testing/static-analysis-2026-12-31.md)
+records five refusal checks per interpreter, all 16 deferred modules and the
+55 diagnostics still reported when checking every file explicitly. The source
+suite passed 1,873 tests with 31 database skips on CPython 3.12.14. Installed
+and hosted checks apply separately to each revision. Strict typing and
+independent security review remain open.
+
 For SEC-10, the [clone-local setup guard](scripts/guard_commits.py) validates
 prospective identities and the existing private policy before writing hooks or
 local settings, with fixed safe refusal names. The
