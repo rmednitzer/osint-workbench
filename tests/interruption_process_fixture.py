@@ -74,9 +74,17 @@ def main():
     if args.mode == "collect":
         assert args.fault is not None
         assert all(value is not None for value in (args.config, args.raw, args.observation))
+        # The parent starts this child in its private fixture directory.
+        # Check the collector's setting against an independent, fixed location.
+        root = Path.cwd() / "objects"
+        if (
+            os.environ.get("OW_EVIDENCE_ROOT") != str(root)
+            or root.is_symlink()
+            or not root.is_dir()
+        ):
+            raise RuntimeError("unexpected collector fixture root")
         body = args.raw.read_bytes()
         target_sha = sha(body)
-        root = Path(os.environ["OW_EVIDENCE_ROOT"]).resolve(strict=True)
         source_id = json.loads(args.config.read_text())["sources"][0]["source_id"]
         parsed = ast.parse(Path(collection.__file__).read_text())
         collect = next(
