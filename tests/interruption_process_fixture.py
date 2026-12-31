@@ -15,6 +15,10 @@ import psycopg
 
 from osint_workbench import cli, collection, evidence, local_encoder, vector_index
 
+# The hooks below depend on the ordering of filesystem and SQL effects inside
+# these functions. Review those boundaries against the installed package and
+# the locked driver before renewing a digest. A new line number alone cannot
+# establish that the same operation has committed.
 BOUND_SOURCE = {
     "collection": "16e4abca724510e4721bc9f9e43445909a1e4cf3f89a16206e2226d84d668219",
     "evidence": "86e4d1d432274115d5087c1c9743e7faf2d0edc7bad12452b4b316494cd44076",
@@ -29,6 +33,8 @@ def sha(raw):
 
 
 def main():
+    if not __debug__:
+        raise RuntimeError("interruption tests require active boundary assertions")
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=["collect", "index"])
     parser.add_argument("--fault", choices=["raw-link", "item-before", "item-ack", "final-after"])

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import psycopg
 import pytest
-from psycopg.conninfo import make_conninfo
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 import osint_workbench
 from osint_workbench.contracts import DocumentInput
@@ -28,6 +28,20 @@ pytestmark = pytest.mark.integration
 SOURCE, KEY, TITLE = "acq22-source", "same-item", "Synthetic interruption"
 TEXT_A, TEXT_B = "Synthetic original evidence.", "Synthetic revised evidence."
 HELPER = Path(__file__).with_name("interruption_process_fixture.py")
+
+
+class _Private(dict):
+    """Keep disposable logins out of pytest's argument and local-variable displays."""
+
+    def __repr__(self):
+        return "<private test settings>"
+
+
+@pytest.fixture
+def connections(request):
+    # A direct databases argument would expose the unwrapped role mapping in a traceback.
+    writer, reader, roles = request.getfixturevalue("databases")
+    return writer, reader, _Private(roles)
 
 
 def sha(raw):
@@ -79,6 +93,13 @@ class _Child:
     """Private pipes and a proven new process group; retain real bounded output."""
 
     def __init__(self, command, env, cwd, pass_fds=()):
+        if not __debug__:
+            raise RuntimeError("interruption tests require active identity assertions")
+        self._passwords = tuple(
+            password.encode()
+            for key, value in env.items()
+            if key.endswith("_DSN") and (password := conninfo_to_dict(value).get("password"))
+        )
         self.process = subprocess.Popen(
             command,
             cwd=cwd,
@@ -138,13 +159,20 @@ class _Child:
             assert set(live) == {self.process.pid}, "unexpected native child at barrier"
         return live
 
-    def kill_at_boundary(self):
-        assert self.process.poll() is None
+    def _signal(self, action):
+        # This context is the only waiter. An unreaped direct child keeps its
+        # PID. Never signal a descendant or a group from an earlier snapshot.
+        if self.process.poll() is not None:
+            raise AssertionError("owned child already exited")
         self._group(sole=True)
-        os.killpg(self.process.pid, signal.SIGKILL)
-        result = self.finish(10)
-        assert self.process.returncode == -signal.SIGKILL and result == (b"", b"")
-        return result
+        self.process.send_signal(action)
+
+    def kill_at_boundary(self):
+        self._signal(signal.SIGKILL)
+        self.finish(10)
+        assert self.process.returncode == -signal.SIGKILL
+        if any(self.streams.values()):
+            raise AssertionError("unexpected child output at interruption")
 
     def finish(self, timeout=45):
         selector = selectors.DefaultSelector()
@@ -168,7 +196,21 @@ class _Child:
             self.process.wait(timeout=max(0.1, deadline - time.monotonic()))
         finally:
             selector.close()
-        return bytes(self.streams["stdout"]), bytes(self.streams["stderr"])
+
+    def response(self, *, code=0, channel="stdout", timeout=45):
+        self.finish(timeout)
+        assert self.process.returncode == code
+        # Test failures must not copy a child's raw diagnostics into a public run.
+        if any(data for name, data in self.streams.items() if name != channel):
+            raise AssertionError("output on unexpected child stream")
+        try:
+            result = json.loads(self.streams[channel])
+        except (ValueError, RecursionError):
+            raise AssertionError("child did not return valid JSON") from None
+        if any(secret in json.dumps(result).encode() for secret in self._passwords):
+            del result
+            raise AssertionError("test credential in child response")
+        return result
 
     def close(self):
         try:
@@ -183,14 +225,17 @@ class _Child:
                 live = self._group()
                 if not live:
                     break
-                for group in {row["group"] for row in live.values()}:
-                    os.killpg(group, action)
                 deadline = time.monotonic() + timeout
-                while time.monotonic() < deadline:
-                    self.process.poll()
-                    if not self._group():
-                        break
+                sent = False
+                while live and time.monotonic() < deadline:
+                    # Let a bounded parser or encoder finish under its parent's
+                    # supervision. Uncertain descendants fail the cleanup check.
+                    if not sent and set(live) == {self.process.pid} and self.process.poll() is None:
+                        self._signal(action)
+                        sent = True
                     time.sleep(0.02)
+                    self.process.poll()
+                    live = self._group()
             self.process.poll()
             assert self.process.returncode is not None and not self._group(), (
                 "owned descendant custody HOLD"
@@ -210,23 +255,34 @@ def _owned(command, env, cwd, pass_fds=()):
         child.close()
 
 
-def _environment(roles, store, tmp_path, *, label, reader=None):
-    env = {key: os.environ[key] for key in ("PATH", "HOME", "CODEX_HOME") if key in os.environ}
-    env.update(
+def _environment(roles, store, tmp_path, *, label, endpoint=None):
+    env = _Private(
+        PATH=os.environ["PATH"],
+        HOME=str(tmp_path),
         PYTHONDONTWRITEBYTECODE="1",
         OW_EVIDENCE_ROOT=str(store.root),
         OW_COLLECTOR_DSN=make_conninfo(roles["collector"], application_name=label),
         OW_WRITER_DSN=make_conninfo(roles["writer"], application_name=label),
-        OW_READER_DSN=roles["reader"] if reader is None else reader,
+        OW_READER_DSN=roles["reader"],
         OW_GC_DSN=roles["admin"],
         OW_INFERENCE_LOCK=str(tmp_path / "inference.lock"),
     )
+    if endpoint is not None:
+        env["OW_READER_DSN"] = make_conninfo(
+            roles["reader"],
+            host=endpoint[0],
+            hostaddr=endpoint[0],
+            port=str(endpoint[1]),
+            connect_timeout=2,
+        )
     assert "OW_ENCODER_MANIFEST" not in env and "OW_RERANKER_MANIFEST" not in env
     return env
 
 
 def _credentials(env, *selected):
-    return {key: value for key, value in env.items() if not key.endswith("_DSN") or key in selected}
+    return _Private(
+        (key, value) for key, value in env.items() if not key.endswith("_DSN") or key in selected
+    )
 
 
 def _cli(env, tmp_path, *arguments, timeout=45, expected_code=0):
@@ -245,13 +301,11 @@ def _cli(env, tmp_path, *arguments, timeout=45, expected_code=0):
         "staging": (),
     }[arguments[0]]
     with _owned(command, _credentials(env, *required), tmp_path) as child:
-        stdout, stderr = child.finish(timeout)
-        assert child.process.returncode == expected_code
-        if expected_code == 0:
-            assert stderr == b""
-            return json.loads(stdout)
-        assert stdout == b""
-        return json.loads(stderr)
+        return child.response(
+            code=expected_code,
+            channel="stdout" if expected_code == 0 else "stderr",
+            timeout=timeout,
+        )
 
 
 def _normal_collect(env, tmp_path, config, body_file, label):
@@ -266,9 +320,7 @@ def _normal_collect(env, tmp_path, config, body_file, label):
         str(observation),
     ]
     with _owned(command, _credentials(env, "OW_COLLECTOR_DSN"), tmp_path) as child:
-        stdout, stderr = child.finish()
-        assert child.process.returncode == 0 and stderr == b""
-    [result] = json.loads(stdout)
+        [result] = child.response()
     assert result["source_id"] == SOURCE and result["status"] == "success"
     observed = json.loads(observation.read_text())
     assert observed["pid"] == child.process.pid
@@ -427,8 +479,8 @@ def _accepted(roles, service, *, b_committed):
 
 
 @pytest.mark.parametrize("fault", ["raw-link", "item-before", "item-ack", "final-after"])
-def test_collector_interruption_reconciles_distinct_attempts(databases, tmp_path, fault):
-    _, reader, roles = databases
+def test_collector_interruption_reconciles_distinct_attempts(connections, tmp_path, fault):
+    _, reader, roles = connections
     store = EvidenceStore(tmp_path / "objects")
     config = tmp_path / "sources.json"
     config.write_text(
@@ -525,9 +577,7 @@ def test_collector_interruption_reconciles_distinct_attempts(databases, tmp_path
                 assert observed["run_id"] == r1 and observed["backend_pid"] == backend
             b_committed = fault in ("item-ack", "final-after")
             if fault == "item-ack":
-                stdout, stderr = child.finish()
-                assert child.process.returncode == 1 and stderr == b""
-                assert json.loads(stdout) == [
+                assert child.response(code=1) == [
                     {
                         "source_id": SOURCE,
                         "status": "failed",
@@ -740,11 +790,11 @@ def _expected_vectors(generation, ordered):
 
 
 def test_interrupted_index_build_keeps_partial_generation_inactive(
-    databases, encoder_bundle, tmp_path, monkeypatch
+    connections, encoder_bundle, tmp_path, monkeypatch
 ):
     if os.environ.get("OW_TEST_RETRIEVAL") != "1":
         pytest.skip("retrieval profile unavailable; native interruption NOT VERIFIED")
-    writer, reader, roles = databases
+    writer, reader, roles = connections
     store = EvidenceStore(tmp_path / "objects")
     storage = _index_document(
         writer,
@@ -905,8 +955,8 @@ def test_interrupted_index_build_keeps_partial_generation_inactive(
     )
 
 
-def test_cli_lexical_outage_is_unavailable_and_same_endpoint_recovers(databases, tmp_path):
-    writer, _, roles = databases
+def test_cli_lexical_outage_is_unavailable_and_same_endpoint_recovers(connections, tmp_path):
+    writer, _, roles = connections
     store = EvidenceStore(tmp_path / "objects")
     item = _index_document(
         writer,
@@ -919,14 +969,8 @@ def test_cli_lexical_outage_is_unavailable_and_same_endpoint_recovers(databases,
     citation = {"document_id": item["document_id"], "snapshot_id": item["snapshot_id"]}
     with _DatabaseRelay(roles["reader"]) as relay:
         endpoint = relay.endpoint
-        dsn = make_conninfo(
-            roles["reader"],
-            host=endpoint[0],
-            hostaddr=endpoint[0],
-            port=str(endpoint[1]),
-            connect_timeout=2,
-        )
-        env = _environment(roles, store, tmp_path, label="acq22-outage", reader=dsn)
+        env = _environment(roles, store, tmp_path, label="acq22-outage", endpoint=endpoint)
+        reader_digest = sha(env["OW_READER_DSN"].encode())
         positive = _cli(env, tmp_path, "search", "disk", "--view", "references", timeout=20)
         empty = _cli(
             env,
@@ -958,7 +1002,8 @@ def test_cli_lexical_outage_is_unavailable_and_same_endpoint_recovers(databases,
             assert rejected[1] > available[1] and rejected[0] == available[0]
         finally:
             relay.refusing.clear()
-        assert relay.endpoint == endpoint and env["OW_READER_DSN"] == dsn
+        same_reader = sha(env["OW_READER_DSN"].encode()) == reader_digest
+        assert relay.endpoint == endpoint and same_reader
         assert _cli(env, tmp_path, "search", "disk", "--view", "references", timeout=20) == positive
         assert (
             _cli(
