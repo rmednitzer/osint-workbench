@@ -22,7 +22,8 @@ import time
 from pathlib import Path
 
 COMMAND_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"}
-VENV = Path("/tmp/ow-reference-core")
+# The hosted fixture checks this exact prepared interpreter before staging the service.
+VENV = Path("/tmp/ow-reference-core")  # noqa: S108
 # The deployment executes from /opt. A host can mount /run with noexec, and native
 # extensions of a runtime copied there cannot be loaded.
 RUNTIME_PARENT = Path("/opt")
@@ -159,7 +160,8 @@ def preflight(venv):
 
 
 def run(argv, *, timeout=15, allowed=(0,)):
-    result = subprocess.run(
+    # Only the harness builds argv. Resolve its utilities on the fixed system PATH.
+    result = subprocess.run(  # noqa: S603
         argv, env=COMMAND_ENV, capture_output=True, text=True, timeout=timeout, check=False
     )
     require(result.returncode in allowed, "FIXTURE_COMMAND_FAILED")
@@ -305,7 +307,8 @@ def acceptance(venv):
             argv += [str(runtime / "bin/python"), "-I", str(probe), case, expected, *arguments]
             units.append(unit)
             if asynchronous:
-                return subprocess.Popen(
+                # Use the same fixed PATH and systemd-run arguments for the asynchronous probe.
+                return subprocess.Popen(  # noqa: S603
                     argv, env=COMMAND_ENV, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
                 )
             try:

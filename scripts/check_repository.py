@@ -214,8 +214,10 @@ def current_facts(root):
 
 def main():
     selected = (
+        # Use Git from the maintainer's PATH with fixed arguments to enumerate repository files.
         subprocess.check_output(
-            ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"], cwd=ROOT
+            ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],  # noqa: S607
+            cwd=ROOT,
         )
         .decode()
         .split("\0")

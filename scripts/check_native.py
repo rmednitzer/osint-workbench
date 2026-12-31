@@ -243,7 +243,8 @@ def limits():
 
 def run_worker(python, expression, arguments, output):
     with output.open("xb") as stream:
-        subprocess.run(
+        # generate_report selects the interpreter and fixed probe code. Paths stay in argv.
+        subprocess.run(  # noqa: S603
             [
                 str(python),
                 "-I",

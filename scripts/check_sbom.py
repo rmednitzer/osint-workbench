@@ -72,7 +72,8 @@ def file_limit():
 
 def run_bounded(command, output):
     with output.open("xb") as stream:
-        subprocess.run(
+        # generate_raw selects the prepared Python probe or CycloneDX command. No shell is used.
+        subprocess.run(  # noqa: S603
             command,
             check=True,
             cwd=ROOT,

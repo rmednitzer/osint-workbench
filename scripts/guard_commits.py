@@ -49,8 +49,9 @@ def check_web():
         'repository(owner:"rmednitzer",name:"osint-workbench") { '
         "owner { login } viewerDefaultCommitEmail } }"
     )
-    result = subprocess.run(
-        [
+    # The operator supplies gh on PATH. The host, query and argument list are fixed here.
+    result = subprocess.run(  # noqa: S603
+        [  # noqa: S607
             "gh",
             "api",
             "--hostname",

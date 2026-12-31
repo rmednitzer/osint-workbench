@@ -29,7 +29,7 @@ class QueryFlights:
             raise ValueError("INVALID_QUERY_FLIGHT_LIMITS")
         self._pid = os.getpid()
         self._lock = threading.Lock()
-        self._flights = {}
+        self._flights: dict[bytes, _Flight] = {}
         self._waiters = 0
         self._max_owners = max_owners
         self._max_waiters = max_waiters
@@ -41,13 +41,14 @@ class QueryFlights:
             raise WorkbenchError("ENCODER_INSTANCE_FORKED")
         with self._lock:
             flight = self._flights.get(key)
-            owner = flight is None
-            if owner:
+            if flight is None:
+                owner = True
                 if len(self._flights) >= self._max_owners:
                     raise WorkbenchError("ENCODER_COALESCING_BUSY")
                 flight = _Flight()
                 self._flights[key] = flight
             else:
+                owner = False
                 if self._waiters >= self._max_waiters:
                     raise WorkbenchError("ENCODER_COALESCING_BUSY")
                 self._waiters += 1

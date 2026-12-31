@@ -9,7 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def run(arguments):
-    return subprocess.run(
+    # Only the fixed checks and negative controls below choose a module and its arguments.
+    return subprocess.run(  # noqa: S603
         [sys.executable, "-m", *arguments],
         cwd=ROOT,
         text=True,
@@ -22,7 +23,7 @@ def run(arguments):
 def main():
     gates = (
         ("types", ["mypy", "--config-file", "pyproject.toml"]),
-        ("security", ["ruff", "check", "--select", "S", "src/osint_workbench"]),
+        ("security", ["ruff", "check", "--extend-select", "S,PGH004,RUF100", "src", "scripts"]),
     )
     for name, arguments in gates:
         result = run(arguments)
@@ -63,7 +64,9 @@ def main():
             if result.returncode != 1 or expected not in result.stdout:
                 print(f"STATIC_NEGATIVE_CONTROL_FAILED={name}", file=sys.stderr)
                 return 1
-    print("Static gates passed: four type-boundary modules, source S rules, two negative controls")
+    print(
+        "Static gates passed: configured mypy scope, src and scripts S rules, two negative controls"
+    )
     return 0
 
 

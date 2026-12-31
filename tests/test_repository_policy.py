@@ -1,6 +1,10 @@
 import hashlib
 import importlib.util
 import json
+import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -12,6 +16,41 @@ def policy():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def test_static_gate_discovers_new_application_modules_and_scripts(tmp_path):
+    # The built-in controls address the tools directly. Exercise the normal
+    # directory selection too, without modifying or executing candidate code.
+    root = Path(__file__).resolve().parents[1]
+    source = tmp_path / "src/osint_workbench"
+    source.mkdir(parents=True)
+    (source / "__init__.py").touch()
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    shutil.copyfile(root / "pyproject.toml", tmp_path / "pyproject.toml")
+    gate = scripts / "check_static.py"
+    shutil.copyfile(root / "scripts/check_static.py", gate)
+
+    def rejected(path, rule, stage):
+        run = subprocess.run(
+            [sys.executable, "-I", "-B", str(gate)],
+            cwd=tmp_path,
+            env={"PATH": os.defpath, "HOME": str(tmp_path), "PYTHONDONTWRITEBYTECODE": "1"},
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        assert run.returncode == 1 and f"STATIC_GATE_FAILED={stage}" in run.stderr
+        assert str(path.relative_to(tmp_path)) in run.stdout and rule in run.stdout
+
+    module = source / "new_module.py"
+    module.write_text("def example():\n    number: int = 'wrong'\n", encoding="utf-8")
+    rejected(module, "[assignment]", "types")
+    module.write_text("def example():\n    number: int = 1\n", encoding="utf-8")
+    script = scripts / "new_script.py"
+    script.write_text("eval(input())\n", encoding="utf-8")
+    rejected(script, "S307", "security")
 
 
 def test_markdown_missing_file_and_anchor_are_detected(tmp_path):

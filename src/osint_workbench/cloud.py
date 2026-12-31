@@ -353,7 +353,8 @@ class Ledger:
         }
         if set(columns) - allowed:
             raise WorkbenchError("INVALID_LEDGER_TRANSITION")
-        assignments = ",".join(f"{name}=%s" for name in columns)  # fixed internal names
+        # Only allowlisted column names enter SQL. Values and both guards stay bound.
+        assignments = ",".join(f"{name}=%s" for name in columns)
         try:
             with self.db.connect() as conn:
                 row = conn.execute(
@@ -466,6 +467,7 @@ def unsettled(db: Database, *, route_id=None, include_estimated=False, limit=MAX
         raise WorkbenchError("INVALID_LIST_LIMIT")
     with db.connect() as conn:
         _accounting(conn)
+        # _ATTEMPT is a fixed projection. Bind the filters and limit separately.
         rows = conn.execute(
             "SELECT " + _ATTEMPT + " FROM ow.remote_operations "  # noqa: S608
             "WHERE settlement_basis IS NULL AND status NOT IN ('denied','released') "
@@ -494,6 +496,7 @@ def _settle(db: Database, settlement: Settlement):
         _accounting(conn)
         # The row lock orders this against a late worker outcome; the trigger
         # then refuses any later transition of a settled attempt.
+        # Only the constant _ATTEMPT enters the SQL text. The attempt ID is bound.
         row = conn.execute(
             "SELECT " + _ATTEMPT + " FROM ow.remote_operations "  # noqa: S608
             "WHERE attempt_id=%s FOR UPDATE",
@@ -522,6 +525,7 @@ def _settle(db: Database, settlement: Settlement):
         if row["in_flight"]:
             raise WorkbenchError("SETTLEMENT_IN_FLIGHT")
         try:
+            # RETURNING uses the same fixed projection. All settlement fields are bound.
             row = conn.execute(
                 "UPDATE ow.remote_operations SET settlement_basis=%s,settled_cost=%s,"  # noqa: S608
                 "settlement_evidence_sha256=%s,settled_by=%s,settlement_rationale=%s "

@@ -362,7 +362,9 @@ class Admission:
 
 @contextmanager
 def admission(*, allow_uncertain=False):
-    # Explicit operator configuration; all cooperating profiles use the same path.
+    # Cooperating profiles need the same configured path or per-user default.
+    # For the default, _parent verifies root-owned sticky /tmp and _file checks
+    # the lock opened relative to that directory.
     path = Path(os.environ.get("OW_INFERENCE_LOCK", f"/tmp/ow-inference-{os.getuid()}.lock"))  # noqa: S108
     directory = lock = None
     try:

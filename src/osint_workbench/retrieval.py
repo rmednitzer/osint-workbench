@@ -37,7 +37,7 @@ class EmbeddingSpace(StrictModel):
 def reciprocal_rank_fusion(rankings: list[list[str]], *, k: int = 60) -> list[dict]:
     if type(k) is not int or k < 1 or len(rankings) > 16 or sum(map(len, rankings)) > 10000:
         raise WorkbenchError("INVALID_RANKING")
-    scores = defaultdict(float)
+    scores: defaultdict[str, float] = defaultdict(float)
     for ranking in rankings:
         if len(ranking) != len(set(ranking)):
             raise WorkbenchError("DUPLICATE_RANKING_ID")

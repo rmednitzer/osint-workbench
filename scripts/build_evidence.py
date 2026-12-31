@@ -36,11 +36,15 @@ def source_identity(root, environ):
         key: checked(environ.get("OW_EVIDENCE_" + key.upper()), r"[0-9a-f]{40}")
         for key in ("commit", "tree")
     }
+    # Use Git from the trusted build PATH for both fixed, read-only identity checks.
     actual = subprocess.check_output(
-        ["git", "rev-parse", "HEAD", "HEAD^{tree}"], cwd=root, text=True, stderr=subprocess.DEVNULL
+        ["git", "rev-parse", "HEAD", "HEAD^{tree}"],  # noqa: S607
+        cwd=root,
+        text=True,
+        stderr=subprocess.DEVNULL,
     ).splitlines()
     dirty = subprocess.check_output(
-        ["git", "status", "--porcelain", "--untracked-files=no"],
+        ["git", "status", "--porcelain", "--untracked-files=no"],  # noqa: S607
         cwd=root,
         text=True,
         stderr=subprocess.DEVNULL,

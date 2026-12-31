@@ -61,15 +61,28 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 
-# Initial type gate: bounded wire models, sanitized errors and evidence coordinates.
-# Other application modules and dynamic values are not claimed fully type-checked.
 [tool.mypy]
 python_version = "3.12"
-files = [
-    "src/osint_workbench/advisory.py",
-    "src/osint_workbench/contracts.py",
-    "src/osint_workbench/errors.py",
-    "src/osint_workbench/text.py",
+files = ["src"]
+# Check new modules by default. Each exact discovery exclusion records what
+# still needs typing. Pass the file directly to mypy to review it for inclusion.
+exclude = [
+    '^src/osint_workbench/api_acquisition\.py$',  # Optional OAuth client at token acquisition.
+    '^src/osint_workbench/cloud\.py$',  # The locked jsonschema package lacks typing metadata.
+    '^src/osint_workbench/collection\.py$',  # Empty 304 result shares the parsed document list.
+    '^src/osint_workbench/collection_history\.py$',  # Cursor uses a timestamp or a SQL sentinel.
+    '^src/osint_workbench/diagnostics\.py$',  # Mixed size counters and nested diagnostic reports.
+    '^src/osint_workbench/encoder_process\.py$',  # Untyped ONNX Runtime and chunk vector rows.
+    '^src/osint_workbench/evidence\.py$',  # Scan variable reused for an fd and a directory entry.
+    '^src/osint_workbench/feed_parser\.py$',  # Parser overrides, optional tags and untyped feedparser.
+    '^src/osint_workbench/intelligence\.py$',  # Generator readiness and callable option types.
+    '^src/osint_workbench/lifecycle\.py$',  # Dynamic model lookup, nullable event and hold fields.
+    '^src/osint_workbench/local_api\.py$',  # The locked jsonschema package lacks typing metadata.
+    '^src/osint_workbench/local_generation\.py$',  # Same jsonschema import in the local validator.
+    '^src/osint_workbench/record_purge\.py$',  # Plan versions, selection sets and purge result shapes.
+    '^src/osint_workbench/recovery\.py$',  # Heterogeneous checkpoint rows and policy defaults.
+    '^src/osint_workbench/rerank_process\.py$',  # The locked ONNX Runtime lacks typing metadata.
+    '^src/osint_workbench/vector_index\.py$',  # Optional migration digest and mixed update values.
 ]
 follow_imports = "silent"
 check_untyped_defs = true

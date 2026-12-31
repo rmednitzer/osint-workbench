@@ -10,11 +10,32 @@ import sys
 import time
 import unicodedata
 from pathlib import Path
+from typing import NotRequired, TypedDict
 
 from .errors import WorkbenchError
 from .evaluation import Suite, digest, evaluate, parse_predictions
 from .local_encoder import EncoderManifest, LocalEncoder
 from .local_reranker import LocalReranker, RerankerManifest
+
+
+class _RerankerPolicy(TypedDict):
+    version: int
+    candidates: str
+    text: str
+    score: str
+    ties: str
+    abstention: str
+    max_document_characters: int
+    max_query_characters: int
+
+
+class _Progress(TypedDict):
+    phase: str
+    completed_lexical_queries: int
+    completed_encoder_documents: int
+    completed_encoder_queries: int
+    completed_reranker_queries: NotRequired[int]
+
 
 MAX_DOCUMENTS = 32
 MAX_QUERIES = 32
@@ -36,7 +57,7 @@ MODEL_POLICY = {
     "query_operation": "query",
     "truncation": "forbidden",
 }
-RERANKER_POLICY = {
+RERANKER_POLICY: _RerankerPolicy = {
     "version": 1,
     "candidates": "complete-corpus",
     "text": "complete-untruncated",
@@ -243,7 +264,7 @@ def run(
         _write(directory_fd, "protocol.json", {"payload": protocol, "sha256": protocol_sha})
         started = time.monotonic()
         results = {}
-        progress = {
+        progress: _Progress = {
             "phase": "lexical",
             "completed_lexical_queries": 0,
             "completed_encoder_documents": 0,

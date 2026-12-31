@@ -38,8 +38,9 @@ def signature(path, bundle, source_sha, workdir):
     output = workdir / "verification.json"
     with output.open("wb") as stream:
         try:
-            result = subprocess.run(
-                [
+            # Use gh from the trusted verifier PATH with fixed signer policy and snapshot paths.
+            result = subprocess.run(  # noqa: S603
+                [  # noqa: S607
                     "gh",
                     "attestation",
                     "verify",

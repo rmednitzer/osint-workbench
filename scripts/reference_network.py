@@ -32,7 +32,8 @@ OBSERVATIONS = ROOT / "requests.jsonl"
 READY = ROOT / "ready"
 API_TOKEN_DIGEST = ROOT / "api-token.sha256"
 API_CLIENT_DIGEST = ROOT / "api-client.sha256"
-OAUTH_ACCESS_TOKEN = "synthetic-oauth-access-token-fixture"
+# Public test value for the isolated OAuth fixture. It grants no provider access.
+OAUTH_ACCESS_TOKEN = "synthetic-oauth-access-token-fixture"  # noqa: S105
 OAUTH_REQUEST = b"grant_type=client_credentials&scope=catalog%3Aread"
 API_CERT = ROOT / "api.pem"
 API_KEY = ROOT / "api.key"
@@ -115,7 +116,8 @@ def guard():
 
 
 def run(arguments):
-    result = subprocess.run(
+    # The fixture builds ip arguments internally and uses a fixed system PATH without a shell.
+    result = subprocess.run(  # noqa: S603
         arguments, env=ENVIRONMENT, capture_output=True, text=True, timeout=10, check=False
     )
     if result.returncode:
@@ -524,8 +526,9 @@ class ReferenceNetwork:
                 "GITHUB_ACTIONS": "true",
                 "RUNNER_ENVIRONMENT": "github-hosted",
             }
-            self._process = subprocess.Popen(
-                [
+            # Resolve ip on the fixed system PATH to start this fixture in its own namespace.
+            self._process = subprocess.Popen(  # noqa: S603
+                [  # noqa: S607
                     "ip",
                     "netns",
                     "exec",

@@ -160,7 +160,8 @@ def _select(root, device, refs, cutoff, after, batch):
         if obj.sha256 > after and obj.sha256 not in refs and obj.mtime_ns <= cutoff
     )
     candidates = heapq.nsmallest(MAX_FILES + 1, eligible, key=lambda o: o.sha256)
-    objects, total, shards = [], 0, 0
+    objects: list[Object] = []
+    total, shards = 0, 0
     for obj in candidates:
         if not objects or obj.sha256[:2] != objects[-1].sha256[:2]:
             shards += 1
@@ -467,7 +468,10 @@ def _unsafe_lock(info):
 
 
 def _scan_shard(directory, shard, device, take, refuse):
-    pending, linked, explained, seen = [], {}, set(), 0
+    pending: list[tuple[str, os.stat_result]] = []
+    linked: dict[int, list[str]] = {}
+    explained: set[int] = set()
+    seen = 0
     with os.scandir(directory) as entries:
         for entry in entries:
             seen += 1
@@ -511,7 +515,9 @@ def _scan_shard(directory, shard, device, take, refuse):
 def _scan_staging(root):
     """Sort what blocks the store into safe entries, further safe ones and refusals."""
     device = os.fstat(root).st_dev
-    entries, refused, remaining = [], {}, 0
+    entries: list[Staging] = []
+    refused: dict[str, int] = {}
+    remaining = 0
 
     def refuse(code):
         refused[code] = refused.get(code, 0) + 1

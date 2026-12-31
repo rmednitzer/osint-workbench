@@ -94,6 +94,7 @@ def test_an_unexpected_defect_is_not_counted_as_a_refusal():
             external_id="one",
             title="x" * 2001,
             text="text",
+            # Deliberately omit the timezone to exercise the validation failure.
             published_at=datetime(2026, 1, 1),  # noqa: DTZ001
         )
 

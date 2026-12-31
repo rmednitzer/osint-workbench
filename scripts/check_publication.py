@@ -131,7 +131,8 @@ def _git(root, arguments, *, limit=MAX_COMMIT_BYTES, data=None):
         raise MetadataError("metadata-git-unavailable")
     with tempfile.TemporaryFile() as output:
         try:
-            result = subprocess.run(
+            # Use the resolved Git with separate arguments and no shell.
+            result = subprocess.run(  # noqa: S603
                 [
                     git,
                     "--no-replace-objects",

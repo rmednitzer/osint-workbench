@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from typing import Literal
+from typing import Final, Literal
 
 from psycopg.types.json import Jsonb
 from pydantic import Field, ValidationError, model_validator
@@ -15,7 +15,7 @@ from .jobs import Jobs
 from .lifecycle import assert_document_visible
 from .text import chunks, digest
 
-CHUNKER = "characters/1:size=1800:overlap=150"
+CHUNKER: Final = "characters/1:size=1800:overlap=150"
 
 
 class AcceptedDocument(StrictModel):

@@ -244,7 +244,7 @@ def resolve(host: str, port: int, deadline: float) -> list[str]:
     context = multiprocessing.get_context("spawn")
     parent, child = context.Pipe(duplex=False)
     process = context.Process(target=_resolve_child, args=(host, port, child), daemon=True)
-    received = queue.Queue(maxsize=1)
+    received: queue.Queue[bytes | None] = queue.Queue(maxsize=1)
     started = False
     receiver = None
 

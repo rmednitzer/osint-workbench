@@ -199,6 +199,12 @@ scripts. To recover, preserve unrelated hooks and settings. Move only the
 three verified wrappers and their snapshot to a private backup, then reinstall
 from the reviewed version. Keep the approved local identity in place.
 
+Verification compares the script bytes. Even a change confined to lint comments
+in either reviewed script can cause `setup-hook-content` in an existing clone.
+Compare the snapshot with the reviewed revision before using the recovery steps
+above. Alternatively, keep the old clone intact and set up and verify a fresh
+full clone at the reviewed revision with the approved public baseline.
+
 ## Before a GitHub pull request
 
 [GitHub can create a test merge](https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request)

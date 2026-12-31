@@ -69,7 +69,8 @@ def require(condition, code):
 
 
 def command(argv, *, allowed=(0,), timeout=30):
-    result = subprocess.run(
+    # The harness builds its own argument lists and uses a fixed system PATH without a shell.
+    result = subprocess.run(  # noqa: S603
         argv, env=COMMAND_ENV, capture_output=True, text=True, timeout=timeout, check=False
     )
     if result.returncode not in allowed:
@@ -280,7 +281,8 @@ def collector_environment(dsn, shared_gid=None):
 
 # Public disposable-runner credentials only. No DSN or network endpoint is accepted
 # from a command-line argument or environment variable for this optional fixture.
-FIXTURE_PASSWORD = "ci-fixture-only"
+# This public value belongs only to the disposable test cluster.
+FIXTURE_PASSWORD = "ci-fixture-only"  # noqa: S105
 FIXTURE_ADMIN_DSN = (
     "host=127.0.0.1 port=5432 dbname=ow_test user=postgres "
     "password=ci-fixture-only connect_timeout=5 sslmode=disable"
@@ -306,7 +308,8 @@ FIXTURE_UNIX_DSN = (
 
 def prepare_database_fixture(venv, *, enabled_http_fixture=False, operational_fixture=False):
     # Called only after every root/hosted-runner/PID1/owned-target preflight guard.
-    require(venv == Path("/tmp/ow-reference-core"), "FIXTURE_VENV_REFUSED")
+    # Require the harness's exact prepared environment and verify the interpreter below.
+    require(venv == Path("/tmp/ow-reference-core"), "FIXTURE_VENV_REFUSED")  # noqa: S108
     require(
         Path(sys.executable).resolve() == (venv / "bin/python").resolve()
         and Path(sys.prefix).resolve() == venv,
@@ -379,8 +382,10 @@ def prepare_database_fixture(venv, *, enabled_http_fixture=False, operational_fi
                 "FIXTURE_UNIX_IDENTITY_REFUSED",
             )
         try:
+            # Use a deliberately wrong public value to prove the fixture refuses it.
             psycopg.connect(
-                FIXTURE_UNIX_ADMIN_DSN, password="wrong-public-fixture-password"
+                FIXTURE_UNIX_ADMIN_DSN,
+                password="wrong-public-fixture-password",  # noqa: S106
             ).close()
         except psycopg.OperationalError as exc:
             require(
@@ -1701,7 +1706,8 @@ def local_api_service_acceptance(owned):
         document = conn.execute("SELECT document_id FROM ow.active_documents LIMIT 1").fetchone()[0]
     calls = []
     mode = {"ambiguous": False, "unavailable": False}
-    token = "synthetic-local-api-credential"
+    # This public marker authenticates only to the test's synthetic local handler.
+    token = "synthetic-local-api-credential"  # noqa: S105
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args):

@@ -133,7 +133,8 @@ def fetch(opener, directory_fd, artifact):
         hasher = hashlib.sha256()
         size = 0
         with file_deadline() as deadline:
-            request = urllib.request.Request(url, headers={"Accept-Encoding": "identity"})
+            # check_url requires approved HTTPS hosts. RestrictedRedirect checks each new target.
+            request = urllib.request.Request(url, headers={"Accept-Encoding": "identity"})  # noqa: S310
             with opener.open(request, timeout=READ_TIMEOUT) as response:
                 check_url(response.geturl())
                 if response.status != 200:

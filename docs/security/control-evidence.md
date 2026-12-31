@@ -88,9 +88,12 @@ provide project evidence. This is not an SSDF practice-by-practice assessment,
 independent organizational assurance or proof of effective vulnerability-response
 staffing. Those broader assessments remain open.
 
-The current type gate covers four named modules; Ruff security rules cover
-application Python, with narrowly documented exceptions. Scripts, SQL, native
-code, model quality and dependencies need their separate checks. Zero open
+The [static gate](../../CONTRIBUTING.md#bounded-static-analysis) applies mypy
+to application modules except the individually explained discovery exclusions in
+[pyproject.toml](../../pyproject.toml). Ruff's security rules cover application
+and script Python. Reviewers must check the stated reasons for line-level
+exceptions, including trust in the build environment and synthetic test inputs.
+SQL, native code, model quality and dependencies need separate checks. Zero open
 hosted alerts is an observation, not proof of security. Python/native-file
 inventories and supplementary notices retain incomplete native/OS/model
 composition and unresolved redistribution outcomes.

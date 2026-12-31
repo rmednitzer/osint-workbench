@@ -65,7 +65,7 @@ class LocalReranker:
         ).encode()
         with admission(), tempfile.TemporaryFile() as output:
             try:
-                result = subprocess.run(
+                process = subprocess.run(
                     [sys.executable, "-I", "-m", "osint_workbench.rerank_process"],
                     input=packet,
                     stdout=output,
@@ -83,9 +83,9 @@ class LocalReranker:
                 raise WorkbenchError("RERANK_TIMEOUT") from None
             output.seek(0)
             data = output.read(65537)
-        if result.returncode != 0:
+        if process.returncode != 0:
             try:
-                decoded = json.loads(data) if result.returncode > 0 else None
+                decoded = json.loads(data) if process.returncode > 0 else None
             except ValueError:
                 decoded = None
             code = decoded.get("error") if isinstance(decoded, dict) else None

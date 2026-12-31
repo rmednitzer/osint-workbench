@@ -13,7 +13,8 @@ import math
 import random
 import sys
 import unicodedata
-from typing import Annotated, Literal
+from collections.abc import Iterable
+from typing import Annotated, Literal, TypedDict
 
 from pydantic import ConfigDict, Field, ValidationError, model_validator
 
@@ -81,8 +82,8 @@ class Suite(FrozenModel):
             raise ValueError("duplicate query identifier")
         if sum(len(q.judgments) for q in self.queries) > MAX_JUDGMENTS:
             raise ValueError("judgment budget exceeded")
-        groups = {}
-        texts = {}
+        groups: dict[str, str] = {}
+        texts: dict[str, str] = {}
         for query in self.queries:
             judged = {j.document_id for j in query.judgments}
             if judged != document_ids or len(judged) != len(query.judgments):
@@ -222,8 +223,9 @@ def evaluate(suite: Suite, predictions: Predictions) -> dict:
             name: _mean([r[name] for r in answerable])
             for name in ("recall_at_k", "mrr_at_k", "ndcg_at_k")
         }
+        # On unanswerable queries the flag is boolean. fsum counts True as one.
         metrics["unanswerable_abstention_rate"] = _mean(
-            [int(r["correct_abstention"]) for r in unanswerable]
+            [r["correct_abstention"] for r in unanswerable]
         )
         gates = {
             name: None if value is None else value >= getattr(suite.targets, name)
@@ -298,6 +300,7 @@ def _paired_randomization(deltas):
     nonzero = len(weights)
     exact = nonzero <= EXACT_SIGN_LIMIT
     draws = 1 << nonzero if exact else RANDOMIZATION_DRAWS
+    signs: Iterable[int]
     if exact:
         signs = range(draws)
     else:
@@ -376,6 +379,19 @@ def _comparison_statistics(suite, rows):
     }
 
 
+class _MetricChange(TypedDict):
+    baseline: float | bool | None
+    candidate: float | bool | None
+    delta: float | None
+
+
+class _ComparedQuery(TypedDict):
+    query_id: str
+    split: str
+    answerable: bool
+    metrics: dict[str, _MetricChange]
+
+
 def compare(
     suite_data: bytes, baseline_data: bytes, candidate_data: bytes, *, statistics: bool = False
 ) -> dict:
@@ -396,9 +412,9 @@ def compare(
         for side, receipt in receipts.items()
     }
     metrics = ("recall_at_k", "mrr_at_k", "ndcg_at_k", "unanswerable_abstention_rate")
-    queries = []
+    queries: list[_ComparedQuery] = []
     for query in suite.queries:
-        changes = {}
+        changes: dict[str, _MetricChange] = {}
         for metric in metrics:
             field = "correct_abstention" if metric == "unanswerable_abstention_rate" else metric
             before = rows["baseline"][query.query_id][field]
@@ -427,9 +443,9 @@ def compare(
             after = summaries["candidate"]["metrics"][metric]
             deltas[metric] = None if before is None or after is None else after - before
             values = [
-                row["metrics"][metric]["delta"]
+                delta
                 for row in queries
-                if row["split"] == split and row["metrics"][metric]["delta"] is not None
+                if row["split"] == split and (delta := row["metrics"][metric]["delta"]) is not None
             ]
             paired[metric] = {
                 "improved": sum(value > 0 for value in values),

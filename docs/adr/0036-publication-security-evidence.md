@@ -121,3 +121,24 @@ tree, side commit or unsafe credit must fail the
 [Git history tests](../../tests/test_commit_publication.py). Removing receipt
 support restores exact list checks on all test commits. Reversion cannot
 recall an object GitHub has already published.
+
+## Static analysis scope (2026-12-31)
+
+The four-module list left new modules outside the gate by default. Checking all
+existing modules immediately would block unrelated work on unresolved typing
+of parser bindings, optional dependencies, ledger rows and other inputs.
+Mypy now discovers `src/` recursively. Each exact exclusion in
+[pyproject.toml](../../pyproject.toml) records the remaining issue. Review it
+by passing that file explicitly. Keep the existing type options and both
+negative controls. A directory-wide exclusion would also hide new modules.
+
+Extend Ruff security checks to the scripts that build, publish and exercise
+the product. Reject unused and blanket suppressions. Review specific operations
+in context, including trust in PATH and the scope of synthetic values. A
+[discovery test](../../tests/test_repository_policy.py) checks that the gate
+finds new files. The [maintainer procedure](../../CONTRIBUTING.md#bounded-static-analysis)
+explains how to audit exclusions. Neither check establishes runtime safety.
+
+A revert PR can restore the earlier scope. Previously installed hook snapshots
+remain in their clones. Follow the [snapshot procedure](../publication-privacy.md#protect-a-new-clone)
+if a byte comparison fails, including after a comment change.

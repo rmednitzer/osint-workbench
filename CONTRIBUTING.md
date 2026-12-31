@@ -188,34 +188,48 @@ Scans are backstops, not permission to disclose arbitrary material.
 ## Bounded static analysis
 
 Run `.venv/bin/python scripts/check_static.py` after the locked development
-installation. It runs mypy on the advisory wire models, configuration/document
-contracts, sanitized errors and evidence text/coordinate helpers. It checks
-untyped function bodies as well as annotated signatures, without claiming strict
-typing or eliminating `Any`. Imported modules are analyzed silently; they are
-not part of the reported four-module gate. The minimum language target remains
-Python 3.12, independently of the native runtime matrix.
+installation. Mypy discovers Python modules under `src/`, including new modules.
+The [configuration](pyproject.toml) names each exact exclusion and its unresolved
+type issue. Imported modules outside the gate are followed silently. Mypy checks
+untyped function bodies, targets Python 3.12 and still permits `Any`. Strict mode
+is off.
 
-The same command runs every Ruff `S` security rule against application Python
-source under `src/osint_workbench`. Exact line-level exemptions document reviewed
-heuristics: the two fixed-interpreter parser subprocesses (feed/HTML and API), the
-descriptor-anchored inference lock protocol's intentional `/tmp` default and its
-check of that parent directory, and SQL fragments selected only from internal
-constants in retrieval and cloud accounting. Review the adjacent rationale, or the
-code around an exemption that has none (SEC-14), when changing any exempted
-operation; do not broaden its inputs. There are no file-wide security exemptions.
-The predictable lock still assumes a trusted service account; static analysis does
-not establish filesystem isolation, safe subprocess inputs or SQL authority by
-itself.
+To review a deferred module, pass its file to mypy explicitly. For example, run
+`.venv/bin/python -m mypy --config-file pyproject.toml src/osint_workbench/evidence.py`.
+Fix the reported issue and remove its exclusion together. Recheck the normal
+gate on both supported LTS profiles. Keep unresolved files visible during review
+with `.venv/bin/python -m mypy --config-file pyproject.toml src/osint_workbench/*.py`.
 
-Every invocation also runs two disposable negative controls through the actual
-tools: an incorrect assignment inside an untyped function must fail mypy, and
-an unsafe dynamic-evaluation call must fail Ruff. A missing tool, failed gate or
-unexpected control result fails the command. No gate downloads packages, invokes
-providers or executes the negative fixture code. Scripts, tests, SQL migrations,
-external/native code and dependency vulnerabilities are outside this source
-security-rule gate; installed native tests, publication scans and dependency
-auditing remain separate checks. Broader type coverage and independent security
-review remain unfinished.
+The same gate extends the normal Ruff rules with all `S` rules on `src/` and
+`scripts/`. It also rejects unqualified and unused suppressions. Each exception
+names a rule on the affected operation and explains the reason nearby. Recheck
+it when changing the boundary.
+
+| Rule | Reviewed use | Recheck when changing |
+| --- | --- | --- |
+| S603, S607 | Parsers use a fixed interpreter and module. Build tools and test harnesses construct argument lists without a shell. Some commands trust the operator's or runner's PATH | Executable selection, PATH, argument sources and which bytes reach a child |
+| S105, S106 | Public synthetic markers or deliberately wrong credentials in disposable tests | Fixture isolation and absence of real credentials |
+| S108 | The inference lock checks sticky, root-owned `/tmp`. Test harnesses check specific staging or interpreter paths | Ownership, parent traversal, links and file identity |
+| S310 | The optional encoder preparation command checks HTTPS destinations and redirects | Host list, redirect handler, limits and pinned bytes |
+| S608 | Retrieval, failed-job handling and cloud accounting use fixed SQL fragments or allowlisted column names | Projections, predicates, column selection and bound parameters |
+| S311 | Offline ranking statistics use a seeded generator to reproduce sign draws | Sampling policy or reuse outside statistical evaluation |
+
+Use `.venv/bin/ruff check --select S --ignore-noqa src scripts` to inventory
+suppressed diagnostics. This review command intentionally reports them as errors.
+The normal gate must pass. Changes to the publication scripts can also affect
+[installed hook snapshots](docs/publication-privacy.md#protect-a-new-clone).
+
+Two disposable negative controls require an assignment error in an untyped
+function and a security finding for dynamic evaluation. The
+[discovery regression](tests/test_repository_policy.py) plants a new module
+and a new script in a temporary project and checks both refusals through the
+normal command. The fixtures are analyzed without executing their contents.
+No check downloads packages or contacts providers.
+
+Tests, SQL and external native code fall outside the `S` gate. Static checks
+cannot establish trusted accounts, filesystem isolation, safe command inputs
+or SQL authority. Installed tests, publication scans, dependency auditing and
+independent review have separate scopes.
 
 After successful installed tests and package scans, reproduce the dedicated
 runtime-inventory environment, CycloneDX generation and exact licence evidence

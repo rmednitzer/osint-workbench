@@ -250,6 +250,7 @@ class Jobs:
         if code is not None:
             _code(code)
         with self.database.connect() as conn:
+            # _ACKNOWLEDGED is a fixed SQL predicate. Filters and limit are parameters.
             rows = conn.execute(
                 "SELECT j.job_id,j.kind,j.last_error,j.attempt,j.max_attempts,j.updated_at,"  # noqa: S608
                 "j.payload->>'document_id' AS document_id,"
@@ -285,6 +286,7 @@ class Jobs:
             raise WorkbenchError("INVALID_ACKNOWLEDGEMENT")
         with self.database.connect() as conn:
             row = self._failed_row(conn, job_id, attempt)
+            # Only the fixed _ACKNOWLEDGED predicate is spliced in. Bind the job ID.
             recorded = not conn.execute(
                 "SELECT " + _ACKNOWLEDGED + " AS yes FROM ow.jobs j WHERE j.job_id=%s",  # noqa: S608
                 (row["job_id"],),

@@ -102,6 +102,8 @@ def _documents(raw, source_id, deadline, adapter="bounded-json-pages/1"):
     limit = item_limit(adapter)
     with tempfile.TemporaryFile() as output:
         try:
+            # Fixed interpreter and module, no shell. The ID and adapter are separate
+            # arguments and the response bytes reach the parser only through stdin.
             result = subprocess.run(  # noqa: S603
                 [sys.executable, "-I", "-m", "osint_workbench.api_parser", source_id, adapter],
                 input=raw,

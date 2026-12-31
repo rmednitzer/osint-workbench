@@ -19,6 +19,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 LABEL = "org.osint-workbench.synthetic-run"
+# Keep the full pinned image reference together for inspection.
 BASE = "python:3.12.16-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76"  # noqa: E501
 POSTGRES = (
     "pgvector/pgvector:pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d"
@@ -43,7 +44,8 @@ def sha(path):
 def input_bytes(path, maximum):
     """Capture one bounded regular public input; never follow links or wait on a FIFO."""
     resolved = path.resolve()
-    if not resolved.is_relative_to("/tmp") and not resolved.is_relative_to("/var/tmp"):
+    # These are staging boundaries. The file is opened without following links below.
+    if not resolved.is_relative_to("/tmp") and not resolved.is_relative_to("/var/tmp"):  # noqa: S108
         raise Rejected("PROFILE_INPUT_STAGING_REQUIRED")
     require(resolved == path.absolute(), "PROFILE_INPUT_SYMLINK")
     descriptor = os.open(resolved, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -120,7 +122,8 @@ def command(argv, *, env=None, timeout=180, failure=False, expected_error=None):
     else:
         raise Rejected("PROFILE_EXECUTABLE_REFUSED")
     try:
-        result = subprocess.run(
+        # Only Docker or Git from the runner's trusted PATH can be selected above.
+        result = subprocess.run(  # noqa: S603
             [executable, *argv[1:]],
             env=env,
             capture_output=True,
