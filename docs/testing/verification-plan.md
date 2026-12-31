@@ -310,6 +310,14 @@ Oracle / pass condition: No dangling accepted references; previous corpus usable
 
 Evidence: revision/profile/fixture/tool identity, assertions, bounded sanitized logs and relevant request/job/model/artifact digests. Status: NOT RUN.
 
+The [ACQ-22 receipt of 2026-12-31](acquisition-interruptions-2026-12-31.md)
+covers the four collector boundaries, interruption of a native index refresh
+and a separate reader connection outage. It checks run identity, preserved
+jobs and evidence, orphan accounting, recovery and exact citations on both
+installed LTS profiles. The acknowledgement fault is at the driver boundary.
+The outage refuses new connections without cutting an established session.
+Full E06 remains open.
+
 ### E07: Real MCP interoperability
 
 Action: Use a real maintained MCP SDK client against the installed stdio server in modern discovery and legacy initialization modes: discover enabled-profile read tools, call every registered tool, paginate, reject disabled-profile tools and shut down. Record the negotiated version per mode and exercise the adapter with its SDK tracing middleware removed.

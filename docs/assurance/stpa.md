@@ -75,6 +75,12 @@ CA1/N is not hazardous for excluded functionality; N can become hazardous if a n
 | S09 | Source read failure triggers retries that amplify an outage, or cancellation stops waiting but leaves DNS/socket work active. | U7,U10; C7,C10 | Request counts, elapsed deadline and active-task/socket checks; E10/E15 |
 | S10 | Two collectors ingest the same version while a reindex replaces the corpus; one run loses the other's work. | U6,U10; C6,C10 | Concurrent-run and generation consistency tests; E02/E04/E06 |
 
+For S04 and S10, the [interruption matrix](../testing/acquisition-interruptions-2026-12-31.md)
+checks file promotion, transaction outcomes, replay and a partial index build.
+It also distinguishes a reader outage from an empty result under C10. The
+cases do not run two collecting writers during the same interrupted refresh
+or simulate loss of power.
+
 ## Coverage and residual uncertainty
 
 This covers the complete proposed profile boundary and publication lifecycle. It does not prove completeness, source truth, independent publisher corroboration, hostile model resistance or multi-tenant isolation. The remote transport profile is included under ADR-0017; future unregistered adapters require a new authority review. The ML/claims/cloud/lifecycle extensions below are part of this revision, not deferred scope. Stop release if a safety/security constraint lacks implementation allocation or mandatory verification evidence. A second human review of the model is recommended where available, but no independent human review or formal completeness assessment is established by this document.

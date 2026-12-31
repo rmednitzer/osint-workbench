@@ -180,10 +180,20 @@ into the store first.
   name. The object keeps its content.
 - No object is changed or removed, and no permission or owner is changed.
 
-The output has counts: `unlinked`, `quarantined`, `quarantined_bytes`, `refused` and
-`remaining`. It contains no path. `status` is `completed` with exit status 0, or
-`incomplete` with exit status 1. `remaining` counts safe staging files beyond the limit
-of 1,000 per run; run again with a new journal. Then make a new GC plan if you need one.
+The output gives numeric counts for `unlinked`, `quarantined`,
+`quarantined_bytes` and `remaining`. The `refused` field maps each refusal
+code to a count. No path is returned. Check both fields below after a run.
+
+- `remaining` counts safe staging files still in the store. A run handles up to
+  1,000 files. If more safe entries remain after this batch, use a new journal
+  for the next one.
+- `refused` is `{}` when nothing was refused. Even with `remaining` equal to
+  zero, a nonempty map needs investigation. Preserve the journal and examine
+  the reported reasons before retrying.
+
+Only zero remaining files **and** an empty refusal map give `status`
+`completed` and exit status 0. Otherwise the result is `incomplete` with exit
+status 1. Make a fresh GC plan if needed after resolving all entries.
 
 After a crash or an error, run the same command with the same journal. It continues from
 the recorded intent. A journal with a completion receipt only reports again. If the

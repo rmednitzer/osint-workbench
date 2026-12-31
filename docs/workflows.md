@@ -135,6 +135,13 @@ synthetic peers through the actual transport and parser; production has no switc
 to opt out of public-address validation. Item reuse and source-head reconciliation
 follow [the scheduled acquisition contract](scheduled-acquisition.md).
 
+A failed command does not establish that the database rolled back. If the
+item committed but its acknowledgement was lost, its document and job can
+survive in a failed run. An attempt killed after the final commit can already
+be successful. Check the original run ID, accepted count and source state.
+[Replay under a fresh run ID](testing/acquisition-interruptions-2026-12-31.md)
+keeps the original outcome and reuses an accepted version and its job.
+
 The feed parser is a fresh isolated-mode Python process with no inherited credentials,
 three CPU seconds, 512 MiB address space, 16 MiB result file and eight-second wall limit.
 Resource limits are not a filesystem/network sandbox. Linux is the supported tested

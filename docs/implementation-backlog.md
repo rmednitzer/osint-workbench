@@ -82,7 +82,6 @@ scenarios that a workstream owns.
 | ACQ-16 | P3, L | HTML collection takes one static page. There is no article selection and no JavaScript rendering | Selection keeps original coordinates. Rendering runs only in an explicit isolated profile |
 | ACQ-17 | P3, L | No mTLS or private-key client authentication, OAuth grant other than client credentials, POST search, paid-query accounting, query-disclosure policy, isolation of restricted content, webhooks, streaming, or provider-specific cursors and watermarks | Each listed contract has its own row, closed by synthetic fixtures and an ADR, or a recorded decision not to build it |
 | ACQ-18 | P3, L | The only specialist adapter is the `cisa-kev/1` format mapping. No other schema can be mapped without new code | R52: a second schema uses the same schema-bound mechanics with external source mappings and no personal, employer or watchlist defaults |
-| ACQ-22 | P2, M | E06 has staged-write, transaction-failure and failed-generation regressions, but no collector/index interruption matrix with run-identity reconciliation | An installed-artifact receipt kills owned disposable processes or injects file/transaction faults before object promotion, before DB commit, after DB commit and during index refresh. Replay reconciles run identity, accepted references all resolve, the prior corpus remains usable, orphans are explicit, and database outage is unavailable rather than an empty success |
 
 ### Evidence store and recovery
 
@@ -289,8 +288,13 @@ completes SEC-20's inventory, not those scenarios. The
 adds RET-13's owned TCP outage/recovery and accepted-generation citation race at
 `0c66917c`, with both installed local LTS selections passing. Full E04 and RET-2
 remain open; complete hosted and publication gates apply to the final PR revision.
-The
-[dated alignment review](testing/roadmap-alignment-2026-10-19.md) names code and
+
+The [interruption and replay receipt](testing/acquisition-interruptions-2026-12-31.md)
+covers ACQ-22's installed collector and index boundaries and separate reader
+outage. Full E06 and the broader scheduling and reclamation work in JOB-4 and
+RET-8 remain open.
+
+The [dated alignment review](testing/roadmap-alignment-2026-10-19.md) names code and
 test anchors as of 2026-10-19.
 
 | Workstream | Requirements | Full scenarios |

@@ -57,6 +57,14 @@ chunks and is stored as done. Every other kind stays queued.
 
 ## Evidence for the current code
 
+For ACQ-22, the [interruption matrix](docs/testing/acquisition-interruptions-2026-12-31.md)
+passed all six cases on both installed LTS profiles at `8720cd95`. Collector
+replay preserves committed versions and jobs, distinguishes staged files from
+unreferenced objects and reconciles each run ID. The prior index stayed usable
+after an interrupted build. Refused reader connections produced an unavailable
+error and the same endpoint recovered. Full E06, in-flight network loss,
+operational recovery and reclamation of abandoned generations remain open.
+
 BRF-6's [offline comparison](docs/local-quality.md#opt-in-query-level-statistics)
 adds opt-in binary abstention Wilson intervals and a two-sided nDCG paired
 sign-randomization test, with bounded recorded exact/sampling methods. The
