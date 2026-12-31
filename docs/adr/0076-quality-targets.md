@@ -286,3 +286,42 @@ E24, E27 and E29 of the [verification plan](../testing/verification-plan.md).
 
 Successor note (2026-12-25): [ADR-0079](0079-numbers-in-the-quotation.md) builds the refusal
 of section 2 and defines its token rule. That closes ENR-8.
+
+## Successor decision: optional offline statistics (2026-12-31)
+
+The original context and implementation table above describe this accepted
+record's earlier state. [ADR-0065](0065-paired-ranking-comparison.md) selected
+descriptive replay for its increment; its original format and default remain.
+This successor implements the interval/paired-test part of the accepted targets
+through [explicit opt-in statistics](../local-quality.md#opt-in-query-level-statistics).
+
+Alternatives were no change, automatic statistics on every comparison, or an
+explicit versioned option. No change leaves the accepted calculations manual;
+automatic statistics changes existing receipts and can suggest inference for
+known repeated observations. Select the explicit option: format 2 retains the
+descriptive content, adds no adoption gate and records its separate method policy.
+Keeping existing consumers stable, refusing known shared units, bounding work and
+making numerical assumptions reproducible are the decision criteria.
+
+Use Wilson 95% intervals only for binary unsupported-query abstention. Fractional
+ranking means are not binomial trials. For the two-sided paired nDCG test,
+compare exact integer-scaled binary64 differences with equality included. This
+avoids an arbitrary floating-point epsilon. Enumerate at most 12 nonzero pairs;
+larger populations use 9,999 replacement sign draws at fixed seed 0, with a
+plus-one estimate. This bounds work under the existing 500-query ceiling;
+unbounded enumeration is unsuitable there. The policy records the sampler and
+Python runtime, counts, seed, tie rule and exact/sampled distinction. The sampled
+estimate is not an exact p-value and does not settle a near-boundary decision.
+
+Statistics refuse repeated declared leakage groups and normalized duplicate
+query text, rather than silently treating them as independent. Actual
+independence, exchangeability, language and label custody remain unverified.
+The frozen external evaluation protocol still governs correlated observations,
+stopping rules and candidate decisions. None of the accepted targets changes.
+
+Blast radius is the optional offline comparison receipt and its fixed refusal
+codes; input schemas, default receipts, database state, inference, route policy
+and permissions are unchanged. Rollback uses the default comparison for format-1
+consumers and retains prior receipts/method identities; it never replaces an
+earlier analysis after inspecting results. No candidate is qualified, and BRF-6's
+ledger, execution, identifier generation and remaining scorer obligations stay open.

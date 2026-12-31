@@ -87,7 +87,7 @@ osint-workbench evaluate compare \
   --file /tmp/ow-paired-comparison.json
 ```
 
-The absent destination is created privately without overwrite. The format-1
+The absent destination is created privately without overwrite. The default format-1
 `paired_ranking_comparison` receipt binds the suite, scorer, comparison policy,
 both prediction digests, declared system/manifest identities and both replay
 receipt digests. It includes their existing split summaries/target gates,
@@ -112,12 +112,65 @@ to write the receipt. Unlike replay/local execution, comparison does not use exi
 2 for numerical target failures. Inspect the embedded gates and paired results.
 The CLI prints only receipt identity and the semantic-acceptance limitation.
 
-This is descriptive evidence for the supplied fixed cases. It estimates no
+The default comparison is descriptive evidence for the supplied fixed cases. It estimates no
 confidence interval, statistical significance, population effect or causal effect.
 Query counts are not independent replicates when cases share sources or leakage
 groups. The receipt does not verify label independence, truthful system provenance,
 fair resource use or actual model execution. Retain protocols and raw observations;
 a paired receipt alone cannot establish those conditions.
+
+### Opt-in query-level statistics
+
+Add `--statistics` to `evaluate compare`, or pass the strict keyword
+`statistics=True` to `evaluation.compare`. This emits comparison format 2 with
+policy `paired-ranking-replay-with-statistics-v1` and a format-1 `statistics`
+block governed by `paired-ranking-statistics-v1`. Omission or `False` preserves
+the existing format-1 comparison and its digest. Input suite/prediction formats,
+scorer, descriptive metrics, target gates, private no-overwrite output and exit
+semantics stay unchanged. Statistics do not add an adoption gate.
+
+Each split reports baseline and candidate abstention as successes out of trials,
+the observed rate and a two-sided 95% Wilson interval, using
+`z = 1.959963984540054`. Its population is the unsupported queries, not individual
+documents or fractional recall/MRR/nDCG values. No interval is attached to those
+ranking means. An absent population has zero trials and null rate/interval.
+
+For answerable queries, the receipt reports a two-sided paired sign-randomization
+test of nDCG gain. Queries are ordered by `query_id` before sampling. The statistic
+is the absolute sum of candidate-minus-baseline binary64 score differences;
+their exact integer-ratio representation avoids a floating-point tie tolerance.
+Equality counts as extreme. Zero differences remain in the paired query count
+and mean but their redundant signs are factored out. At most 12 nonzero
+differences use every sign assignment. Larger populations use 9,999 draws with
+replacement from Python's `Random(0).getrandbits`, with
+`p = (extreme_draws + 1) / 10000`. This Monte Carlo estimate is not an exact
+p-value; its fixed seed is reproducibility policy, not evidence of independence.
+The method, draws, seed, extreme count, tie rule, sampler and Python
+implementation/version are recorded; sampling reproducibility is scoped to
+that runtime and policy. An all-tied
+nonempty population has p = 1; an absent one has null p and mean. The existing
+500-query suite ceiling bounds the work; neither draw count nor seed is tuned
+from an observed result.
+
+Statistics refuse repeated declared leakage groups or NFKC/case-folded,
+whitespace-normalized duplicate query text with
+`EVALUATION_STATISTICS_UNITS_INVALID`. Default descriptive comparison still
+accepts same-split repeated units under its original contract. Distinct
+declarations do not prove independent observations, exchangeable system labels,
+unshared sources, language, honest provenance or controlled label custody. Use
+one suite per language under ADR-0076; the command does not detect language or
+validate a sampling protocol. Correlated/clustered cases need a separately
+reviewed appropriate method rather than changed labels to bypass this refusal.
+The statistics assume these conditions and do not establish population or causal
+effects, semantic quality or a qualified model. A Monte Carlo estimate near a
+decision boundary needs the predeclared analysis protocol, not repeated seed
+selection until it passes.
+
+This implements only the offline interval/paired-test part of BRF-6. The run
+ledger, identifier generator, product PostgreSQL runner, larger local execution,
+claim/coverage/completion/omission scorers and owner-held case qualification remain
+open. Restore the default mode for consumers requiring format 1; retain each
+earlier receipt instead of replacing its analysis after inspecting results.
 
 ## Independent qualification prerequisites
 
@@ -144,7 +197,9 @@ acceptance comparison, the evaluator must record a separate protocol that fixes:
   queries after seeing results. Record tuning and contaminated/excluded cases.
 - The primary metric and decision margin, regression limits, uncertainty method
   appropriate to independent units/clusters, sample-size rationale and stopping
-  rule. The paired command supplies descriptive measurements, not that analysis.
+  rule. The default paired command supplies descriptive measurements; opt-in
+  statistics supply only the bounded query-level calculations above, not protocol
+  qualification or a cluster-aware analysis.
 - Failure, timeout, missing-output and retry handling; preserve unsuccessful
   attempts. Partial prediction sets cannot silently disappear or pass replay.
   Record deviations and distinguish exploratory follow-ups from frozen evaluation.

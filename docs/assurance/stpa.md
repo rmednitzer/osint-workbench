@@ -1079,7 +1079,8 @@ approved dispatchers and actual provider billing remain external limits.
 ## Paired ranking comparison: ADR-0065
 
 [ADR-0065](../adr/0065-paired-ranking-comparison.md) refines U38/C38 and U41/C41
-under H1/H5/H8. The operator may request a descriptive comparison, but CA9 must
+under H1/H5/H8. The operator may request a default descriptive comparison or the
+bounded opt-in statistics of [ADR-0076's successor](../adr/0076-quality-targets.md#successor-decision-optional-offline-statistics-2026-12-31), but CA9 must
 not treat successful comparison or a positive metric delta as model acceptance.
 No new controller or execution authority is added.
 
@@ -1087,7 +1088,8 @@ No new controller or execution authority is added.
 | --- | --- | --- |
 | Compare different suites, pair by file order or silently omit failed queries | C38: bounded serialized inputs, strict parsing, common suite identity, complete query coverage and ID pairing before scoring | Wrong-suite refusal on either side, reordered predictions and independent delta oracle |
 | Treat absent populations as ties/passes or hide offsetting query changes behind means | C38: null missing-population deltas, zero paired counts, per-query deltas and explicit split gates | Missing-population, improvement/regression/tie cases |
-| Treat declared independent labels, digests or comparison completion as semantic/population acceptance | C9/C12/C38: preserve label-origin assertion, semantic limitation, descriptive-only uncertainty state and separate protocol/custody requirements | Receipt limitation assertions and retained failed target gates; independent qualification remains open |
+| Treat declared independent labels, digests or comparison completion as semantic/population acceptance | C9/C12/C38: preserve label-origin assertion, semantic limitation, default descriptive-only uncertainty state and separate protocol/custody requirements; opt-in calculations explicitly retain unverified independence/exchangeability and add no adoption gate | Default receipt compatibility, opt-in limitation assertions and retained failed target gates; independent qualification remains open |
+| Treat correlated queries as independent or sampled signs as an exact/adoption result | C38: opt-in shared-unit refusal, versioned binary-only Wilson and two-sided nDCG methods, recorded exact/sampling bounds, seed/runtime and tie rule; missing populations remain null | Synthetic known answers, shared-unit refusal, zero-pair and missing-population cases, fixed bounded sampling, stable pairing and normal CLI refusal without output |
 | Drop undeclared copied-model state, serialize unbounded models, leak diagnostics or replace a prior receipt | C38/C41: accept bounded original JSON bytes only, refuse Python model objects without serialization, reject undeclared wire fields, reuse private durable no-overwrite output | Model-object refusal without serialization, per-input byte bounds, undeclared nested wire fields, CLI private mode and repeat-write refusal |
 
 The threat boundary remains local operator input to bounded parsing/scoring and

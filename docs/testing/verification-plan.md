@@ -121,8 +121,15 @@ Database and WAL quotas, migration under load and hosted signing stay open.
 
 [ADR-0065](../adr/0065-paired-ranking-comparison.md) maps to a subset of E24.
 `tests/test_evaluation.py` covers query pairing, independent deltas, missing
-populations, wrong-suite refusal and no-overwrite output. A comparison is
-descriptive. Held-out labels and predeclared targets stay open.
+populations, wrong-suite refusal and no-overwrite output. A default comparison is
+descriptive. The [ADR-0076 successor](../adr/0076-quality-targets.md#successor-decision-optional-offline-statistics-2026-12-31)
+adds opt-in versioned binary abstention Wilson intervals and bounded two-sided
+nDCG sign-randomization calculations. The same test file supplies synthetic known
+answers, shared-unit refusal, missing/zero-pair cases, deterministic bounded
+sampling and offline CLI/output checks under C38. Actual independence,
+exchangeability and label custody remain unverified; no adoption gate or full
+E24 acceptance follows. Held-out labels and evidence against the accepted targets
+stay open.
 
 ### Scoped evidence reads
 

@@ -279,7 +279,8 @@ def test_paired_comparison_refuses_mismatched_suite_on_either_side(side):
         )
 
 
-def test_paired_cli_is_offline_and_never_overwrites_output(tmp_path):
+@pytest.mark.parametrize("statistics", [False, True])
+def test_paired_cli_is_offline_and_never_overwrites_output(tmp_path, statistics):
     import os
     import subprocess
     import sys
@@ -308,11 +309,15 @@ def test_paired_cli_is_offline_and_never_overwrites_output(tmp_path):
         "--file",
         str(output),
     ]
+    if statistics:
+        command.append("--statistics")
     result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=15)
     assert result.returncode == 0 and result.stderr == ""
     original = output.read_bytes()
     receipt = json.loads(original)
     assert receipt["payload"]["splits"]["held_out"]["candidate"]["all_targets_met"] is False
+    assert receipt["payload"]["format"] == (2 if statistics else 1)
+    assert ("statistics" in receipt["payload"]) is statistics
     assert output.stat().st_mode & 0o777 == 0o600
     assert "private-canary" not in result.stdout and str(tmp_path) not in result.stdout
     again = subprocess.run(command, env=env, capture_output=True, text=True, timeout=15)
@@ -363,3 +368,280 @@ def test_paired_api_refuses_undeclared_nested_wire_fields():
             valid.model_dump_json().encode(),
             json.dumps(value).encode(),
         )
+
+
+def statistical_inputs(differences=(), abstentions=()):
+    value = suite_input()
+    value["cutoff"] = 1
+    value["queries"] = []
+    rankings = {side: [] for side in ("baseline", "candidate")}
+    for index, difference in enumerate(differences):
+        identity = f"answer-{index:03}"
+        value["queries"].append(
+            {
+                "query_id": identity,
+                "split": "held_out",
+                "leakage_group": identity,
+                "text": f"Authored answerable question {index}",
+                "answerable": True,
+                "judgments": [
+                    {"document_id": f"doc{i}", "grade": 3 if i == 0 else 0} for i in range(3)
+                ],
+            }
+        )
+        for side, correct in (("baseline", difference <= 0), ("candidate", difference >= 0)):
+            rankings[side].append(
+                {
+                    "query_id": identity,
+                    "abstained": False,
+                    "document_ids": ["doc0" if correct else "doc1"],
+                }
+            )
+    for index, outcomes in enumerate(abstentions):
+        identity = f"unsupported-{index:03}"
+        value["queries"].append(
+            {
+                "query_id": identity,
+                "split": "held_out",
+                "leakage_group": identity,
+                "text": f"Authored unsupported question {index}",
+                "answerable": False,
+                "judgments": [{"document_id": f"doc{i}", "grade": 0} for i in range(3)],
+            }
+        )
+        for side, abstained in zip(rankings, outcomes, strict=True):
+            rankings[side].append(
+                {"query_id": identity, "abstained": abstained, "document_ids": []}
+            )
+    suite = load(value)
+    outputs = [suite.model_dump_json().encode()]
+    for side, rows in rankings.items():
+        outputs.append(
+            json.dumps(
+                {
+                    "format": 1,
+                    "suite_sha256": digest(suite),
+                    "system_id": side,
+                    "system_manifest_sha256": "0" * 64,
+                    "rankings": rows,
+                }
+            ).encode()
+        )
+    return outputs
+
+
+@pytest.mark.parametrize(
+    ("differences", "p_value"),
+    [([1, 1, 1], 0.25), ([1, -1], 1.0), ([1], 1.0), ([0, 0], 1.0), ([1, 1, 1, 0, 0], 0.25)],
+)
+def test_statistics_exact_two_sided_oracles_include_ties_and_keep_zero_queries(
+    differences, p_value
+):
+    from osint_workbench.evaluation import compare
+
+    receipt = compare(*statistical_inputs(differences), statistics=True)
+    result = receipt["payload"]["statistics"]["splits"]["held_out"]["ndcg_gain"]
+    # At cutoff one the authored grade-3/grade-0 rankings yield exactly 1 or 0.
+    # Three improvements have only two extreme signs among eight assignments.
+    assert result["p_value"] == p_value
+    assert result["paired_queries"] == len(differences)
+    assert result["nonzero_differences"] == sum(value != 0 for value in differences)
+    assert result["method"] == "exact_sign_enumeration" and result["seed"] is None
+    assert result["draws"] == 2 ** result["nonzero_differences"]
+    assert result["mean_delta"] == sum(differences) / len(differences)
+    missing = receipt["payload"]["statistics"]["splits"]["development"]
+    assert missing["ndcg_gain"]["p_value"] is missing["ndcg_gain"]["mean_delta"] is None
+    assert missing["ndcg_gain"]["paired_queries"] == missing["ndcg_gain"]["draws"] == 0
+    assert missing["unanswerable_abstention"]["baseline"] == {
+        "successes": 0,
+        "trials": 0,
+        "rate": None,
+        "wilson_95": None,
+    }
+    assert (
+        receipt["sha256"]
+        == hashlib.sha256(
+            json.dumps(
+                receipt["payload"], sort_keys=True, separators=(",", ":"), ensure_ascii=False
+            ).encode()
+        ).hexdigest()
+    )
+
+
+@pytest.mark.parametrize(
+    ("successes", "lower", "upper"),
+    [
+        (0, 0.0, 0.2775327998628892),
+        (5, 0.236593090512564, 0.763406909487436),
+        (10, 0.7224672001371107, 1.0),
+    ],
+)
+def test_statistics_wilson_binary_known_answers(successes, lower, upper):
+    from osint_workbench.evaluation import compare
+
+    inputs = statistical_inputs(abstentions=[(i < successes, i < successes) for i in range(10)])
+    payload = compare(*inputs, statistics=True)["payload"]
+    stats = payload["statistics"]["splits"]["held_out"]
+    for result in stats["unanswerable_abstention"].values():
+        assert result["successes"] == successes and result["trials"] == 10
+        assert result["rate"] == successes / 10
+        assert result["wilson_95"] == pytest.approx({"lower": lower, "upper": upper}, abs=1e-14)
+    assert stats["ndcg_gain"]["p_value"] is None
+    # No binomial interval is attached to the fractional ranking metric means.
+    assert set(stats) == {"unanswerable_abstention", "ndcg_gain"}
+
+
+def test_statistics_bounded_sampling_has_plus_one_and_stable_pair_order():
+    import random
+
+    from osint_workbench.evaluation import compare
+
+    inputs = statistical_inputs([1] * 13)
+    result = compare(*inputs, statistics=True)["payload"]["statistics"]["splits"]["held_out"][
+        "ndcg_gain"
+    ]
+    assert result["method"] == "monte_carlo_sign_sampling_plus_one"
+    assert result["seed"] == 0 and result["draws"] == 9999
+    # Independent closed-form oracle: all 13 improvements are equally weighted;
+    # only all-positive/all-negative bit patterns are extreme.
+    rng = random.Random(0)  # noqa: S311 - fixed statistical test samples, no security use
+    extreme = sum(rng.getrandbits(13) in (0, 8191) for _ in range(9999))
+    assert result["extreme_draws"] == extreme
+    assert result["p_value"] == (extreme + 1) / 10000
+    inputs = statistical_inputs([1] * 12 + [-1] * 4)
+    original = compare(*inputs, statistics=True)["payload"]["statistics"]
+    suite = json.loads(inputs[0])
+    suite["queries"].reverse()
+    reversed_suite = load(suite)
+    inputs[0] = reversed_suite.model_dump_json().encode()
+    for side in (1, 2):
+        prediction = json.loads(inputs[side])
+        prediction["suite_sha256"] = digest(reversed_suite)
+        prediction["rankings"].reverse()
+        inputs[side] = json.dumps(prediction).encode()
+    assert compare(*inputs, statistics=True)["payload"]["statistics"] == original
+
+
+def test_statistics_sign_extremes_use_exact_binary64_ratios_without_decimal_rounding():
+    from osint_workbench.evaluation import _paired_randomization
+
+    # Exact binary64 0.1 + 0.2 - 0.3 is positive, rather than decimal zero.
+    # Enumerating its four signed rational weights gives 14/16 extremes;
+    # rounding the first three to decimal values would incorrectly give p = 1.
+    result = _paired_randomization([0.1, 0.2, -0.3, 1e-17])
+    assert result["draws"] == 16 and result["extreme_draws"] == 14
+    assert result["p_value"] == 0.875
+
+
+def test_statistics_maximum_query_population_never_returns_monte_carlo_zero():
+    from osint_workbench.evaluation import compare
+
+    inputs = statistical_inputs([1] * 500)
+    result = compare(*inputs, statistics=True)["payload"]["statistics"]["splits"]["held_out"][
+        "ndcg_gain"
+    ]
+    assert result["paired_queries"] == result["nonzero_differences"] == 500
+    assert result["draws"] == 9999 and result["extreme_draws"] == 0
+    assert result["p_value"] == 0.0001
+
+
+@pytest.mark.parametrize("collision", ["leakage_group", "text"])
+def test_statistics_refuses_known_shared_units_only_when_opted_in(collision):
+    from osint_workbench.evaluation import compare
+
+    inputs = statistical_inputs([1, 1])
+    value = json.loads(inputs[0])
+    value["queries"][1][collision] = value["queries"][0][collision]
+    if collision == "text":
+        value["queries"][1][collision] = "  " + value["queries"][0][collision].upper() + "\n"
+    suite = load(value)
+    inputs[0] = suite.model_dump_json().encode()
+    for side in (1, 2):
+        prediction = json.loads(inputs[side])
+        prediction["suite_sha256"] = digest(suite)
+        inputs[side] = json.dumps(prediction).encode()
+    default = compare(*inputs)
+    assert default == compare(*inputs, statistics=False)
+    assert default["payload"]["format"] == 1 and "statistics" not in default["payload"]
+    assert default["payload"]["uncertainty"] == "not_estimated_fixed_suite_description_only"
+    with pytest.raises(WorkbenchError, match="^EVALUATION_STATISTICS_UNITS_INVALID$"):
+        compare(*inputs, statistics=True)
+
+
+@pytest.mark.parametrize("option", [0, 1, None, "true"])
+def test_statistics_option_is_a_strict_boolean(option):
+    from osint_workbench.evaluation import compare
+
+    with pytest.raises(WorkbenchError, match="^EVALUATION_STATISTICS_CONFIGURATION_INVALID$"):
+        compare(*statistical_inputs([1]), statistics=option)
+
+
+def test_statistics_keep_descriptive_fields_and_default_receipt():
+    import sys
+
+    from osint_workbench.evaluation import compare
+
+    inputs = statistical_inputs([1, 0, -1], [(False, True), (True, True)])
+    default = compare(*inputs)
+    statistical = compare(*inputs, statistics=True)["payload"]
+    metadata = statistical.pop("statistics")
+    assert metadata["policy"] == "paired-ranking-statistics-v1"
+    assert metadata["independence_and_exchangeability"] == "not_verified"
+    assert metadata["language_and_label_custody"] == "not_verified"
+    assert metadata["randomization"]["sampler"] == "python_random.Random.getrandbits"
+    assert metadata["randomization"]["python_version"] == list(sys.version_info[:3])
+    statistical.update(
+        format=1,
+        comparison_policy="paired-ranking-replay-v1",
+        uncertainty="not_estimated_fixed_suite_description_only",
+    )
+    assert statistical == default["payload"]
+    assert compare(*inputs, statistics=False) == default
+
+
+def test_statistics_cli_shared_unit_refusal_creates_no_output(tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    inputs = statistical_inputs([1, 1])
+    suite = json.loads(inputs[0])
+    for query in suite["queries"]:
+        query["leakage_group"] = "synthetic-private-group-canary"
+    validated = load(suite)
+    inputs[0] = validated.model_dump_json().encode()
+    for index in (1, 2):
+        prediction = json.loads(inputs[index])
+        prediction["suite_sha256"] = digest(validated)
+        inputs[index] = json.dumps(prediction).encode()
+    paths = [tmp_path / name for name in ("suite.json", "baseline.json", "candidate.json")]
+    for path, data in zip(paths, inputs, strict=True):
+        path.write_bytes(data)
+    output = tmp_path / "absent.json"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-m",
+            "osint_workbench.cli",
+            "evaluate",
+            "compare",
+            "--suite",
+            str(paths[0]),
+            "--baseline",
+            str(paths[1]),
+            "--candidate",
+            str(paths[2]),
+            "--file",
+            str(output),
+            "--statistics",
+        ],
+        env=dict(os.environ, OW_READER_DSN="invalid", OW_ENCODER_MANIFEST="invalid"),
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert result.returncode == 1 and not output.exists()
+    assert result.stdout == ""
+    assert result.stderr == '{"error": "EVALUATION_STATISTICS_UNITS_INVALID"}\n'
+    assert "canary" not in result.stderr

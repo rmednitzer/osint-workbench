@@ -207,6 +207,9 @@ def main():
     comparison.add_argument("--baseline", type=Path, required=True)
     comparison.add_argument("--candidate", type=Path, required=True)
     comparison.add_argument("--file", type=Path, required=True)
+    comparison.add_argument(
+        "--statistics", action="store_true", help="Report bounded query-level statistics"
+    )
     local = modes.add_parser("local", help="Measure configured local retrieval on a labelled suite")
     local.add_argument("--suite", type=Path, required=True)
     local.add_argument("--output", type=Path, required=True)
@@ -430,6 +433,7 @@ def main():
                     _evaluation_input(args.suite),
                     _evaluation_input(args.baseline),
                     _evaluation_input(args.candidate),
+                    statistics=args.statistics,
                 )
                 recovery._write_new(args.file, evaluation._canonical(value))
                 print(
