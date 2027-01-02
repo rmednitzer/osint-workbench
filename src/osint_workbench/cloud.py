@@ -13,7 +13,17 @@ import stat
 import time
 import uuid
 from datetime import date
-from decimal import ROUND_CEILING, Decimal
+from decimal import (
+    MAX_EMAX,
+    MIN_EMIN,
+    ROUND_CEILING,
+    Context,
+    Decimal,
+    DivisionByZero,
+    InvalidOperation,
+    Overflow,
+    localcontext,
+)
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
@@ -43,6 +53,16 @@ MAX_RESPONSE_BYTES = 1024 * 1024
 # character: byte-level and byte-fallback tokenizers emit at most one token per
 # byte, while one character can need several tokens.
 _MILLION = Decimal(1_000_000)
+# A 19-digit byte count times a 15-digit rate fits with room for the
+# output charge. Copy this context per operation so a caller cannot round
+# away a charge, trap the final ceiling or inherit accounting flags.
+_LEDGER_CONTEXT = Context(
+    prec=38,
+    rounding=ROUND_CEILING,
+    Emin=MIN_EMIN,
+    Emax=MAX_EMAX,
+    traps=[InvalidOperation, DivisionByZero, Overflow],
+)
 # Stored amounts stay within 15 significant digits so checkpoint JSON numbers
 # round-trip exactly through binary floating point.
 MAX_MONEY = Decimal("999999.999999999")
@@ -240,22 +260,22 @@ def _policy_decision(route: Route | None, task, data_class):
     return decision, None
 
 
-def worst_case_cost(route: Route, input_bytes: int):
+def _cost(route: Route, input_tokens: int, output_tokens: int) -> Decimal:
     price = route.pricebook
-    amount = (
-        Decimal(input_bytes) * price.input_per_million
-        + Decimal(route.max_output_tokens) * price.output_per_million
-    ) / _MILLION
-    return amount.quantize(Decimal("0.000000001"), rounding=ROUND_CEILING)
+    with localcontext(_LEDGER_CONTEXT):
+        amount = (
+            Decimal(input_tokens) * price.input_per_million
+            + Decimal(output_tokens) * price.output_per_million
+        ) / _MILLION
+        return amount.quantize(Decimal("0.000000001"))
+
+
+def worst_case_cost(route: Route, input_bytes: int):
+    return _cost(route, input_bytes, route.max_output_tokens)
 
 
 def observed_cost(route: Route, input_tokens: int, output_tokens: int):
-    price = route.pricebook
-    amount = (
-        Decimal(input_tokens) * price.input_per_million
-        + Decimal(output_tokens) * price.output_per_million
-    ) / _MILLION
-    return amount.quantize(Decimal("0.000000001"), rounding=ROUND_CEILING)
+    return _cost(route, input_tokens, output_tokens)
 
 
 # Response usage is telemetry, never authority to release admission exposure.
@@ -314,10 +334,11 @@ class Ledger:
                     (operation_id,),
                 ).fetchone()
                 current = conn.execute(_EXPOSURE, (route_id, currency)).fetchone()["exposure"]
-                if prior:
-                    decision, reason = "denied", "PRIOR_ATTEMPT_UNRESOLVED"
-                elif current + reserve > route.cap:
-                    decision, reason = "denied", "BUDGET_EXHAUSTED"
+                with localcontext(_LEDGER_CONTEXT):
+                    if prior:
+                        decision, reason = "denied", "PRIOR_ATTEMPT_UNRESOLVED"
+                    elif current + reserve > route.cap:
+                        decision, reason = "denied", "BUDGET_EXHAUSTED"
             status = "denied" if decision == "denied" else "reserved"
             conn.execute(
                 """INSERT INTO ow.remote_operations(attempt_id,operation_id,route_id,

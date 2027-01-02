@@ -8,7 +8,9 @@ live-provider, sovereignty or invoice claim.
 import json
 import threading
 import time
-from decimal import Decimal
+from contextlib import nullcontext
+from decimal import ROUND_DOWN, Decimal, Inexact, localcontext
+from unittest.mock import Mock
 
 import httpcore
 import psycopg
@@ -175,6 +177,52 @@ def test_reservation_is_a_ceiling_of_the_worst_case():
     # 1000 input characters at 0.40/M plus 1000 output tokens at 1.20/M.
     assert cloud.worst_case_cost(parsed.routes[0], 1000) == Decimal("0.001600000")
     assert cloud.observed_cost(parsed.routes[0], 3, 1) == Decimal("0.000002400")
+
+
+def test_prices_round_up_once_even_under_caller_rounding_and_traps():
+    parsed, _ = policy(
+        route(pricebook={"input_per_million": "0.400000001", "output_per_million": "0.000000001"})
+    )
+    target = parsed.routes[0]
+    with localcontext(prec=8, rounding=ROUND_DOWN) as caller:
+        caller.clear_flags()
+        # At 1,000 of each, the exact sum is 0.000400000002. Rounding
+        # each charge up separately would also give the wrong reservation.
+        assert cloud.worst_case_cost(target, 1000) == Decimal("0.000400001")
+        caller.traps[Inexact] = True
+        assert cloud.observed_cost(target, 1, 1) == Decimal("0.000000401")
+        assert not caller.flags[Inexact]
+
+
+@pytest.mark.parametrize(
+    ("exposure", "decision", "reason", "recorded", "status"),
+    [
+        ("0.999600000", "conforming", None, "0.000400000", "reserved"),
+        ("0.999600001", "denied", "BUDGET_EXHAUSTED", "0", "denied"),
+    ],
+)
+def test_admission_distinguishes_one_unit_above_the_cap_under_caller_rounding(
+    exposure, decision, reason, recorded, status
+):
+    parsed, sha = policy(route(cap="1.000000000"))
+    conn = Mock()
+    conn.execute.return_value.fetchone.side_effect = [None, {"exposure": Decimal(exposure)}]
+    db = Mock()
+    db.connect.return_value = nullcontext(conn)
+    with localcontext(prec=8, rounding=ROUND_DOWN):
+        result = cloud.Ledger(db).record(
+            operation_id="boundary",
+            route=parsed.routes[0],
+            policy_sha=sha,
+            task="structured_extraction",
+            data_class="public",
+            decision="conforming",
+            reason=None,
+            packet_sha="a" * 64,
+            reserve=Decimal("0.000400000"),
+        )
+    assert result[1:] == (decision, reason)
+    assert conn.execute.call_args.args[1][-2:] == (Decimal(recorded), status)
 
 
 # Native contracts ------------------------------------------------------------

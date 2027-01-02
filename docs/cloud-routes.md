@@ -180,6 +180,27 @@ queries see the preceding holder's committed attempt, including when the login
 or database defaults to Repeatable Read. Other transactions keep their configured
 isolation. See [ADR-0044](adr/0044-ledger-integration-boundaries.md).
 
+### Check a cap boundary
+
+The ledger adds the input and output charges before rounding their sum
+up to nine decimal places. This applies to both the reservation and
+the usage estimate. Admission compares the full reservation plus
+existing exposure with the cap. A Python caller's decimal precision,
+rounding mode and traps do not set the accounting rules.
+
+For a cap of `1.000000000` and a reservation of `0.000400000`,
+exposure of `0.999600000` leaves exactly enough room. At `0.999600001`
+the ledger records a denial with zero reserved and the generator
+reports `REMOTE_BUDGET_EXHAUSTED` before sending. The other admission
+checks still apply, including the block on an unresolved earlier attempt.
+
+If a caller used nondefault decimal settings with an earlier version,
+pause affected dispatches and compare the retained attempts with the
+original policy and provider evidence. The fix changes future calculations.
+It cannot correct old rows, establish whether a request was billed or
+reverse a charge. Keep unresolved attempts blocked and follow the
+[settlement procedure](#settlement) before considering new work.
+
 ### Blocked dispatch
 
 Read the JSON from `enrich work-once`. It exits 0 for both `blocked` and `failed`.

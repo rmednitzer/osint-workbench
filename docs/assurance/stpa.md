@@ -617,6 +617,13 @@ refines C97/C98: reservation admission selects Read Committed before waiting
 for the route/currency transaction lock. Two waiting sessions with Repeatable
 Read defaults must admit only one attempt for the cap or unresolved operation.
 
+C97 also applies to a single worker. A caller that rounds down can hide
+the last unit of exposure even with the lock held. Compute charges and
+compare the cap in a separate decimal context. The
+[ledger tests](../../tests/test_cloud.py) require exact-cap admission,
+refusal one unit above it and a single upward rounding of the combined
+charge even when the caller traps inexact arithmetic.
+
 | UCA | Hazardous context / category | Derived constraint and allocation | Discriminating evidence |
 | --- | --- | --- | --- |
 | U101 | CA17/N: retained cloud accounting makes every content purge unavailable | H2,H6; C101: every inventoried table has a fixed primary key; ledger attempts and settlements remain outside the deletion closure; ADR-0044 | Scoped purge plan/apply/replay with five real ledger states preserves exact accounting rows and exposure |
