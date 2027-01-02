@@ -1275,6 +1275,12 @@ actions on failed jobs under the writer credential.
 A writer can still change job rows with SQL, as before this decision. An
 acknowledgement is an operator statement, not evidence that the cause is gone.
 
+[2027-01-02 follow-up for U131](../testing/operator-checks-2027-01-02.md).
+A final claim can leave an outstanding provider attempt.
+`JOB_ATTEMPTS_EXHAUSTED` stops a requeue before the ledger check.
+A new operation can still incur a second charge. Check the original
+effects and authority separately under the [failed-job procedure](../operational-profile.md#failed-jobs).
+
 ## Holds after retirement and capacity report (2026-12-25)
 
 This refines CA17 and CA7 under SC1, SC4 and SC6

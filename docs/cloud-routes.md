@@ -219,9 +219,18 @@ The group may read
 the ledger and write only the settlement columns. It cannot change outcomes or reservations, delete
 rows, or read documents. Do not add settlement to MCP.
 
+List unsettled attempts with `OW_ACCOUNTING_DSN` set privately. Omit
+`--route example-eu` to include all routes.
+
 ```sh
-# OW_ACCOUNTING_DSN is set privately; the evidence file stays outside Git.
-osint-workbench cloud-ledger unsettled [--route example-eu] [--include-estimated]
+osint-workbench cloud-ledger unsettled --route example-eu --include-estimated
+```
+
+Review the attempt and its evidence before settling. Replace `ATTEMPT_UUID`
+and the example invoice details with the verified values. Keep the evidence
+file outside Git.
+
+```sh
 osint-workbench cloud-ledger settle --attempt-id ATTEMPT_UUID \
   --basis invoice --cost 0.004210000 --currency EUR \
   --evidence /private/provider-invoice-line.pdf \
@@ -259,7 +268,10 @@ worker and cannot be settled yet.
   can incur another charge; it is not an idempotent retry of the old job.
   [`job requeue`](operational-profile.md#failed-jobs) returns the old job to the
   queue only when every attempt of it is denied, released or settled. It can then
-  incur another charge too.
+  incur another charge too. A refusal such as
+  [`JOB_ATTEMPTS_EXHAUSTED`](operational-profile.md#interpret-a-requeue-refusal)
+  can occur before the ledger check. Reconcile the original operation
+  even if the refusal says nothing about charges.
 
 Errors:
 

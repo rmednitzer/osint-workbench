@@ -116,12 +116,15 @@ It claims and sends nothing, so queued jobs stay as they are.
 1. Confirm that the server's request has finished. Native reconcile needs the
    configured server running with an idle slot, so start it again if you stopped it.
 
-   If the worker was killed, its job is still `running`. It is sent again as its next
-   attempt once the receipt is cleared and its lease (the manifest timeout plus 120
-   seconds) has ended. This does not overlap with the earlier computation, because
-   step 2 verifies that it ended. If you do not want the repeat, cancel the job now
-   with `osint-workbench job cancel JOB_ID` (`OW_WRITER_DSN`). The query of step 3
-   finds it, with the `generator_id` from the private receipt.
+   If the worker was killed after claiming the job, the job may remain
+   `running`. The lease lasts `timeout_seconds` plus 120 seconds.
+   After both receipt clearance and lease expiry, a worker can claim
+   the job again if an attempt remains. At the limit the
+   claim loop records `ATTEMPTS_EXHAUSTED` instead. If repeating the work
+   is unacceptable, prevent further claims and identify the original
+   job before clearing the receipt. An authorized writer can cancel
+   that job with `osint-workbench job cancel JOB_ID` (`OW_WRITER_DSN`).
+   Check its current state. Cancellation alone cannot prove termination.
 2. As the worker account, with the same `OW_INFERENCE_LOCK`, run
    `osint-workbench enrich reconcile --manifest /private/generator.json`. It
    needs no database credential. It returns `idle` when the slot is idle and any
@@ -148,11 +151,17 @@ It claims and sends nothing, so queued jobs stay as they are.
    SQL
    ```
 
-   A failed job is not repeated by itself. You can
-   [requeue or acknowledge](operational-profile.md#failed-jobs) it. A requeue refuses
-   `INFERENCE_OUTCOME_UNKNOWN`. In that case enqueue the document with
-   `enrich enqueue --manifest FILE` and a new `--operation-id`, and omit
-   `--data-class` if the job has none.
+   The query lists candidates and can miss exhausted or restored jobs.
+   Match the incident to independently retained records. Do not infer
+   identity from the generator or the time alone. If the job cannot be
+   identified, stop and investigate.
+
+   A failure recorded as `INFERENCE_OUTCOME_UNKNOWN` cannot be requeued.
+   Check the [failed job](operational-profile.md#failed-jobs) and the
+   [conditions for new work](workflows.md#retry-an-enqueue-or-start-new-work).
+   For an authorized replacement, use `enrich enqueue --manifest FILE`
+   with a new `--operation-id` and the original data class. Omit
+   `--data-class` if the original had none.
 
 ### Tokenization and generator identity
 

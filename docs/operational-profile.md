@@ -319,42 +319,83 @@ report as a failure.
 
 `HEALTH_FAILED_JOBS_EXCEEDED` compares the failed jobs that nobody has
 acknowledged with the limit. The facts report `failed_jobs` and
-`acknowledged_failed_jobs`. All three commands use `OW_WRITER_DSN`.
+`acknowledged_failed_jobs`. The following commands use `OW_WRITER_DSN`.
 
 ```sh
-osint-workbench job list [--kind KIND] [--error-code CODE] [--limit N]
-osint-workbench job inspect JOB_ID
-osint-workbench job requeue JOB_ID --attempt N
-osint-workbench job acknowledge JOB_ID --attempt N --actor NAME --rationale TEXT
+osint-workbench job list
 ```
 
-`job list` shows the oldest failed jobs first, 100 by default and at most 500, with
-kind, error code, attempt and document ID. `truncated` shows that more exist. It
-leaves out acknowledged jobs unless you add `--include-acknowledged`. Take `--attempt`
-from the list. A job that failed again since then refuses with `JOB_ATTEMPT_CHANGED`.
+`job list` shows the oldest failed jobs first, 100 by default and at most 500.
+Use `--kind` and `--error-code` to filter the results and `--limit` to bound the
+list. For example, `--kind document.accepted --limit 20` selects up to 20
+chunk jobs. Add `--include-acknowledged` to include handled failures. If
+`truncated` is true, more jobs match the selection.
 
-1. Remove the cause first, for example mount the evidence store. A requeue checks
-   no store, server or route, and each claim uses one of the five attempts.
-2. `job requeue` returns the job to the queue with its attempt count. The next tick
-   of its worker claims it.
-3. If the job must not or cannot run again, `job acknowledge` records that you
-   handled it. The job stays failed. A later event of the job ends the
-   acknowledgement.
+Set `JOB_ID` and `ATTEMPT` to `job_id` and `attempt` from the same row. Check its
+`kind`, `last_error` and `document_id`, then inspect the job's events.
 
-A requeue refuses with one of these codes and changes nothing:
+```sh
+osint-workbench job inspect "$JOB_ID"
+```
 
-| Code | What to do |
+**Check the original effect before retrying or replacing work.** A refusal
+reports the first stop. For example, on the last allowed claim,
+`JOB_ATTEMPTS_EXHAUSTED` can hide an unknown inference outcome, an
+unsettled provider attempt or a restore that lost later history.
+A new operation can run and incur another charge.
+
+1. Match the job, attempt and document to the original request. Keep
+   the original operation details and receipts private. `job inspect`
+   omits the payload. A truncated list cannot rule out other failures.
+2. Check any [native receipt](local-intelligence.md#recover-from-inference_outcome_unknown),
+   [local API receipt](local-inference-api.md#ambiguous-outcome-and-explicit-resolution)
+   or [remote exposure](cloud-routes.md#settlement) for that work.
+   After a [restore](recovery.md#operator-procedure), also check the
+   old host and any effects since the checkpoint. Stop if the effect
+   or authority to repeat it remains uncertain.
+3. Choose an action for the observed failure. Both commands below
+   refuse a later failed attempt with `JOB_ATTEMPT_CHANGED`. Refresh
+   the record and review the new failure before acting.
+
+**Requeue** only after removing the cause, for example by mounting the evidence
+store. The command keeps the attempt count and returns the job to the queue.
+It checks no store, server or route. Each committed claim spends another
+attempt. A remote requeue can result in a new charge even after settlement.
+
+```sh
+osint-workbench job requeue "$JOB_ID" --attempt "$ATTEMPT"
+```
+
+**Acknowledge** if the job must not or cannot run again. Set `ACTOR` and
+`RATIONALE` to record who handled the failure and why. The job stays failed.
+A later event on the job ends the acknowledgement.
+
+```sh
+osint-workbench job acknowledge "$JOB_ID" --attempt "$ATTEMPT" \
+  --actor "$ACTOR" --rationale "$RATIONALE"
+```
+
+#### Interpret a requeue refusal
+
+These refusals leave the job unchanged. They do not authorize a new enqueue.
+
+| Code | What to check |
 | --- | --- |
-| `JOB_NOT_FAILED` | Only failed jobs can be requeued or acknowledged |
-| `JOB_ATTEMPTS_EXHAUSTED` | Enqueue new work with a new `--operation-id`, then acknowledge |
-| `JOB_CANNOT_SUCCEED` | The same job gives the same error. Change the input, the manifest or the route, enqueue new work, then acknowledge |
-| `JOB_OUTCOME_UNKNOWN` | Resolve the [receipt](inference-marker-safety.md), then enqueue with a new `--operation-id` |
-| `JOB_REMOTE_UNSETTLED` | [Settle the attempt](cloud-routes.md) first |
-| `JOB_RECOVERY_UNSAFE` | A restore failed this enrichment job. Check what ran after the checkpoint, then enqueue new work and acknowledge |
-| `JOB_KIND_NOT_REQUEUEABLE` | Acknowledge |
-| `DOCUMENT_RETIRED_OR_EXPIRED`, `STALE_ENRICHMENT_SOURCE` | Acknowledge |
+| `JOB_NOT_FOUND`, `JOB_NOT_FAILED`, `JOB_ATTEMPT_CHANGED` | Check the dataset, job ID, status and attempt again. Never substitute a later attempt automatically. |
+| `JOB_KIND_NOT_REQUEUEABLE` | Inspect the job kind and stored input. Only document chunking and enrichment can qualify. |
+| `JOB_ATTEMPTS_EXHAUSTED` | The budget is spent. Inspect the original failure and outstanding effects even if this is the only code returned. |
+| `JOB_CANNOT_SUCCEED` | Investigate the stored input and its dependencies. Preserve conflicting chunks and receipts. A new job cannot repair corrupt evidence. |
+| `JOB_OUTCOME_UNKNOWN` | A failed job recorded `INFERENCE_OUTCOME_UNKNOWN`. Resolve the matching receipt. Resolution leaves that failure in place. |
+| `JOB_REMOTE_UNSETTLED` | Reconcile every attempt of the operation under the accounting procedure. Keep unresolved reservations. |
+| `JOB_RECOVERY_UNSAFE` | Restore failed an enrichment job. Reconstruct any later effects independently. The restored job cannot be requeued in this state. |
+| `DOCUMENT_RETIRED_OR_EXPIRED`, `STALE_ENRICHMENT_SOURCE` | Respect the visibility or current-version decision. Do not retry a different version under the old identity. |
 
-New work is `chunk enqueue` or `enrich enqueue` with a new `--operation-id`.
+If a separately authorized operation is still necessary, follow the
+[producer retry procedure](workflows.md#retry-an-enqueue-or-start-new-work).
+Acknowledge the original failure only after handling it. Acknowledgement
+changes the health count without resolving a receipt or settling a charge.
+
+### Service monitoring
 
 Install service templates only after the account/storage procedure in
 [deployment](deployment.md). A failed health unit is observable locally through

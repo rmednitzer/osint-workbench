@@ -169,8 +169,8 @@ accepted.
 **An unresolved receipt stops all enrichment on this lock path until you resolve
 it.** Each tick with due work ends as `blocked` with `INFERENCE_OUTCOME_UNKNOWN` and
 the unit fails. Nothing is claimed or sent, so queued jobs stay as they are and you
-can take the time that the evidence needs. The job that was sent has failed with the
-same code. If its worker was killed, that job is still `running`.
+can take the time that the evidence needs. Inspect the original job. It may
+have failed with that code or remained `running` after a worker stopped.
 
 1. Optional: stop the timer, so that no further failed tick is recorded. The queue
    does not depend on it. `systemctl is-active` prints `activating` while a tick runs.
@@ -195,11 +195,17 @@ same code. If its worker was killed, that job is still `running`.
    with your lock path and manifest. `INFERENCE_BUSY` means that another process
    holds the lock at that moment. Repeat the command.
 
-   The resolution closes this operation: it is never sent again. If its job is still
-   `running`, the next tick after its lease (the manifest timeout plus 120 seconds)
-   claims it, fails it with `INFERENCE_OUTCOME_UNKNOWN` and exits 1. Later ticks
-   continue with the queue. To keep the job out of the failed-job count, cancel it
-   before you reconcile: `osint-workbench job cancel REQUEST_UUID` (`OW_WRITER_DSN`).
+   The resolution prevents the same operation from being sent again
+   through this lock and its retained resolution record. The lease lasts
+   `timeout_seconds` plus 120 seconds. If the job is still `running` after
+   lease expiry and has an attempt left, a worker can claim it. If it
+   reaches the resolution check, the attempt fails with
+   `INFERENCE_OUTCOME_UNKNOWN`. At the claim limit the queue records
+   `ATTEMPTS_EXHAUSTED` without submitting. A tick can then move to
+   another job. Inspect the original row even if the tick returns idle.
+   An authorized writer can cancel a running job before reconciliation
+   with `osint-workbench job cancel REQUEST_UUID` (`OW_WRITER_DSN`).
+   Cancellation does not resolve the receipt or verify termination.
 
    For the supervised service:
 
@@ -213,9 +219,12 @@ same code. If its worker was killed, that job is still `running`.
      --termination-evidence-sha256 EVIDENCE_SHA256
    ```
 
-4. Find the document of the job. Its `job_id` equals `REQUEST_UUID`. No CLI command
-   shows the document of a job, so query the database with the writer login
-   (`OW_WRITER_DSN`). Keep its password in a password file, not on the command line.
+4. Find the document of the job. Its `job_id` equals `REQUEST_UUID`.
+   [`job list`](operational-profile.md#failed-jobs) includes `document_id` for
+   listed failures. `job inspect` omits the payload. To check any job state and
+   recover the data class and operation ID, query the database with the writer
+   login (`OW_WRITER_DSN`). Keep its password in a password file, off the
+   command line.
 
    ```sh
    # OW_WRITER_DSN
@@ -236,11 +245,13 @@ same code. If its worker was killed, that job is still `running`.
      AND status = 'failed' AND last_error = 'INFERENCE_OUTCOME_UNKNOWN';
    ```
 
-5. If you still want the result, enqueue the document again with its data class and
-   a new `--operation-id` (letters, digits, `_` and `-`, starting with a letter or
-   digit, at most 96 characters). Without a new ID the enqueue reports
-   `terminal_preserved` or `pending_or_running` and adds no job. Use a manifest that
-   yields the same `generator_id`.
+5. After [checking the failure](operational-profile.md#failed-jobs), start
+   a replacement only if it is separately authorized. Preserve the document,
+   data class and generator identity. Use a new `--operation-id` (letters,
+   digits, `_` and `-`, starting with a letter or digit, at most 96
+   characters). Repeating an [identical request](workflows.md#retry-an-enqueue-or-start-new-work)
+   returns the retained job. The operation ID alone cannot identify it.
+   The example assumes the original classification was `public`.
 
    ```sh
    # OW_WRITER_DSN

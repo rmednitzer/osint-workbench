@@ -331,6 +331,10 @@ checks that querying an unapplied plan leaves its target intact. The
 a lost acknowledgement. The [job repair tests](tests/test_job_repair.py)
 retain the requeue refusal for enrichment jobs failed by restore.
 
+[Check the original effects](docs/operational-profile.md#failed-jobs) before
+replacing work. At the attempt limit, requeue stops before checking the
+ledger. A replacement can incur a second charge.
+
 For REC-10, the owner [accepted the growth](docs/adr/0084-retain-run-references.md)
 of one retained run per distinct body per source. At `7f53a62` the
 [installed CLI check](docs/testing/run-retention-2026-12-28.md) retained all
@@ -346,6 +350,13 @@ runtime packages. The [wheel comparison](docs/testing/sec-3-build-wheel-2026-12-
 found only a generator version change and its RECORD entry. With uv 0.14.0
 and a fresh cache, both a wrong tomlkit hash and an omitted tomlkit pin
 stopped the build.
+
+At `ac36031f`, [operator checks](docs/testing/operator-checks-2027-01-02.md)
+covered requeue decisions with a recording connection and 30 deployment
+tests on each local Python version. A changed collector argument passed
+the template policy and the parser. The file comparison caught it.
+Inspect unlisted overrides and [effective settings](docs/deployment.md#confinement-limits)
+separately. OPS-4 remains open.
 
 For OPS-1, the [systemd policy tests](tests/test_systemd_policy.py) cover all
 five service and timer pairs and both drop-ins. Live confinement still needs

@@ -76,6 +76,7 @@ core schema version.
 
 | Record | Scope |
 | --- | --- |
+| [Operator checks](operator-checks-2027-01-02.md) | Requeue decisions at the claim limit and the differences between template policy, unit parsing and file comparison at `ac36031f` |
 | [Local network/privacy matrix](network-privacy-2026-12-29.md#committed-qualification-successor-2026-12-29) | ACQ-23 committed local profile at `9408ba7f`: all 79 matrix/DNS/TLS/API cases passed on each installed LTS; source 1,864 passed plus four retained systemd host failures. Exact build/runtime inputs and earlier trial history are recorded. Hosted gates remain separate; full E09, ACQ-11 and SEC-22 stay open |
 | [Combined evidence state](combined-evidence-state-2026-12-29.md) | Installed application `8941965d` and exact new test bytes: four short authored documents through native reader and real MCP, independent integrity/review/source-time states, pending exclusion and unassessed diversity. Bounded RET-14 evidence, not full E11 or semantic-quality acceptance |
 | [Foundation receipt](verification-evidence.json) | `064be8bb`: 630 installed-wheel tests, core schema 7, with the validation history before it |
