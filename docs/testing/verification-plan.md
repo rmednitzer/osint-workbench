@@ -606,6 +606,14 @@ Evidence: revision/profile/fixture/tool identity, assertions, bounded sanitized 
 
 ### E42: Budget/accounting concurrency and currency
 
+For [local accounting](../../tests/test_cloud.py), use rates whose
+products fall between stored units. Check that the combined amount
+rounds up once, that an inexact trap in the caller leaves the estimate
+available and that admission distinguishes the exact cap from one
+billionth above it. A recording connection checks the decision and
+the amount passed to the insert. Exercise locking, visibility and
+persisted amounts separately on PostgreSQL.
+
 Action: Reserve concurrently across workers/batches, crash between dispatch/reconcile, supply inconsistent usage/pricebook/invoice fixtures and mixed currencies.
 
 Oracle / pass condition: Atomic hard caps and pending outcomes; Decimal per-currency totals; estimates/observed/billed distinct; no fabricated conversion/refund/unknown-as-zero.
