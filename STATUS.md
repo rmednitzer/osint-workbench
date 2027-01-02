@@ -65,6 +65,12 @@ after an interrupted build. Refused reader connections produced an unavailable
 error and the same endpoint recovered. Full E06, in-flight network loss,
 operational recovery and reclamation of abandoned generations remain open.
 
+For CLD-5, [charge and admission checks](tests/test_cloud.py) cover
+[decimal rounding at a route cap](docs/cloud-routes.md#check-a-cap-boundary).
+A recording connection distinguishes the exact cap from one billionth
+above it. These checks do not establish provider billing or database
+concurrency.
+
 BRF-6's [offline comparison](docs/local-quality.md#opt-in-query-level-statistics)
 adds opt-in binary abstention Wilson intervals and a two-sided nDCG paired
 sign-randomization test, with bounded recorded exact/sampling methods. The
