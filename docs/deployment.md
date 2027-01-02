@@ -5,12 +5,13 @@ chunk-worker/aggregate-health profile and opt-in local-API enrichment. They
 require separate revision-bound synthetic acceptance and operator provisioning
 before operational deployment.
 
-The required tests in `tests/test_systemd_policy.py` check all five service and
-timer pairs and both opt-in drop-ins. They compare service accounts, sandbox
-settings, writable and hidden paths, resource and time limits, and timer
-targets and schedules. The comparison rejects an extra assignment, including
-a reset or a new write exception. Review intentional policy changes with the
-corresponding expectations. These checks cover the templates in the checkout.
+The required [policy tests](../tests/test_systemd_policy.py) check all five
+service and timer pairs and both opt-in drop-ins in the checkout. They compare
+service accounts, sandbox settings, writable and hidden paths, resource and
+time limits, and timer targets and schedules. An extra service assignment,
+including a reset or a new write exception, fails the comparison. The check
+on `ExecStart=` covers the executable and action prefix. Review all arguments
+and any intentional policy change against the [confinement limits](#confinement-limits).
 
 Native unit-parser verification checks
 syntax and dependency/executable resolution against an isolated filesystem.
@@ -444,7 +445,11 @@ resource limits and lifecycle supervision.
 
 ## Explicit hosted-runner checks
 
-The ordinary suite's `tests/test_deployment.py` performs only native unit parsing.
+The ordinary suite checks the [template policy](../tests/test_systemd_policy.py).
+[Deployment tests](../tests/test_deployment.py) exercise native unit parsing,
+diagnostic redaction and the check for distinct failed and recovered health
+reports. These tests run without starting a service.
+
 The separate manually dispatched
 [public diagnostic workflow](../.github/workflows/public-encoder-diagnostic.yml)
 can additionally run the service acceptance script on a disposable GitHub-hosted
@@ -667,15 +672,38 @@ this reference is not a completed observability or deployment acceptance profile
 
 ### Confinement limits
 
-No required check asserts the sandbox directives of these units.
-`tests/test_deployment.py` only runs the unit parser, and the service fixture is
-dispatched manually. Review every unit edit and override yourself, and compare
-the effective settings with the template.
+Check what each result covers before enabling a timer.
 
-The templates do not set `SystemCallFilter=`, `SystemCallArchitectures=`,
-`ProtectProc=`, `ProcSubset=` or `RemoveIPC=`. Only the enrichment unit restricts
-IP addresses. The worker and health units do not mask
-`/etc/osint-workbench-enrich`; its ownership and mode are what protect it.
+| Check | What it establishes |
+| --- | --- |
+| [Template policy](../tests/test_systemd_policy.py) | The checked sections in the checkout match the expected settings. A repeated `PrivateTmp=yes` fails even though the unit parses. |
+| [Native parser](../tests/test_deployment.py) | The units and dependencies resolve in an isolated root. The test covers the base units and a copy with the feed sharing drop-in. |
+| [Offline comparison](#offline-template-comparison) | Selected installed copies match the reference bytes. This catches an edited command argument but ignores unlisted overrides. |
+| [Manual service checks](#explicit-hosted-runner-checks) | A successful run demonstrates the exercised behavior on that disposable host at the recorded revision. |
+
+The [comparison on synthetic copies](testing/operator-checks-2027-01-02.md)
+found that changing `--max-sources` passed both the parser and the template
+policy. An extra local drop-in passed the parser and left every selected
+file unchanged. Inspect the complete loaded unit, all drop-ins and the
+effective settings on the target host.
+
+The templates leave `SystemCallFilter=`, `SystemCallArchitectures=`,
+`ProtectProc=`, `ProcSubset=` and `RemoveIPC=` unset. Only the enrichment
+unit restricts IP addresses. For each service, the table shows
+which other accounts' configuration directories under `/etc` the shipped
+`InaccessiblePaths=` settings mask.
+
+| Service | Masked directories | Unmasked directories |
+| --- | --- | --- |
+| `collect` and `collect-api` | None | Worker, health, enrichment |
+| `work` | Collector, health | Enrichment |
+| `health` | Collector, worker | Enrichment |
+| `enrich-local-api` | Collector, worker, health | None |
+
+Both collectors use the same OS account. An unmasked directory still
+has filesystem permissions. Verify ownership and access as the service
+account. Check the separate root-private
+[provider credential directory](#scheduled-api-profile) independently.
 
 ## Stop, upgrade and rollback
 

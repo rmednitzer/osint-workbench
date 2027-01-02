@@ -102,3 +102,11 @@ service harness, whose expectations change, runs only on hosted runners.
 JOB-9 changed the [chunk worker](../operational-profile.md#bounded-worker).
 It checks the evidence store before spending an attempt. Requeue itself still
 does not check the store.
+
+## Interpreting a refusal (2027-01-02)
+
+[Remote admission](0080-remote-job-admission.md) can roll back a provisional
+claim while retaining a separate ledger entry. A requeue refusal reports
+one reason only. The budget check precedes the ledger check. Use the
+[operator procedure](../operational-profile.md#failed-jobs) before retrying
+or starting separate work, including after a restore.

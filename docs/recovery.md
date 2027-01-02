@@ -342,9 +342,12 @@ core 15 an item that could not be stored failed its run.
 Before core 16 a `document.chunked` row was stored as unfinished work. Restore stores
 it as `succeeded` and keeps its event history as it was, so that history can end with a
 claim or a failure. Other ready and running jobs become failed with
-`RECOVERY_RECONCILIATION_REQUIRED`. [Repair them](operational-profile.md#failed-jobs):
-chunk jobs can be requeued, enrichment jobs cannot. Current checkpoints keep
-acknowledgements.
+`RECOVERY_RECONCILIATION_REQUIRED`. Follow the
+[failed-job procedure](operational-profile.md#failed-jobs) before retrying.
+A restored chunk job still needs a visible document and a remaining
+attempt. A restored enrichment job with that failure cannot be requeued.
+Check for effects since the checkpoint even for a job already failed at
+capture. Current checkpoints keep acknowledgements.
 
 Histories before core 14 start with empty domain tables. Restore never
 synthesizes observations or decisions from existing documents. Current private

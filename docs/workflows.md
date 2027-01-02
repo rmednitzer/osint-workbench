@@ -14,9 +14,11 @@ It prevents later acceptance by the supplied worker. It does not prove process o
 external execution stopped. A completion that wins the same lock before cancellation
 remains succeeded. Failed/succeeded/cancelled jobs are not automatically restarted. An
 operator can [list, requeue or acknowledge](operational-profile.md#failed-jobs) a
-failed job. Other repeated work needs a new explicitly versioned operation. To cancel
-a job, run `osint-workbench job cancel <job-id>` with `OW_WRITER_DSN`. Explicitly
-routed enrichment can call the governed compatible cloud adapter. Its reservation,
+failed job. Other repeated work needs a new explicitly versioned operation.
+To cancel a job, set `JOB_ID` to its UUID and run
+`osint-workbench job cancel "$JOB_ID"` with `OW_WRITER_DSN`.
+
+Explicitly routed enrichment can call the governed compatible cloud adapter. Its reservation,
 dispatch, unknown outcome and separate accounting-settlement rules are described in
 [cloud routes](cloud-routes.md); job fencing cannot undo a provider request or charge.
 
@@ -59,17 +61,45 @@ defines cap/idle/failure semantics, supervision and the unsupported downstream
 backlog; the [deployment procedure](deployment.md) covers explicit shared read
 custody. Neither command initiates model downloads, inference or cloud work.
 
+## Retry an enqueue or start new work
+
+First distinguish a lost producer reply from a failed job. Preserve the
+original request and available receipts privately. A missing reply does
+not tell you whether the transaction committed.
+
+| Situation | Operator action |
+| --- | --- |
+| An explicit enqueue reply was lost | Check the original dataset and current state. Repeating the exact authorized request may create the job if the first call did not commit or the row no longer exists. Never use enqueue as a read probe. |
+| A retained job is ready or running | Inspect its state. An expired lease can permit another claim. A new operation could overlap with the original. |
+| A job failed | [Check outstanding effects](operational-profile.md#failed-jobs) and resolve the cause. Requeue only an eligible failure with its observed attempt. |
+| A job succeeded or was cancelled | Keep the terminal history. Confirm the accepted result or any computation still in progress before considering separate work. |
+
+For a retained explicit chunk job the identity binds the document, snapshot,
+chunker and operation ID. Enrichment binds the document, snapshot, generator,
+prompt version, operation ID and optional data class. Changing a bound
+value can create a second job even with the same operation ID. Keep the
+original classification. Never change it to pass a refusal.
+
+A newly inserted job gets its own attempt budget. Use a distinct operation ID
+only for separately approved work after reconciling earlier effects.
+A new ID cannot revoke an old lease, clear a local receipt or cancel
+a provider request. There is no producer reset command. A lost
+acknowledgement of a requeue calls for a fresh inspection of the job and
+events before any further action.
+
 ## Explicit chunk recovery and receipts
 
-After inspecting the original job and correcting its cause, a writer can request
-chunking of a retained visible document with an intentional operation ID:
+After inspecting the original job and correcting its cause, set `DOCUMENT_ID`
+to the retained visible document's `document_id`. As the writer, choose an
+operation ID for this repair. The example uses `repair-1`.
 
 ```sh
-osint-workbench chunk enqueue --document-id <document-digest> --operation-id repair-1
+osint-workbench chunk enqueue --document-id "$DOCUMENT_ID" --operation-id repair-1
 ```
 
-Use `osint-workbench job inspect <job-id>` to inspect the returned job, then run
-the normal chunk worker. Reusing `repair-1` for that document/algorithm preserves the
+Set `JOB_ID` to the returned `job_id` and run `osint-workbench job inspect "$JOB_ID"`.
+Use the normal chunk worker for pending work.
+Reusing `repair-1` for that document/algorithm preserves the
 same job even when failed, cancelled or succeeded. A different ID creates a new
 operation with its own retry budget; it never resets the original. Neither enqueue
 nor chunking runs enrichment, inference, cloud work or downstream consumers.
