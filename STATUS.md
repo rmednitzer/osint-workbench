@@ -67,9 +67,10 @@ operational recovery and reclamation of abandoned generations remain open.
 
 For CLD-5, [charge and admission checks](tests/test_cloud.py) cover
 [decimal rounding at a route cap](docs/cloud-routes.md#check-a-cap-boundary).
-A recording connection distinguishes the exact cap from one billionth
-above it. These checks do not establish provider billing or database
-concurrency.
+[Installed checks](docs/testing/cloud-decimal-accounting-2027-01-02.md)
+at `eef528b2` distinguished the exact cap from one billionth above it
+with a recording connection. Provider billing and database concurrency
+need separate evidence.
 
 BRF-6's [offline comparison](docs/local-quality.md#opt-in-query-level-statistics)
 adds opt-in binary abstention Wilson intervals and a two-sided nDCG paired
